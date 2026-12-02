@@ -17,7 +17,12 @@ const NOTIFICATIONS_USAGE =
   'Usage: teler notifications [--org <id>] [--all] [--limit <count>] [--json]'
 
 const DEFAULT_WATCH_INTERVAL_S = 15
-const ACTIVE_RUN_STATUSES = new Set(['pending', 'claimed', 'running'])
+/** Not finished: a `waiting` run paused for a person's OK and carries on after it. */
+const ACTIVE_RUN_STATUSES = new Set(['pending', 'claimed', 'running', 'waiting'])
+
+/** A waiting run is decided by a person in Teler; the CLI never answers it for them. */
+const WAITING_RUN_HINT =
+  "Waiting for its owner's or an admin's OK in Teler. Tell them; the CLI doesn't answer it."
 
 const agentRunsSchema = z.object({
   runs: z.array(
@@ -178,6 +183,7 @@ export async function runAttentionCommand(
           run.resultSummary ?? ''
         }\n`
       )
+      if (run.status === 'waiting') output.write(`\t${WAITING_RUN_HINT}\n`)
       const hint = skippedForSafety(run)
       if (hint) output.write(`\t${hint}\n`)
     }

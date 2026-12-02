@@ -48,6 +48,9 @@ teler notifications --json
 teler agent runs --active --json
 ```
 
+A `waiting` run paused for its owner's or an admin's OK, which they give in Teler: tell them;
+never retry or rerun it to get past the wait.
+
 ## Teler Agents
 
 A Teler Agent is a saved set of instructions Teler runs on demand or on a schedule.
@@ -63,6 +66,9 @@ teler agent delete <agent-id> --yes --json
 `create` and `update` also take `--description`, `--model-set lite|pro`,
 `--output none|private_post`, `--capabilities <capability,...>` and, for create,
 `--scope personal|organization`.
+
+For its owner, `agent get` may include `tests`: whether a new version waits (`versionWaiting`),
+the newest round's counts, and `targetPath`, where they decide in Teler.
 
 ```sh
 teler agent run <agent-id> --idempotency-key <key> --json      # now; costs credits as in the app

@@ -111,6 +111,17 @@ describe('noticeText', () => {
     )
   })
 
+  it('says an Agent run waits for a person in Teler, and a new version waits on its tests', () => {
+    const waiting = { type: 'agent_run_waiting', title: 'agent_run_waiting', agentLabel: null }
+    expect(noticeText({ ...waiting, body: 'Weekly pace' })).toBe(
+      'Weekly pace is waiting for your OK in Teler'
+    )
+    expect(noticeText({ ...waiting, body: null })).toBe('An Agent is waiting for your OK in Teler')
+    expect(
+      noticeText({ type: 'agent_version_waiting', title: 'Weekly pace', agentLabel: null })
+    ).toBe("Weekly pace's new version isn't live: its tests need your decision in Teler")
+  })
+
   it('is what watch prints for a new notice', () => {
     let line = ''
     writeAttentionEvent(
@@ -322,6 +333,44 @@ describe('teler status, watch, chat seen, agent runs and notifications', () => {
     expect(url.searchParams.get('onlyUnread')).toBe('true')
     expect(output).toBe(
       'notif_1\tunread\tagent_completed\t2026-10-16T10:00:03.000Z\tWeekly pace finished\n'
+    )
+  })
+
+  it('agent runs lists a run waiting for a person as active, and says the CLI does not answer it', async () => {
+    const runs = [
+      {
+        id: 'agent_run_waiting',
+        agentId: AGENT,
+        status: 'waiting',
+        startedAt: '2026-10-16T09:40:01.000Z',
+        completedAt: null,
+        resultSummary: null,
+        createdAt: '2026-10-16T09:40:00.000Z',
+        triggerType: 'schedule',
+      },
+      {
+        id: 'agent_run_done',
+        agentId: AGENT,
+        status: 'completed',
+        startedAt: null,
+        completedAt: '2026-10-16T09:50:00.000Z',
+        resultSummary: 'Done.',
+        createdAt: '2026-10-16T09:30:00.000Z',
+      },
+    ]
+    let output = ''
+    const deps = {
+      store,
+      writeOut: (text: string) => {
+        output += text
+      },
+      fetch: async () => Response.json({ runs }),
+    }
+
+    expect(await main(['agent', 'runs', '--org', ORG, '--active'], deps)).toBe(0)
+    expect(output).toBe(
+      `agent_run_waiting\twaiting\t${AGENT}\t2026-10-16T09:40:00.000Z\t\n` +
+        "\tWaiting for its owner's or an admin's OK in Teler. Tell them; the CLI doesn't answer it.\n"
     )
   })
 

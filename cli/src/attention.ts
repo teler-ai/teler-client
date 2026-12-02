@@ -251,10 +251,17 @@ export function writeAttention(output: Output, attention: Attention): void {
 export function noticeText(notice: {
   type: string
   title: string
+  body?: string | null
   agentLabel?: string | null
 }): string {
   const agent = notice.agentLabel ?? 'An Agent'
   switch (notice.type) {
+    // A saved Agent's run waits for a person's OK; Teler stores the Agent's name as the body.
+    case 'agent_run_waiting':
+      return `${notice.body?.trim() || 'An Agent'} is waiting for your OK in Teler`
+    // A saved version of an Agent waits on its tests' outcome; the title is the Agent's name.
+    case 'agent_version_waiting':
+      return `${notice.title}'s new version isn't live: its tests need your decision in Teler`
     case 'agent_completed':
       return `${agent} finished`
     case 'agent_failed':
