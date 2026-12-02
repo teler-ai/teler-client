@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { createCredentialStore } from '../src/credentials'
-import { ApiError, CommandError, jsonError } from '../src/errors'
+import { ApiError, CommandError, errorHint, jsonError } from '../src/errors'
 import { main } from '../src/index'
 
 const ORIGIN = 'https://app.teler.example'
@@ -201,5 +201,14 @@ describe('JSON errors that have a next step', () => {
     expect(jsonError(new CommandError('TIMEOUT', 'Waiting timed out')).error).not.toHaveProperty(
       'hint'
     )
+  })
+})
+
+describe('a step a person decides in Teler', () => {
+  it('says the CLI does not answer it, rather than a bare refusal', () => {
+    for (const code of ['saved_run_surface', 'ask_surface'])
+      expect(errorHint(new ApiError('Teler API request failed', 403, code))).toBe(
+        "A person decides this in Teler, not the CLI. Tell them, and don't retry."
+      )
   })
 })

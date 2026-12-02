@@ -121,6 +121,32 @@ describe('real Agent schedule controls', () => {
     ])
   })
 
+  it('reads an occurrence whose Agent run waits for a person, rather than refusing the history', async () => {
+    let output = ''
+    const run = {
+      id: `srun_${suffix}`,
+      scheduledQueryId: id,
+      status: 'success',
+      agentRunId: `agent_run_${suffix}`,
+      agentRunStatus: 'waiting',
+      chatId: `chat_${suffix}`,
+      taskId: `atask_${suffix}`,
+      taskStatus: 'completed',
+      scheduledFor: now,
+      executedAt: now,
+    }
+    expect(
+      await main(['schedule', 'history', id, '--json'], {
+        env,
+        writeOut: (text) => {
+          output += text
+        },
+        fetch: async () => Response.json({ runs: [run] }),
+      })
+    ).toBe(0)
+    expect(JSON.parse(output).runs[0]).toMatchObject({ agentRunStatus: 'waiting' })
+  })
+
   it('exposes actual occurrence and linked Agent run/task lifecycle without untrusted error text', async () => {
     let output = ''
     const run = {

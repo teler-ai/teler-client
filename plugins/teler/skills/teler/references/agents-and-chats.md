@@ -20,7 +20,7 @@ teler send --chat <chat-id> --wait --json "Break that down by product."
 ## Approvals
 
 A turn can stop to ask permission (state `awaiting_approval`). Ask the person, then answer
-with their decision:
+with their decision (a saved Agent run's step is answered in Teler, not here):
 
 ```sh
 teler approval respond <chat-id> <approval-id> --allow --wait --json   # or --deny
@@ -48,6 +48,9 @@ teler notifications --json
 teler agent runs --active --json
 ```
 
+A `waiting` run paused for its owner's or an admin's OK, which they give in Teler: tell them;
+never retry it or use `allow-and-rerun` to get past the wait.
+
 ## Teler Agents
 
 A Teler Agent is a saved set of instructions Teler runs on demand or on a schedule.
@@ -63,6 +66,9 @@ teler agent delete <agent-id> --yes --json
 `create` and `update` also take `--description`, `--model-set lite|pro`,
 `--output none|private_post`, `--capabilities <capability,...>` and, for create,
 `--scope personal|organization`.
+
+For its owner, `agent get` may include `tests`: whether a new version waits (`versionWaiting`),
+the newest round's counts, and `targetPath`, where they decide in Teler.
 
 ```sh
 teler agent run <agent-id> --idempotency-key <key> --json      # now; costs credits as in the app

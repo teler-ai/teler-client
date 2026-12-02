@@ -79,6 +79,9 @@ function ownHint(error: ApiError): string | undefined {
   if (code.endsWith('APPROVAL_REQUIRED') || code === 'SESSION_NEEDS_APPROVAL')
     return 'A person must approve this in the Teler app (or re-run with --approve where the command offers it); then retry.'
   if (code === 'FOLDER_DELETE_IN_APP') return 'Delete folders in the Teler app.'
+  // An ask, a waiting Agent run's step or its send: answered in Teler, never by a CLI token.
+  if (code === 'saved_run_surface' || code === 'ask_surface')
+    return "A person decides this in Teler, not the CLI. Tell them, and don't retry."
   if (code === 'RECOVERY_EXPIRED')
     return 'Its time in the trash has passed, so it can no longer be restored.'
   if (code === 'PATH_CONFLICT_ON_RESTORE')
