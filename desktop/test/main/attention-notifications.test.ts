@@ -156,6 +156,35 @@ describe('inbox notification copy', () => {
     ).toMatchObject({ title: 'Weekly pace finished', body: '' })
   })
 
+  it('words an Agent run waiting for an OK and a new version waiting on its tests', () => {
+    // A waiting run's title is neutral and its body the Agent's name, or none.
+    const waiting = inbox({
+      type: 'agent_run_waiting',
+      title: 'agent_run_waiting',
+      body: 'Weekly pace',
+      agentLabel: null,
+      targetPath: '/home',
+    })
+    expect(composeNotification('inbox', [waiting], t)).toMatchObject({
+      title: 'Weekly pace is waiting for your OK',
+      body: 'Answer it in Needs you.',
+    })
+    expect(composeNotification('inbox', [{ ...waiting, body: null }], t).title).toBe(
+      'An Agent is waiting for your OK'
+    )
+    // A waiting version's title is the Agent's name.
+    expect(
+      composeNotification(
+        'inbox',
+        [inbox({ type: 'agent_version_waiting', title: 'Weekly pace', body: null })],
+        t
+      )
+    ).toMatchObject({
+      title: 'Weekly pace: a new version waits for you',
+      body: 'Its tests need your decision. The live version keeps answering.',
+    })
+  })
+
   it('keeps an unknown type as the server wrote it', () => {
     expect(
       composeNotification('inbox', [inbox({ type: 'brand_new', title: 'Something new' })], t)

@@ -203,8 +203,33 @@ function inboxTitle(item: InboxEvent, t: Translate): string {
       return t('notification.inbox.roleGranted')
     case 'connector_made_private':
       return t('notification.inbox.connectorPrivate')
+    // A saved Agent's run waits for a person's OK: the body is the Agent's name, or none.
+    case 'agent_run_waiting': {
+      const name = item.body?.trim()
+      return name
+        ? t('notification.inbox.agentRunWaiting', { name })
+        : t('notification.inbox.agentRunWaitingGeneric')
+    }
+    // A saved version waits on its tests' outcome: the title is the Agent's name.
+    case 'agent_version_waiting':
+      return t('notification.inbox.agentVersionWaiting', {
+        agent: item.title === item.type ? t('notification.inbox.agent') : item.title,
+      })
     default:
       return item.title
+  }
+}
+
+/** The detail under one notice: the server's body, unless the type says what to do instead. */
+function inboxDetail(item: InboxEvent, t: Translate): string {
+  switch (item.type) {
+    // Its body is the Agent's name, which the title already says.
+    case 'agent_run_waiting':
+      return t('notification.inbox.agentRunWaitingBody')
+    case 'agent_version_waiting':
+      return t('notification.inbox.agentVersionWaitingBody')
+    default:
+      return item.body ?? ''
   }
 }
 
@@ -220,7 +245,7 @@ function composeInbox(items: InboxEvent[], t: Translate): ComposedNotification {
   if (only && items.length === 1) {
     // Teler stores a neutral, type-like title and leaves the wording to each client, so only
     // the body is ever added as detail; a sentence built from the type already names its subject.
-    return { kind: 'inbox', title: inboxTitle(only, t), body: only.body ?? '', target }
+    return { kind: 'inbox', title: inboxTitle(only, t), body: inboxDetail(only, t), target }
   }
   const titles = [...new Set(items.map((item) => inboxTitle(item, t)))]
   const [first = '', second = ''] = titles

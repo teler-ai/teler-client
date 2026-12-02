@@ -260,8 +260,10 @@ export function noticeText(notice: {
     case 'agent_run_waiting':
       return `${notice.body?.trim() || 'An Agent'} is waiting for your OK in Teler`
     // A saved version of an Agent waits on its tests' outcome; the title is the Agent's name.
-    case 'agent_version_waiting':
-      return `${notice.title}'s new version isn't live: its tests need your decision in Teler`
+    case 'agent_version_waiting': {
+      const name = notice.title === notice.type ? 'An Agent' : notice.title
+      return `${name}'s new version isn't live: its tests need your decision in Teler`
+    }
     case 'agent_completed':
       return `${agent} finished`
     case 'agent_failed':

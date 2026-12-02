@@ -120,6 +120,13 @@ describe('noticeText', () => {
     expect(
       noticeText({ type: 'agent_version_waiting', title: 'Weekly pace', agentLabel: null })
     ).toBe("Weekly pace's new version isn't live: its tests need your decision in Teler")
+    expect(
+      noticeText({
+        type: 'agent_version_waiting',
+        title: 'agent_version_waiting',
+        agentLabel: null,
+      })
+    ).toBe("An Agent's new version isn't live: its tests need your decision in Teler")
   })
 
   it('is what watch prints for a new notice', () => {
