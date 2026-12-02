@@ -121,7 +121,7 @@
   "notification.inbox.roleGranted": "Tens un rol nou en un projecte",
   "notification.inbox.connectorPrivate": "Una connexió s’ha fet privada",
   "notification.inbox.agentRunWaiting": "{{name}} espera el teu vistiplau",
-  "notification.inbox.agentRunWaitingGeneric": "Un Agent espera el teu vistiplau",
+  "notification.inbox.agentRunWaitingGeneric": "Un agent espera el teu vistiplau",
   "notification.inbox.agentRunWaitingBody": "Respon-li a Et necessita.",
   "notification.inbox.agentVersionWaiting": "{{agent}}: una versió nova t’espera",
   "notification.inbox.agentVersionWaitingBody": "Les proves necessiten la teva decisió. La versió activa continua responent.",

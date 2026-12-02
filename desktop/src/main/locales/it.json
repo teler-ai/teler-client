@@ -121,7 +121,7 @@
   "notification.inbox.roleGranted": "Hai un nuovo ruolo in un progetto",
   "notification.inbox.connectorPrivate": "Una connessione è diventata privata",
   "notification.inbox.agentRunWaiting": "{{name}} aspetta il tuo OK",
-  "notification.inbox.agentRunWaitingGeneric": "Un Agente aspetta il tuo OK",
+  "notification.inbox.agentRunWaitingGeneric": "Un agente aspetta il tuo OK",
   "notification.inbox.agentRunWaitingBody": "Rispondigli in Per te.",
   "notification.inbox.agentVersionWaiting": "{{agent}}: una nuova versione ti aspetta",
   "notification.inbox.agentVersionWaitingBody": "I suoi test aspettano la tua decisione. La versione attiva continua a rispondere.",

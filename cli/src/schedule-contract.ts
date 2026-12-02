@@ -183,7 +183,7 @@ export const scheduleHistorySchema = z.object({
           .regex(new RegExp(`^agent_run_${idSuffix}$`))
           .nullable(),
         agentRunStatus: z
-          .enum(['pending', 'claimed', 'running', 'completed', 'failed', 'cancelled'])
+          .enum(['pending', 'claimed', 'running', 'waiting', 'completed', 'failed', 'cancelled'])
           .nullable(),
         chatId: z
           .string()

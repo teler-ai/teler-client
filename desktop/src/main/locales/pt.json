@@ -121,7 +121,7 @@
   "notification.inbox.roleGranted": "Tem um novo papel num projeto",
   "notification.inbox.connectorPrivate": "Uma ligação passou a privada",
   "notification.inbox.agentRunWaiting": "{{name}} está à espera da sua aprovação",
-  "notification.inbox.agentRunWaitingGeneric": "Um Agente está à espera da sua aprovação",
+  "notification.inbox.agentRunWaitingGeneric": "Um agente está à espera da sua aprovação",
   "notification.inbox.agentRunWaitingBody": "Responda-lhe em Precisa de si.",
   "notification.inbox.agentVersionWaiting": "{{agent}}: uma nova versão espera por si",
   "notification.inbox.agentVersionWaitingBody": "Os testes precisam da sua decisão. A versão ativa continua a responder.",

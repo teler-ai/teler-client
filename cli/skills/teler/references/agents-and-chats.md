@@ -20,7 +20,7 @@ teler send --chat <chat-id> --wait --json "Break that down by product."
 ## Approvals
 
 A turn can stop to ask permission (state `awaiting_approval`). Ask the person, then answer
-with their decision:
+with their decision (a saved Agent run's step is answered in Teler, not here):
 
 ```sh
 teler approval respond <chat-id> <approval-id> --allow --wait --json   # or --deny
@@ -49,7 +49,7 @@ teler agent runs --active --json
 ```
 
 A `waiting` run paused for its owner's or an admin's OK, which they give in Teler: tell them;
-never retry or rerun it to get past the wait.
+never retry it or use `allow-and-rerun` to get past the wait.
 
 ## Teler Agents
 
