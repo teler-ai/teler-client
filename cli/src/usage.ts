@@ -140,7 +140,7 @@ Usage:
   teler schedule file latest <id> [--slot <slot>] [--output <file>] [--json]
   teler schedule file delete <id> --yes [--json]
   A File schedule starts paused; approve exactly the quoted revision with a monthly credit cap to start it.
-  teler skill  list|get|create|update|delete [options] [--json]
+  teler skill  list|get|create|update|delete|pull [options] [--json]
   teler memory list|get|create|update|delete [options] [--json]
   teler agent  list|get|create|update|delete [options] [--json]
   teler agent  runs [--org <id>] [--agent <id>] [--active] [--limit <count>] [--json]

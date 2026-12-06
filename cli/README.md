@@ -21,7 +21,7 @@ for typed commands, its input schema.
 | Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                            | [Posts and sharing](#posts-and-sharing)                                                                    |
 | Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
 | Code Files and File schedules    | `files save-code\|run\|result\|runs\|output`, `schedule file create\|show\|quote\|approve\|pause\|resume\|re-pin\|runs\|latest\|delete`                             | [Code Files and File schedules](#code-files-and-file-schedules)                                            |
-| Personal knowledge               | `skill list\|get\|create\|update\|delete`, `memory list\|get\|create\|update\|delete`                                                                               | [Personal Knowledge](#personal-knowledge)                                                                  |
+| Personal knowledge               | `skill list\|get\|create\|update\|delete\|pull`, `memory list\|get\|create\|update\|delete`                                                                         | [Personal Knowledge](#personal-knowledge)                                                                  |
 | Agent Access                     | `agent-access show\|set`                                                                                                                                            | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
 
 ## Install and update
@@ -96,7 +96,7 @@ asks before web access and changes), `ask` (asks before everything),
 Teler skill folder (`skills/teler/` in this package) where they look for skills: a
 short `SKILL.md` with the core loop and safety rules (credit caps, idempotency keys,
 `--yes`), and a guide per area in `references/` (data and queries, runs and code
-Files, File schedules, outputs, Agents and chats, auth and access).
+Files, File schedules, outputs, Agents and chats, Knowledge, auth and access).
 
 | Agent       | Your user folder (default)  | A project (`--project <dir>`) |
 | ----------- | --------------------------- | ----------------------------- |
@@ -286,6 +286,44 @@ creates personal Knowledge entries (`--scope personal`). Organization Knowledge
 entries require a reviewed copy: create a personal entry, then submit it for
 review from Knowledge in the Teler app. Existing organization entries remain
 available to the read and update commands according to the member's permissions.
+
+### Project Knowledge
+
+Add `--project <project-id-or-slug>` to `skill list|get|create|update|delete` to work
+on a project's Knowledge entries; `teler project list --json` shows each project's ID
+and slug. `skill create --project` makes an entry shared with the project (approved
+right away for those who may approve it, otherwise left for review in the Teler app);
+`--scope personal --project` makes one that is yours, in that project only. This needs
+a server with project Knowledge entries: an older one would ignore the project, so the
+CLI checks that each response names the requested project, fails with
+`PROJECT_SKILLS_UNSUPPORTED` otherwise, and checks before it creates, changes or
+deletes anything.
+
+```sh
+teler skill pull --project sales --check   # what would change, nothing written
+teler skill pull --project sales           # .claude/skills and .agents/skills
+teler skill pull --project sales --codex   # only .agents/skills
+teler skill pull --project sales --dir ~/skills
+```
+
+`skill pull` copies the project's approved entries, never ones written from outside
+Teler, into skill folders for Claude Code (`.claude/skills`) and Codex
+(`.agents/skills`) in the current folder, or into `--dir`. Each entry becomes
+`teler-<project-slug>-<name>/SKILL.md`, with its name and description in escaped
+frontmatter and, under `metadata`, its ID, revision, project and a digest. A name that
+is not lowercase letters, digits and single hyphens, or that would make a folder name
+longer than 64 characters, is skipped with a note. So is an entry whose text has `` !` `` or a
+` ```! ` block, which Claude Code runs as a shell command when it loads a skill.
+
+- It prints each entry's author, approver and revision before it writes anything.
+- Pulled entries become instructions for your coding agent. It warns when the target
+  is inside a git work tree; read the entries before you commit them.
+- It replaces or removes only folders it wrote for that project, and removes its
+  copies of entries the project no longer has. A folder it did not write is never
+  touched, even with `--force`; `--force` replaces or removes only its own copies
+  you changed (without it they are kept, and the command exits with `SKILL_CHANGED`).
+  Files you add to a pulled folder stay.
+- It runs only when you run it; nothing syncs in the background.
 
 ## Data analysis from an agent
 

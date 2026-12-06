@@ -111,18 +111,3 @@ loading, and the start moves to the new file's table by itself.
 In `history`, a skipped row has a `reason` (such as `no_credits`), and a started row's
 `agentRunOutcome` (`limited`, `failed`, `cancelled`) and `agentRunReason` say its run didn't
 finish and why (such as `needs_capability`). Tell the person each row's `reasonText`, not the code.
-
-## Knowledge: entries and memories
-
-Teler's analyst also reads the person's Knowledge entries (how to do a kind of task; the
-`skill` commands) and memories (facts and preferences). Add one only when the person asks.
-
-```sh
-teler skill list --json
-teler skill create --name <slug> --label "<label>" --description "<when to use it>" --content-file entry.md --json
-teler memory list --json
-teler memory create --name <slug> --label "<label>" --description "<what it is>" \
-  --content-file memory.md --type preference --json   # or domain, feedback, reference
-```
-
-`update` and `delete <id> --yes` work on both.

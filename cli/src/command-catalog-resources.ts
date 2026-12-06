@@ -232,18 +232,40 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
   ...(['skill', 'memory', 'agent'] as const).flatMap((kind) => {
     const noun = { skill: 'Knowledge entry', memory: 'memory', agent: 'Teler Agent' }[kind]
     const plural = { skill: 'Knowledge entries', memory: 'memories', agent: 'Teler Agents' }[kind]
+    // Knowledge entries can belong to a project: --project <id|slug> works on that project's.
+    const project = kind === 'skill' ? ' [--project <id|slug>]' : ''
+    const inProject = kind === 'skill' ? ' [--project <id|slug>] [--org <id>]' : ''
     return [
-      command(`${kind}.list`, `${kind} list [--org <id>] [--json]`, `List your ${plural}.`),
-      command(`${kind}.get`, `${kind} get <id> [--json]`, `Read one ${noun}.`),
+      command(
+        `${kind}.list`,
+        `${kind} list${project} [--org <id>] [--json]`,
+        `List your ${plural}.`
+      ),
+      command(`${kind}.get`, `${kind} get <id>${inProject} [--json]`, `Read one ${noun}.`),
       command(
         `${kind}.create`,
-        `${kind} create --name <slug> --label <label> --content-file <path> [options] [--json]`,
-        `Create a ${noun} from a content file.`
+        `${kind} create --name <slug> --label <label> --content-file <path>${project} [options] [--json]`,
+        kind === 'skill'
+          ? `Create a ${noun} from a content file; with --project it is shared with that project unless --scope personal.`
+          : `Create a ${noun} from a content file.`
       ),
-      command(`${kind}.update`, `${kind} update <id> [options] [--json]`, `Change a ${noun}.`),
-      command(`${kind}.delete`, `${kind} delete <id> --yes [--json]`, `Delete a ${noun}.`),
+      command(
+        `${kind}.update`,
+        `${kind} update <id>${inProject} [options] [--json]`,
+        `Change a ${noun}.`
+      ),
+      command(
+        `${kind}.delete`,
+        `${kind} delete <id> --yes${inProject} [--json]`,
+        `Delete a ${noun}.`
+      ),
     ]
   }),
+  command(
+    'skill.pull',
+    'skill pull --project <id|slug> [--claude] [--codex] [--dir <path>] [--check] [--force] [--org <id>] [--json]',
+    "Copy a project's approved Knowledge entries into .claude/skills and .agents/skills (or --dir) as teler-<project>-<name> skills, once, when asked. Prints each entry's author, approver and revision first; never replaces or removes a folder it did not write (--force replaces only its own copies you changed); --check shows what would change."
+  ),
   command(
     'agent.runs',
     'agent runs [--org <id>] [--agent <id>] [--active] [--limit <count>] [--json]',
