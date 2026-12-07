@@ -212,7 +212,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   command(
     'agent-access.set',
     'agent-access set --preset standard|ask|read-only|allow-everything [--yes] [--org <id>] [--json]',
-    'Set your Agent Access policy to a preset, as the app does; allow-everything needs --yes.'
+    'Set your Agent Access policy to a preset, as the app does; Teler refuses one that loosens it (change that in the app). allow-everything needs --yes.'
   ),
   command(
     'files.list',

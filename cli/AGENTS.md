@@ -87,7 +87,8 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   (the app's presets, `src/agent-access-presets.ts`; `allow-everything` needs `--yes`), each with
   optional `--org <id>`. `show` emits policy metadata; `set` changes only the
   authenticated member's preset through the normal revision-checked API and
-  preserves chat overrides.
+  preserves chat overrides. Teler refuses a CLI change that loosens it (403
+  `TELER_CLI_POLICY_CHANGE_DENIED`); the CLI prints its own message and hint for it.
 - Errors: `--json` failures are `{"error":{"code","message",...,"hint"}}`. The CLI's
   own hint for a code, reason or status wins; a refusal's plain-text `hint` fills in
   or replaces the generic plan hint (`src/errors.ts`, `src/api.ts`).

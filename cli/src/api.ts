@@ -18,6 +18,11 @@ async function updateRequiredMessage(response: Response): Promise<string> {
   return `This version of the teler CLI is no longer supported. Update the teler CLI${version}.`
 }
 
+/** Teler refused a CLI change that loosens Agent Access (HTTP 403); only narrowing is allowed. */
+const POLICY_CHANGE_DENIED = 'TELER_CLI_POLICY_CHANGE_DENIED'
+const POLICY_CHANGE_DENIED_MESSAGE =
+  'The teler CLI can only narrow your own Agent Access; nothing was changed.'
+
 const errorCode = z.string().regex(/^[A-Z0-9_]{1,64}$/)
 // A refusal's code, at the top level or inside `error` (File and code-run routes nest it).
 const errorSchema = z.object({
@@ -131,6 +136,10 @@ export class TelerApiClient {
       }
       if (code === UPDATE_REQUIRED) {
         throw new ApiError(await updateRequiredMessage(response), response.status, code)
+      }
+      // The CLI's own words and next step (`errors.ts`); the refusal's text and hint are dropped.
+      if (code === POLICY_CHANGE_DENIED) {
+        throw new ApiError(POLICY_CHANGE_DENIED_MESSAGE, response.status, code)
       }
       throw new ApiError(
         // An expired or revoked sign-in is not a failed request: the person signs in again.
