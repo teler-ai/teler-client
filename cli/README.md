@@ -208,6 +208,7 @@ A server without this read answers 404: update it first.
 
 ```sh
 teler files list --path /organization --json
+teler files list --path /organization --recursive --json   # every file, flat
 teler files search "churn definition" --json
 teler files read /organization/notes/metrics.md --json
 teler files write /personal/notes/summary.md "Text" --json
@@ -223,6 +224,14 @@ Teler Files holds personal (`/personal/â€¦`) and organization (`/organization/â€
 files. `list` filters with `--path`, `--query`, `--kind` and `--scope` and pages
 with `--limit`/`--offset`; `search` narrows with `--path`, `--scope` and `--limit`.
 Changes follow your Agent Access policy.
+
+`list --recursive` walks the tree from `--path` (default `/`), pages every folder
+itself and prints one flat list of files, no folders: one path per line, or with
+`--json` `{ "files": [...], "count": N }`. Each file has `path`, `scope` and
+`size_bytes`, plus the other fields the tree returns for it (such as `fileId` and
+`version`). It does not take `--limit` or `--offset`, and combines with `--scope`,
+`--kind` and `--query`. A tree of more than 20,000 entries fails with
+`FILES_WALK_TOO_LARGE`: list a narrower `--path`.
 
 `delete` takes a File's path or ID and moves it to the trash, as Delete does in
 the Teler app: it prints until when it can be restored, and `restore <file-id>`

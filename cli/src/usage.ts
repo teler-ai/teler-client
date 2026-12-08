@@ -68,7 +68,7 @@ Usage:
   teler upload list [--org <id>] [--status <status>] [--limit <count>] [--json]
   teler upload status <job-id> [--wait] [--timeout <seconds>] [--json]
   teler files list [--path <path>] [--query <text>] [--kind <kind>] [--scope <scope>]
-             [--limit <count>] [--offset <count>] [--org <id>] [--json]
+             [--limit <count>] [--offset <count>] [--recursive] [--org <id>] [--json]
   teler files read <path>... [--org <id>] [--json]
   teler files search <query> [--path <path>] [--scope <scope>] [--limit <count>]
              [--org <id>] [--json]

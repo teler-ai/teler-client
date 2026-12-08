@@ -232,8 +232,8 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'files.list',
-    'files list [--path <path>] [--query <text>] [--kind <kind>] [--scope <scope>] [--limit <count>] [--offset <count>] [--org <id>] [--json]',
-    'List files and folders in Teler Files.'
+    'files list [--path <path>] [--query <text>] [--kind <kind>] [--scope <scope>] [--limit <count>] [--offset <count>] [--recursive] [--org <id>] [--json]',
+    'List files and folders in Teler Files. --recursive lists every file under --path (default /) as one flat list, paging each folder itself; it does not take --limit or --offset.'
   ),
   command(
     'files.read',

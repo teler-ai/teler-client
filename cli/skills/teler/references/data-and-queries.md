@@ -36,6 +36,7 @@ Teler Files is the organization's file space, under `/personal/…` and `/organi
 
 ```sh
 teler files list --path /organization --json
+teler files list --path /organization --recursive --json
 teler files search "churn definition" --json
 teler files read /organization/notes/metrics.md --json
 teler files write /personal/notes/summary.md "<text>" --json
@@ -46,6 +47,10 @@ teler files delete /personal/notes/summary.md --yes --json
 teler files trash --json
 teler files restore <file-id> --json
 ```
+
+`files list` shows one folder level at a time, with `--limit`/`--offset`. `--recursive` returns every
+file under `--path` as one flat `{ files, count }` list (no `--limit` or `--offset`); on
+`FILES_WALK_TOO_LARGE` list a narrower `--path`.
 
 Writing, moving, copying and deleting change the person's files: do it only when asked. Their
 Agent Access policy decides what may change without asking. `delete` moves a File to the trash
