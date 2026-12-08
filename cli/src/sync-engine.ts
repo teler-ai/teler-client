@@ -12,6 +12,8 @@ import type { SyncFile, SyncRemote } from './sync-types'
 const SAFE_CODE = /^[A-Z][A-Z0-9_]{0,63}$/
 /** Without Retry-After, wait a minute before starting uploads again. */
 const DEFAULT_THROTTLE_MS = 60_000
+/** States that already keep the folder from reading as ready; a throttle leaves them as they are. */
+const WAITING = new Set(['pending', 'retrying', 'failed', 'conflict', 'authentication-required'])
 
 /** A code safe to store and show: a plain server constant, the status, or NETWORK. */
 function errorCode(error: unknown): string {
@@ -101,7 +103,13 @@ export async function reconcile(
     // Rate limited: start nothing new until the server's Retry-After has passed;
     // uploads that already started may finish.
     const started = file.jobId !== null && !['failed', 'conflict'].includes(file.status)
-    if (!started && store.throttledUntil() > Date.now()) continue
+    if (!started && store.throttledUntil() > Date.now()) {
+      // Track the held-back work as pending, so the folder never reads as ready (and
+      // `sync --once` keeps waiting) while local files are not uploaded yet.
+      if (!existing.has(file.relativePath) || !WAITING.has(file.status))
+        store.saveFile({ ...file, status: 'pending' })
+      continue
+    }
     let unsavedSnapshot: string | null = null
     // Complete already-started work from its immutable snapshot, even if local bytes changed.
     try {
