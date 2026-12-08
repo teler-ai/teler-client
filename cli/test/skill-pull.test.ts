@@ -175,6 +175,38 @@ describe('skill pull files', () => {
     ])
   })
 
+  it('does not pull a shared entry in place of a personal one skipped for shell commands', async () => {
+    const plan = await planPull(
+      await temporary(),
+      SALES,
+      [
+        pulled({ id: ID_A }),
+        pulled({ id: ID_B, scope: 'personal', content: 'Run !`ls` first.\n' }),
+      ],
+      false
+    )
+    expect(plan.map(({ skillId, action, reason }) => [skillId, action, reason])).toEqual([
+      [ID_B, 'skipped', 'shell'],
+      [ID_A, 'skipped', 'duplicate'],
+    ])
+  })
+
+  it('removes a folder it made when writing its SKILL.md fails', async () => {
+    // Root ignores folder permissions, so the write cannot be made to fail there.
+    if (process.getuid?.() === 0) return
+    const dir = await temporary()
+    const { applyPull } = await import('../src/skill-pull-files')
+    const plan = await planPull(dir, SALES, [pulled()], false)
+    // Folders made from here on are read-only, so the write inside the new folder fails.
+    const previous = process.umask(0o222)
+    try {
+      await expect(applyPull(dir, plan)).rejects.toThrow()
+    } finally {
+      process.umask(previous)
+    }
+    expect(await readdir(dir)).toEqual([])
+  })
+
   it('treats its own copy with Windows line endings or a byte-order mark as unchanged', async () => {
     const dir = await temporary()
     const { applyPull } = await import('../src/skill-pull-files')
@@ -385,10 +417,11 @@ describe('teler skill pull', () => {
 
   it('fails when an entry read during pull has no projectId', async () => {
     const dir = await temporary()
+    let stderr = ''
     const result = await main(['skill', 'pull', '--org', ORG, '--project', PROJECT, '--dir', dir], {
       env: ENV,
       writeOut: () => undefined,
-      writeErr: () => undefined,
+      writeErr: (text) => void (stderr += text),
       fetch: async (url) => {
         const path = new URL(String(url)).pathname
         if (path === '/api/skills')
@@ -399,6 +432,7 @@ describe('teler skill pull', () => {
       },
     })
     expect(result).not.toBe(0)
+    expect(stderr).toContain("doesn't support project skills yet")
     expect(await readdir(dir)).toEqual([])
   })
 

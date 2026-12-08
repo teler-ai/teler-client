@@ -136,7 +136,10 @@ export async function planPull(
 ): Promise<PullEntry[]> {
   const root = resolve(dir)
   const entries: PullEntry[] = []
+  // Folders this pull writes or keeps; any other copy of its own here is stale.
   const taken = new Set<string>()
+  // Names an earlier entry took, even one skipped as unsafe.
+  const claimed = new Set<string>()
   // As in Teler, a person's own entry wins over a shared one with the same name.
   const ordered = [...skills].sort(
     (a, b) => Number(a.scope !== 'personal') - Number(b.scope !== 'personal')
@@ -147,17 +150,19 @@ export async function planPull(
       entries.push({ folder: skill.name, action: 'skipped', skillId: skill.id, reason: 'name' })
       continue
     }
-    if (taken.has(folder)) {
+    if (claimed.has(folder)) {
       entries.push({ folder, action: 'skipped', skillId: skill.id, reason: 'duplicate' })
       continue
     }
-    taken.add(folder)
+    claimed.add(folder)
     if (SHELL.test(skill.content)) {
-      // Not written: Claude Code would run it on the computer of whoever uses the skill.
-      taken.delete(folder)
+      // Not written: Claude Code would run it on the computer of whoever uses the skill. Its
+      // name stays claimed, so a shared entry with that name does not take its place, and an
+      // old copy is removed below.
       entries.push({ folder, action: 'skipped', skillId: skill.id, reason: 'shell' })
       continue
     }
+    taken.add(folder)
     const text = renderPulledSkill(skill, folder, cliVersion)
     const found = await inspect(root, folder, project.id)
     const base = { folder, skillId: skill.id }
@@ -194,7 +199,12 @@ export async function applyPull(dir: string, entries: readonly PullEntry[]): Pro
           : error
       })
     }
-    if (entry.text !== undefined) await writeSkill(join(folder, 'SKILL.md'), entry.text)
+    if (entry.text !== undefined)
+      await writeSkill(join(folder, 'SKILL.md'), entry.text).catch(async (error: unknown) => {
+        // A folder this pull made and could not fill would read as someone else's next time.
+        if (entry.action === 'installed') await rmdir(folder).catch(() => undefined)
+        throw error
+      })
     if (entry.action !== 'removed') continue
     await unlink(join(folder, 'SKILL.md')).catch(() => undefined)
     // Anything else a person put in the folder stays, and so does the folder.

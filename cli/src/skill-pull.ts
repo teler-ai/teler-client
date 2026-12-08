@@ -32,7 +32,7 @@ const PLANNED: Record<PullEntry['action'], string> = {
 }
 const REASONS: Record<PullReason, string> = {
   name: `its name is not a safe skill name (lowercase letters, digits and single hyphens; at most ${MAX_FOLDER_NAME} characters with the teler-<project>- prefix)`,
-  duplicate: 'your own entry with the same name was pulled instead',
+  duplicate: 'your own entry with the same name comes first',
   shell: 'it contains !` or ```!, which Claude Code runs as a shell command when it loads a skill',
   changed: 'you changed it; --force replaces or removes it',
   foreign: 'a folder teler skill pull did not write; it is never replaced',
