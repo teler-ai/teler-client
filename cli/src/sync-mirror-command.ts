@@ -19,9 +19,27 @@ export async function assertSyncTrash(baseUrl: URL, fetch?: FetchLike) {
     )
 }
 
-/** Deletes `sync --mirror` holds for `sync confirm-deletes`. */
+/** The paths of the deletes `sync --mirror` holds for `sync confirm-deletes`. */
 export function heldDeletes(files: SyncFile[]) {
-  return files.filter((file) => file.status === 'trash-held').length
+  return files.filter((file) => file.status === 'trash-held').map((file) => file.relativePath)
+}
+
+/** `--count`: how many held deletes the person reviewed; confirm refuses any other number. */
+export function deleteCount(raw: string | undefined) {
+  if (raw === undefined) return undefined
+  if (!/^[1-9][0-9]{0,6}$/.test(raw)) throw new UsageError('--count must be a positive number')
+  return Number(raw)
+}
+
+/** Approves the deletes held now and returns their paths; refuses when none or a different count is held. */
+export function confirmHeldDeletes(store: SyncStore, id: string, expected?: number) {
+  const { held, approved } = store.confirmDeletes(id, expected)
+  if (!held.length) throw new UsageError('No deletes are held for this folder')
+  if (!approved)
+    throw new UsageError(
+      `${held.length} deletes are held, not ${expected}; review them with teler sync status, then confirm again`
+    )
+  return held
 }
 
 /**

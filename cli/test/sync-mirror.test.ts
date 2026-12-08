@@ -203,7 +203,10 @@ test(
 test('confirm-deletes trashes the held set; later deletes are checked again', async () => {
   const f = await fixture(4)
   await deleteAndConfirm(f, ['file-0.csv', 'file-1.csv', 'file-2.csv'])
-  expect(f.store.confirmDeletes(f.id)).toBe(3)
+  expect(f.store.confirmDeletes(f.id)).toEqual({
+    held: ['file-0.csv', 'file-1.csv', 'file-2.csv'],
+    approved: true,
+  })
   expect(f.store.get(f.id)?.status).toBe('pending')
   await f.pass(4 * MINUTE)
   expect(f.trashed.sort()).toEqual(['file-0.csv', 'file-1.csv', 'file-2.csv'])
@@ -218,7 +221,7 @@ test('a held file that comes back is no longer held', async () => {
     await writeFile(join(f.source, name), `a\n${name}\n`)
   await f.pass(5 * MINUTE)
   expect(f.store.get(f.id)?.status).toBe('ready')
-  expect(f.store.confirmDeletes(f.id)).toBe(0)
+  expect(f.store.confirmDeletes(f.id)).toEqual({ held: [], approved: false })
   f.store.close()
 })
 
@@ -391,4 +394,93 @@ test('without mirror nothing is trashed', async () => {
   expect(f.trashed).toEqual([])
   expect(f.file('file-0.csv')?.status).toBe('local-missing-remote-retained')
   f.store.close()
+})
+
+test('a file deleted while its folder was excluded is kept once the exclusion is lifted', async () => {
+  // Synced before mirror was on, so mirror has never seen it present.
+  const f = await fixture(8, { mirror: false })
+  await mkdir(join(f.source, 'private'))
+  await writeFile(join(f.source, 'private', 'secret.csv'), 'a\n1\n')
+  await f.pass(1_000)
+  await writeFile(join(f.source, '.telerignore'), 'private/\n')
+  f.store.setMirror(f.id, true, 2_000)
+  await f.pass(3_000)
+  expect(f.file('private/secret.csv')?.seenAt).toBeUndefined()
+  await f.remove('private/secret.csv')
+  await f.pass(4_000)
+  await f.remove('.telerignore')
+  await f.pass(5_000)
+  await f.pass(5_000 + 3 * MINUTE)
+  expect(f.trashed).toEqual([])
+  expect(f.file('private/secret.csv')?.status).toBe('local-missing-remote-retained')
+  f.store.close()
+})
+
+test('files deleted while excluded are never trashed, even if mirror saw them before', async () => {
+  const f = await fixture(8)
+  await mkdir(join(f.source, 'private'))
+  await writeFile(join(f.source, 'private', 'secret.csv'), 'a\n1\n')
+  await writeFile(join(f.source, 'notes.csv'), 'a\n1\n')
+  await f.pass(1_000)
+  await f.pass(2_000)
+  expect(f.file('notes.csv')?.seenAt).toBe(2_000)
+  await writeFile(join(f.source, '.telerignore'), 'private/\nnotes.csv\n')
+  await f.pass(3_000)
+  await f.remove('private/secret.csv')
+  await f.remove('notes.csv')
+  await f.pass(4_000)
+  await f.pass(4_000 + 3 * MINUTE)
+  await f.remove('.telerignore')
+  await f.pass(5 * MINUTE)
+  await f.pass(9 * MINUTE)
+  expect(f.trashed).toEqual([])
+  expect(f.file('notes.csv')?.status).toBe('local-missing-remote-retained')
+  expect(f.file('private/secret.csv')?.status).toBe('local-missing-remote-retained')
+  f.store.close()
+})
+
+test('a file restored while the pass uploads is not trashed', async () => {
+  const f = await fixture(10)
+  await f.pass(1_000)
+  await f.pass(2_000)
+  await f.remove('file-0.csv')
+  await f.pass(3_000)
+  expect(f.file('file-0.csv')?.status).toBe('trash-pending')
+  await writeFile(join(f.source, 'new.csv'), 'a\nnew\n')
+  const trashed: string[] = []
+  const remote: SyncRemote = {
+    accountId: async () => 'user',
+    transfer: async () => {
+      // The person restores the file while this pass uploads another one.
+      await writeFile(join(f.source, 'file-0.csv'), 'a\nfile-0.csv\n')
+      return { status: 'ready', revision: REVISION }
+    },
+    trash: async (_registration, file) => {
+      trashed.push(file.relativePath)
+      return { result: 'trashed', recoverableUntil: null }
+    },
+  }
+  const at = 3_000 + 3 * MINUTE
+  await reconcile(f.store, f.id, remote, join(f.root, 'snapshots'), 0, [], undefined, () => at)
+  expect(trashed).toEqual([])
+  await f.pass(at + MINUTE)
+  expect(f.trashed).toEqual([])
+  expect(f.file('file-0.csv')?.status).toBe('ready')
+  f.store.close()
+})
+
+test('sync retry tries a refused delete again', async () => {
+  for (const failed of [false, true]) {
+    const f = await answered(async () => {
+      throw new ApiError('Refused', 403, 'ACCESS_DENIED')
+    })
+    expect(f.file('file-0.csv')?.status).toBe('trash-refused')
+    f.store.retryNow(f.id, { failed })
+    expect(f.file('file-0.csv')).toMatchObject({ status: 'trash-pending', error: null })
+    f.answers.delete('file-0.csv')
+    await f.pass(30 * MINUTE)
+    expect(f.trashed).toHaveLength(2)
+    expect(f.file('file-0.csv')).toBeUndefined()
+    f.store.close()
+  }
 })

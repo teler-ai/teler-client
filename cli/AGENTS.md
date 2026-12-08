@@ -64,8 +64,9 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   `files save-code|run|result|runs|output` and
   `schedule file create|show|quote|approve|pause|resume|re-pin|runs|latest|delete`
   (approval takes the revision read, an explicit monthly cap and `--yes`).
-- Uploads and sync: `upload <file>`, `upload list|status`, `sync <folder>`,
-  `sync list|status|pause|resume|retry|remove|stop|daemon`.
+- Uploads and sync: `upload <file>`, `upload list|status`, `sync <folder>` (`--mirror` also
+  trashes the Files of deleted local files), `sync list|status|pause|resume|retry|remove|stop|daemon`
+  and `sync confirm-deletes <id> [--count <n>]` (approves mirror deletes held for review).
 - Chats: `send`, `steer`, `task watch`, `approval respond`,
   `chat list|show|artifacts|seen|delete`.
 - Attention: `status`, `watch` (events as NDJSON with `--json`), `chat seen`,

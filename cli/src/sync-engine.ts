@@ -5,7 +5,7 @@ import { mkdir, open, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ApiError } from './errors'
 import { isRetryableUploadError } from './upload-retry'
-import { missingFile, presentFile, scanAccounts, trashDeleted } from './sync-mirror'
+import { missingFile, observedSkip, presentFile, scanAccounts, trashDeleted } from './sync-mirror'
 import { scanFolder } from './sync-scan'
 import type { SyncStore } from './sync-store'
 import type { SyncFile, SyncRemote } from './sync-types'
@@ -89,18 +89,22 @@ export async function reconcile(
   }
   for (const skipped of scan.skipped) {
     const file = existing.get(skipped.relativePath) ?? emptySyncFile(id, skipped.relativePath)
-    store.saveFile({ ...presentFile(registration, file, now), status: skipped.reason })
+    const observed = observedSkip(skipped.reason)
+    store.saveFile({ ...presentFile(registration, file, now, observed), status: skipped.reason })
   }
+  const skippedPaths = new Set(scan.skipped.map((entry) => entry.relativePath))
   const accounted = scanAccounts(
     scan.files.map((file) => file.relativePath),
     scan.skipped
   )
   for (const file of existing.values()) {
+    if (skippedPaths.has(file.relativePath)) continue
     const { seen, reason } = accounted(file.relativePath)
-    // A file under a skipped folder is accounted for, never deleted.
-    if (reason && file.status !== reason)
-      store.saveFile({ ...presentFile(registration, file, now), status: reason })
-    else if (seen) {
+    // A file under a skipped folder is accounted for, never deleted; the scan never saw it.
+    if (reason) {
+      const hidden = presentFile(registration, file, now, false)
+      if (hidden !== file || file.status !== reason) store.saveFile({ ...hidden, status: reason })
+    } else if (seen) {
       const present = presentFile(registration, file, now)
       if (present !== file) {
         store.saveFile(present)

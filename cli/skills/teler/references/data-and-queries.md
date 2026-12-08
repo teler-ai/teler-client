@@ -74,6 +74,6 @@ keep it and continue with `upload status`.
 (one way, local to Teler; it never deletes remote files unless the person asks for `--mirror`,
 which moves the Files of deleted local files to the Teler trash). Preview first with
 `--dry-run --json`, and never point it at a folder with secrets.
-`sync list|status|pause|resume|retry|remove|stop` manage it; `sync confirm-deletes <id>` approves
-deletes mirror held, only when the person confirms them. Supported types include CSV/TSV, Excel/ODS, JSON/JSONL, text and Markdown, PDF,
+`sync list|status|pause|resume|retry|remove|stop` manage it; `sync confirm-deletes <id> --count <n>` approves
+the deletes mirror held, only when the person confirms them (`n` is the held count they reviewed in `sync list`). Supported types include CSV/TSV, Excel/ODS, JSON/JSONL, text and Markdown, PDF,
 DOCX, HTML and images.

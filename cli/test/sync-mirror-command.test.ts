@@ -1,6 +1,7 @@
 import { Database } from 'bun:sqlite'
 import { afterEach, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ApiError } from '../src/errors'
@@ -277,3 +278,145 @@ test('the trash request names the File the sync wrote, with its project and revi
   const unknown = await remote.trash!(registration, file).catch((error: unknown) => error)
   expect(unknown).toMatchObject({ status: 502 })
 })
+
+test('a trashed answer without a recovery date is still a successful trash', async () => {
+  let answer: unknown = { result: 'trashed', recoverableUntil: null }
+  const remote = createSyncRemote('https://app.teler.example', {
+    env: { TELER_URL: 'https://app.teler.example', TELER_TOKEN: 'test-token' },
+    fetch: async (input) => {
+      const url = new URL(input)
+      if (url.pathname === '/api/teler-cli/me')
+        return Response.json({ user: { id: 'user', name: null }, activeOrganizationId: 'org' })
+      return Response.json(answer)
+    },
+  })
+  await remote.accountId()
+  const registration: SyncRegistration = {
+    localPath: '/reports',
+    origin: 'https://app.teler.example',
+    accountId: 'user',
+    organizationId: 'org',
+    destination: '/personal/reports',
+    id: SOURCE_ID,
+    paused: false,
+    status: 'ready',
+    checkedAt: null,
+  }
+  const file = { ...emptySyncFile(SOURCE_ID, 'sales.csv'), revision: REVISION }
+  expect(await remote.trash!(registration, file)).toEqual({
+    result: 'trashed',
+    recoverableUntil: null,
+  })
+  answer = { result: 'trashed' }
+  expect(await remote.trash!(registration, file)).toEqual({ result: 'trashed' })
+})
+
+async function heldFolder() {
+  const f = await folder()
+  const store = new SyncStore(join(syncDirectory(f.env), 'sync.db'))
+  const { id } = store.register({
+    localPath: f.source,
+    origin: 'https://app.teler.example',
+    accountId: 'user',
+    organizationId: 'org',
+    destination: '/personal/reports',
+  })
+  store.setMirror(id, true, 1)
+  for (const name of ['a.csv', 'b.csv'])
+    store.saveFile({ ...emptySyncFile(id, name), revision: REVISION, status: 'trash-held' })
+  store.update(id, { status: 'trash-held' })
+  store.close()
+  const states = () => {
+    const reopened = new SyncStore(join(syncDirectory(f.env), 'sync.db'))
+    const result = reopened.files(id).map((file) => file.status)
+    reopened.close()
+    return result
+  }
+  return { ...f, id, states }
+}
+
+test('held deletes are listed by path, and confirm-deletes prints what it approved', async () => {
+  const f = await heldFolder()
+  const list = await run(['sync', 'list'], f.env)
+  expect(list.out).toContain(`2 deletes held: teler sync confirm-deletes ${f.id} --count 2`)
+  expect(list.out).toContain('    a.csv\n    b.csv\n')
+  const json = await run(['sync', 'list', '--json'], f.env)
+  expect(JSON.parse(json.out).registrations[0].trashHeldPaths).toEqual(['a.csv', 'b.csv'])
+
+  const confirmed = await run(['sync', 'confirm-deletes', f.id], f.env)
+  expect(confirmed.code).toBe(0)
+  expect(confirmed.out).toContain('Approved 2 deletes:\n  a.csv\n  b.csv\n')
+  expect(f.states()).toEqual(['trash-approved', 'trash-approved'])
+})
+
+test('confirm-deletes --count must match the deletes held now', async () => {
+  const f = await heldFolder()
+  for (const count of ['3', '1']) {
+    const refused = await run(['sync', 'confirm-deletes', f.id, '--count', count], f.env)
+    expect(refused.code).toBe(2)
+    expect(refused.err).toContain(`2 deletes are held, not ${count}`)
+    expect(f.states()).toEqual(['trash-held', 'trash-held'])
+  }
+  const invalid = await run(['sync', 'confirm-deletes', f.id, '--count', 'two'], f.env)
+  expect(invalid.code).toBe(2)
+  const confirmed = await run(['sync', 'confirm-deletes', f.id, '--count', '2', '--json'], f.env)
+  expect(confirmed.code).toBe(0)
+  expect(JSON.parse(confirmed.out).confirmed).toEqual(['a.csv', 'b.csv'])
+  expect(f.states()).toEqual(['trash-approved', 'trash-approved'])
+})
+
+test('--dry-run --mirror writes no sync state', async () => {
+  const f = await folder()
+  const offline = async () => {
+    throw new Error('Must stay offline')
+  }
+  const dryRun = ['sync', f.source, '--to', '/personal/reports', '--dry-run', '--mirror', '--json']
+  const fresh = await run(dryRun, f.env, offline)
+  expect(fresh.code).toBe(0)
+  expect(JSON.parse(fresh.out)).toMatchObject({ trash: [], held: [] })
+  expect(existsSync(syncDirectory(f.env))).toBe(false)
+
+  const store = new SyncStore(join(syncDirectory(f.env), 'sync.db'))
+  const { id } = store.register({
+    localPath: f.source,
+    origin: 'https://app.teler.example',
+    accountId: 'user',
+    organizationId: 'org',
+    destination: '/personal/reports',
+  })
+  store.setMirror(id, true, 1)
+  store.saveFile({
+    ...emptySyncFile(id, 'gone.csv'),
+    revision: REVISION,
+    status: 'ready',
+    seenAt: 2,
+  })
+  store.close()
+  const before = await snapshot(syncDirectory(f.env))
+  const existing = await run(dryRun, f.env, offline)
+  // Its only synced file is gone, so the delete would be held.
+  expect(JSON.parse(existing.out)).toMatchObject({ trash: [], held: ['gone.csv'] })
+  expect(await snapshot(syncDirectory(f.env))).toEqual(before)
+
+  // While the daemon has the store open, the preview reads its log too.
+  const daemon = new SyncStore(join(syncDirectory(f.env), 'sync.db'))
+  daemon.saveFile({
+    ...emptySyncFile(id, 'data.csv'),
+    revision: REVISION,
+    status: 'ready',
+    seenAt: 2,
+  })
+  const busy = await run(dryRun, f.env, offline)
+  daemon.close()
+  expect(JSON.parse(busy.out)).toMatchObject({ trash: ['gone.csv'], held: [] })
+})
+
+async function snapshot(directory: string) {
+  const entries = await readdir(directory)
+  return Promise.all(
+    entries.sort().map(async (name) => {
+      const info = await stat(join(directory, name))
+      return [name, info.size, info.mtimeMs]
+    })
+  )
+}

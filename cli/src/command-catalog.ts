@@ -308,8 +308,8 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'sync.confirm-deletes',
-    'sync confirm-deletes <id> [--json]',
-    'Approve the deletes a mirrored folder holds because many files went at once.'
+    'sync confirm-deletes <id> [--count <n>] [--json]',
+    'Approve the deletes a mirrored folder holds because many files went at once; --count must match how many are held.'
   ),
   command(
     'sync.remove',

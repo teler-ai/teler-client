@@ -60,7 +60,10 @@ export interface SyncResult {
   /** The Teler documents the committed file became. */
   documentIds?: string[]
 }
-export type SyncTrashResult = { result: 'absent' } | { result: 'trashed'; recoverableUntil: string }
+export type SyncTrashResult =
+  | { result: 'absent' }
+  /** `recoverableUntil` is absent or null when the server gives no recovery date. */
+  | { result: 'trashed'; recoverableUntil?: string | null }
 export interface SyncRemote {
   accountId(): Promise<string>
   transfer(

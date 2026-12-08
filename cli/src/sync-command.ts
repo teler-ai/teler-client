@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { lstat, realpath, unlink } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 import type { FetchLike } from './api'
@@ -11,7 +12,13 @@ import {
 } from './credentials'
 import { UsageError } from './errors'
 import { runSyncWorker, startSyncDaemon, syncDirectory } from './sync-daemon'
-import { assertSyncTrash, heldDeletes, previewTrash } from './sync-mirror-command'
+import {
+  assertSyncTrash,
+  confirmHeldDeletes,
+  deleteCount,
+  heldDeletes,
+  previewTrash,
+} from './sync-mirror-command'
 import { scanFolder } from './sync-scan'
 import { protectedSyncPaths } from './sync-paths'
 import { SyncStore } from './sync-store'
@@ -66,21 +73,23 @@ export async function runSyncCommand(
     )
   ) {
     const failed = action === 'retry' && takeFlag(args, '--failed')
+    const count =
+      action === 'confirm-deletes' ? deleteCount(takeOption(args, '--count')) : undefined
     assertNoFlags(args)
     const management = action !== 'list' && action !== 'status'
     if (args.length !== (management ? 1 : 0))
       throw new UsageError(
-        `Usage: teler sync ${action}${management ? ' <id>' : ''}${action === 'retry' ? ' [--failed]' : ''}`
+        `Usage: teler sync ${action}${management ? ' <id>' : ''}${action === 'retry' ? ' [--failed]' : ''}${action === 'confirm-deletes' ? ' [--count <n>]' : ''}`
       )
     const store = new SyncStore(join(directory, 'sync.db'))
+    let confirmed: string[] | undefined
     try {
       if (management) {
         const id = args[0] ?? ''
         if (!store.get(id)) throw new UsageError('Sync registration not found')
         if (action === 'retry') store.retryNow(id, { failed })
-        else if (action === 'confirm-deletes') {
-          if (!store.confirmDeletes(id)) throw new UsageError('No deletes are held for this folder')
-        } else if (action === 'remove') {
+        else if (action === 'confirm-deletes') confirmed = confirmHeldDeletes(store, id, count)
+        else if (action === 'remove') {
           const files = store.files(id)
           store.remove(id)
           for (const file of files)
@@ -92,35 +101,49 @@ export async function runSyncCommand(
           })
         if (action === 'resume' || action === 'confirm-deletes') startSyncDaemon(deps.env)
       }
-      const registrations = store.list().map((registration) => ({
-        ...registration,
-        trashHeld: heldDeletes(store.files(registration.id)),
-        ...(action === 'status' ? { files: store.files(registration.id) } : {}),
-      }))
+      const registrations = store.list().map((registration) => {
+        const held = heldDeletes(store.files(registration.id))
+        return {
+          ...registration,
+          trashHeld: held.length,
+          trashHeldPaths: held,
+          ...(action === 'status' ? { files: store.files(registration.id) } : {}),
+        }
+      })
       if (output.json)
         output.write(
           `${JSON.stringify({
             daemonRunning: store.running(),
             throttledUntil: store.throttledUntil() || null,
+            ...(confirmed ? { confirmed } : {}),
             registrations,
           })}\n`
         )
       else if (!registrations.length) output.write('No folders tracked.\n')
-      else
+      else {
+        if (confirmed)
+          output.write(
+            `Approved ${confirmed.length} deletes:\n${confirmed.map((path) => `  ${path}\n`).join('')}`
+          )
         for (const registration of registrations) {
           output.write(
             `${registration.id}\t${registration.paused ? 'paused' : registration.status}\t${registration.localPath} → ${registration.origin}${registration.destination}${registration.mirror ? ' (mirror)' : ''}\n`
           )
-          if (registration.trashHeld)
+          if (registration.trashHeld) {
             output.write(
-              `  ${registration.trashHeld} deletes held: teler sync confirm-deletes ${registration.id}\n`
+              `  ${registration.trashHeld} deletes held: teler sync confirm-deletes ${registration.id} --count ${registration.trashHeld}\n`
             )
+            // `status` lists them below with every other file.
+            if (action !== 'status')
+              output.write(registration.trashHeldPaths.map((path) => `    ${path}\n`).join(''))
+          }
           if (action === 'status')
             for (const file of store.files(registration.id))
               output.write(
                 `  ${file.status}\t${file.relativePath}${file.trashReasons?.length ? ` (${file.trashReasons.join(', ')})` : ''}\n`
               )
         }
+      }
     } finally {
       store.close()
     }
@@ -160,8 +183,9 @@ export async function runSyncCommand(
     const scan = await scanFolder(localPath, 0, protectedSyncPaths(deps.env))
     // Mirror reads the folder's existing registrations, without signing in or writing.
     let deletes: ReturnType<typeof previewTrash> | undefined
-    if (mirror) {
-      const store = new SyncStore(join(directory, 'sync.db'))
+    if (mirror && !existsSync(join(directory, 'sync.db'))) deletes = { trash: [], held: [] }
+    else if (mirror) {
+      const store = new SyncStore(join(directory, 'sync.db'), { readonly: true })
       try {
         deletes = previewTrash(store, scan, {
           localPath,

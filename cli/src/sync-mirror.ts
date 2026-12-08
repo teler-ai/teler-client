@@ -1,4 +1,5 @@
-import { unlink } from 'node:fs/promises'
+import { lstat, unlink } from 'node:fs/promises'
+import { join } from 'node:path'
 import { ApiError } from './errors'
 import type { SyncStore } from './sync-store'
 import type { SyncFile, SyncRegistration, SyncRemote, SyncSkipped } from './sync-types'
@@ -51,11 +52,32 @@ function eligible(registration: SyncRegistration, file: SyncFile) {
   )
 }
 
-/** A file found present: note it for mirror, and forget any delete it was waiting on. */
-export function presentFile(registration: SyncRegistration, file: SyncFile, now: number): SyncFile {
+/** Skip reasons of a file the scan found on disk, as opposed to one it never looked at. */
+const OBSERVED_SKIPS = new Set(['unstable', 'empty', 'unreadable', 'unsupported'])
+/** Whether the scan saw this skipped path itself present, not just skipped a folder above it. */
+export function observedSkip(reason: string) {
+  return OBSERVED_SKIPS.has(reason)
+}
+
+/**
+ * A file the scan accounts for: forget any delete it was waiting on. When the scan saw it
+ * present (`observed`), note that for mirror; when it was excluded, a symlink, or under a
+ * skipped folder, forget that mirror saw it, so a delete while it was hidden never trashes.
+ */
+export function presentFile(
+  registration: SyncRegistration,
+  file: SyncFile,
+  now: number,
+  observed = true
+): SyncFile {
   let next = file
   const since = registration.mirror ? registration.mirrorSince : null
-  if (since != null && (file.seenAt === undefined || file.seenAt < since))
+  if (!observed) {
+    if (file.seenAt !== undefined) {
+      const { seenAt: _seenAt, ...rest } = file
+      next = rest
+    }
+  } else if (since != null && (file.seenAt === undefined || file.seenAt < since))
     next = { ...next, seenAt: now }
   if (next.missingSince != null || TRASH_STATES.has(next.status)) {
     const { trashReasons: _reasons, ...rest } = next
@@ -139,6 +161,21 @@ function failed(file: SyncFile, error: unknown, now: number): SyncFile {
   }
 }
 
+async function rootPresent(path: string) {
+  const info = await lstat(path).catch(() => null)
+  return Boolean(info?.isDirectory() && !info.isSymbolicLink())
+}
+/** Whether a path is there; anything but "it does not exist" counts as there. */
+async function exists(path: string) {
+  try {
+    await lstat(path)
+    return true
+  } catch (error) {
+    const code = error instanceof Error && 'code' in error ? error.code : undefined
+    return code !== 'ENOENT' && code !== 'ENOTDIR'
+  }
+}
+
 /** Trashes the Files of deleted local files, after the pass's uploads. */
 export async function trashDeleted(
   store: SyncStore,
@@ -155,6 +192,10 @@ export async function trashDeleted(
     signal?.throwIfAborted()
     const current = store.get(id)
     if (!current?.mirror || current.paused) return
+    // The scan ran before this pass's uploads: a file restored since then is left for the
+    // next scan, and a root that went away trashes nothing.
+    if (!(await rootPresent(current.localPath))) return
+    if (await exists(join(current.localPath, file.relativePath))) continue
     try {
       await remote.trash(current, file)
       store.removeFile(id, file.relativePath)

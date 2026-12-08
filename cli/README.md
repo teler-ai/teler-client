@@ -782,7 +782,7 @@ teler sync pause <registration-id>
 teler sync resume <registration-id>
 teler sync retry <registration-id> [--failed]
 teler sync ./reports --to /personal/reports --mirror
-teler sync confirm-deletes <registration-id>
+teler sync confirm-deletes <registration-id> [--count <n>]
 teler sync remove <registration-id>
 teler sync stop
 ```
@@ -875,28 +875,35 @@ present after it was turned on.
 Mirror is careful about what counts as deleted:
 
 - Excluded, ignored, skipped or unreadable files, and every file under a skipped folder,
-  are never trashed. An empty root counts as unavailable (`root-unavailable`), never as
+  are never trashed. A file deleted while it was excluded or under a skipped folder stays
+  in Teler: after an exclusion is lifted, mirror trashes a file only once a scan has seen it
+  present again. An empty root counts as unavailable (`root-unavailable`), never as
   everything deleted, so an unmounted drive trashes nothing.
 - A file is trashed only when it is still missing in a scan at least two minutes after the
   first scan that missed it, and deletes run after that pass's uploads. A file that comes
-  back first is kept. A rename trashes the old name and uploads the new one; folders left
+  back first is kept, and each delete checks the local path again right before trashing, so
+  a file restored while the pass uploads is kept too. A rename trashes the old name and uploads the new one; folders left
   empty in Teler stay.
 - Mass deletes are held: when more files would be trashed in an hour than a quarter of the
   folder's synced files (at least 2, at most 10), or every synced file would go, nothing
-  is trashed and the registration shows `trash-held` with the held count.
-  `teler sync confirm-deletes <id>` approves the deletes held then; later ones are checked
-  again.
+  is trashed and the registration shows `trash-held` with the held count; `sync list`
+  prints the held paths. `teler sync confirm-deletes <id>` approves the deletes held then
+  and prints their paths; later ones are checked again. With `--count <n>` it approves
+  only when exactly `n` deletes are held, and otherwise refuses and approves nothing, so it
+  approves no more than was reviewed.
 
 Per-file states in `sync status`: `trash-pending` (waiting for the second scan),
 `trash-held` (waiting for confirmation), `trash-held-in-use` (Teler keeps the File while it
 is shared or used, for example by an Agent, dashboard or schedule; the reasons are listed,
 and it is checked again after an hour), `local-missing-remote-changed` (the File changed in
 Teler since it was synced: a conflict that is never trashed automatically),
-`trash-refused` (the File is not one this sync may trash) and `trash-retrying` (a temporary
+`trash-refused` (the File is not one this sync may trash; `sync retry <id>` tries it
+again, for example after access changed) and `trash-retrying` (a temporary
 failure or rate limit; retried with backoff, never read as gone). A trashed File leaves the
 sync state. A File trashed in the app is not uploaded again while its local file is
 unchanged. `--dry-run --mirror` lists what the folder's mirror would trash (`trash`) or
-hold (`held`) from its existing registration, without calling Teler. With `--mirror`, `--once`
+hold (`held`) from its existing registration, without calling Teler or changing the sync
+state; without a registration it lists none. With `--mirror`, `--once`
 waits for that second scan of a deleted file, so give it a `--timeout` above two minutes.
 
 Default exclusions include `.git`, dependency/build directories, `.ssh`, `.aws`,

@@ -32,7 +32,7 @@ const committedSchema = z.object({ revision: z.string(), documentIds: z.array(z.
 // Only these two answers say nothing live is left; anything else is never read as gone.
 const trashedSchema: z.ZodType<SyncTrashResult> = z.union([
   z.object({ result: z.literal('absent') }),
-  z.object({ result: z.literal('trashed'), recoverableUntil: z.string() }),
+  z.object({ result: z.literal('trashed'), recoverableUntil: z.string().nullable().optional() }),
 ])
 export interface SyncRemoteDeps {
   env: NodeJS.ProcessEnv

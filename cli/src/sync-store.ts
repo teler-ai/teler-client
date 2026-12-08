@@ -1,12 +1,30 @@
 import { Database } from 'bun:sqlite'
 import { randomUUID } from 'node:crypto'
-import { chmodSync, mkdirSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { SyncFile, SyncIdentity, SyncRegistration } from './sync-types'
 
+/** A read-only, in-memory copy of a database file whose write-ahead log is empty. */
+function inMemoryCopy(path: string) {
+  const bytes = readFileSync(path)
+  // The header's read/write versions say WAL (2); a copy without its log reads as rollback (1).
+  if (bytes[18] === 2) bytes[18] = 1
+  if (bytes[19] === 2) bytes[19] = 1
+  return Database.deserialize(bytes, true)
+}
+
 export class SyncStore {
   private readonly db: Database
-  constructor(path: string) {
+  /** With `readonly`, the store must already exist and nothing is created or written. */
+  constructor(path: string, options: { readonly?: boolean } = {}) {
+    if (options.readonly) {
+      // Without a write-ahead log the file holds everything: read it into memory, since even a
+      // read-only open would otherwise create the log's side files.
+      const logged = existsSync(`${path}-wal`) && existsSync(`${path}-shm`)
+      this.db = logged ? new Database(path, { readonly: true }) : inMemoryCopy(path)
+      this.db.exec('PRAGMA busy_timeout=5000;')
+      return
+    }
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
     chmodSync(dirname(path), 0o700)
     this.db = new Database(path, { create: true })
@@ -92,13 +110,19 @@ export class SyncStore {
         .run(JSON.stringify({ ...current, trashedAt }), id)
     })()
   }
-  /** Approves the deletes held right now; returns how many. */
-  confirmDeletes(id: string): number {
+  /**
+   * Approves the deletes held right now, unless `expected` is given and differs from how
+   * many are held. Returns the held paths and whether they were approved.
+   */
+  confirmDeletes(id: string, expected?: number): { held: string[]; approved: boolean } {
     return this.db.transaction(() => {
       const held = this.files(id).filter((file) => file.status === 'trash-held')
-      for (const file of held) this.saveFile({ ...file, status: 'trash-approved', retryAt: 0 })
-      if (held.length) this.update(id, { status: 'pending' })
-      return held.length
+      const approved = held.length > 0 && (expected === undefined || expected === held.length)
+      if (approved) {
+        for (const file of held) this.saveFile({ ...file, status: 'trash-approved', retryAt: 0 })
+        this.update(id, { status: 'pending' })
+      }
+      return { held: held.map((file) => file.relativePath), approved }
     })()
   }
   removeFile(id: string, relativePath: string) {
@@ -142,7 +166,7 @@ export class SyncStore {
     return row && row.until > Date.now() ? row.until : 0
   }
   /**
-   * Retries the registration's waiting uploads on the worker's next pass. With `failed`,
+   * Retries the registration's waiting uploads and refused deletes on the worker's next pass. With `failed`,
    * files that failed are uploaded again from their current content, as new requests.
    */
   retryNow(id: string, options: { failed?: boolean } = {}) {
@@ -154,6 +178,10 @@ export class SyncStore {
           file.retryAt !== 0
         )
           this.saveFile({ ...file, retryAt: 0 })
+        // A delete Teler refused (for example for access, which can change) is tried again
+        // from the confirmed-missing state, still subject to the mass-delete hold.
+        if (file.status === 'trash-refused')
+          this.saveFile({ ...file, status: 'trash-pending', attempts: 0, retryAt: 0, error: null })
         // Keeps `hash` and `revision`, so the upload still expects the last good revision;
         // the engine drops the old snapshot when it takes a new one.
         if (options.failed && file.status === 'failed')
