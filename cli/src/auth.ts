@@ -3,6 +3,7 @@ import { readFile, stat, unlink } from 'node:fs/promises'
 import { resolveApiUrl, TelerApiClient, type FetchLike } from './api'
 import type { CredentialStore } from './credentials'
 import { CommandError } from './errors'
+import { ME_WITH_ORGANIZATIONS_PATH, organizationsFieldSchema } from './organizations'
 import { clientHeaders } from './version'
 
 const configSchema = z.object({
@@ -57,6 +58,7 @@ function assertNotSuspended(status: number, payload: unknown) {
 const meSchema = z.looseObject({
   user: z.object({ id: z.string(), name: z.string().nullable() }),
   activeOrganizationId: z.string().nullable(),
+  organizations: organizationsFieldSchema,
 })
 
 export interface LoginDeps {
@@ -220,9 +222,18 @@ export async function loginWithDeviceFile(
   deps.write(`Authenticated with ${baseUrl.origin}.\n`)
 }
 
-export async function authStatus(baseUrl: URL, token: string, fetchImpl?: FetchLike) {
+/** The signed-in account; `includeOrganizations` also asks for the organizations this sign-in may use. */
+export async function authStatus(
+  baseUrl: URL,
+  token: string,
+  fetchImpl?: FetchLike,
+  options: { includeOrganizations?: boolean } = {}
+) {
   const client = new TelerApiClient(baseUrl, token, fetchImpl)
-  return client.json('/api/teler-cli/me', meSchema)
+  return client.json(
+    options.includeOrganizations ? ME_WITH_ORGANIZATIONS_PATH : '/api/teler-cli/me',
+    meSchema
+  )
 }
 
 export async function logout(

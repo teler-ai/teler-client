@@ -54,12 +54,17 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   command(
     'auth.status',
     'auth status [--json]',
-    'Show the signed-in account on the selected Teler origin.'
+    "Show the signed-in account on the selected Teler origin, with the active organization's name when the server provides it."
   ),
   command(
     'auth.logout',
     'auth logout',
     'Revoke the stored sign-in and remove it from this computer.'
+  ),
+  command(
+    'org.list',
+    'org list [--json]',
+    'List the organizations this sign-in may use, with your role in each; * marks the active one. Needs a server that returns them.'
   ),
   command(
     'agent.setup',

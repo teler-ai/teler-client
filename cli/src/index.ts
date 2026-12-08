@@ -16,6 +16,7 @@ import {
 } from './credentials'
 import { CommandError, errorHint, jsonError, UsageError } from './errors'
 import { runDataCommand } from './data-command'
+import { describeActiveOrganization, runOrgCommand } from './organizations'
 import { runAnalysisCommand } from './run-command'
 import { runArtifactCommand } from './artifact-command'
 import { runSchemaCommand } from './schema-command'
@@ -144,11 +145,13 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
     if (group === 'auth' && action === 'status') {
       assertNoFlags(args)
       if (args.length > 0) throw new UsageError('Usage: teler auth status')
-      const status = await authStatus(baseUrl, token, fetchImpl)
+      const status = await authStatus(baseUrl, token, fetchImpl, { includeOrganizations: true })
+      const organization = describeActiveOrganization(status)
       writeOut(
         json
           ? `${JSON.stringify(status)}\n`
-          : `Authenticated as ${status.user.name ?? status.user.id} on ${baseUrl.origin}.\n`
+          : `Authenticated as ${status.user.name ?? status.user.id} on ${baseUrl.origin}.\n` +
+              (organization ? `Organization: ${organization}\n` : '')
       )
       return 0
     }
@@ -171,6 +174,7 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
     if (await runAnalysisCommand(group, action, args, client, output)) return 0
     if (await runArtifactCommand(group, action, args, client, output)) return 0
     if (await runDataCommand(group, action, args, client, output)) return 0
+    if (await runOrgCommand(group, action, args, client, output)) return 0
     if (group === 'files') {
       await runFileCommand(client, output, action, args)
       return 0

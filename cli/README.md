@@ -9,7 +9,7 @@ for typed commands, its input schema.
 
 | Area                             | Commands                                                                                                                                                            | Section                                                                                                    |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Sign-in, updates, discovery      | `auth login\|status\|logout`, `update`, `--version`, `schema`                                                                                                       | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
+| Sign-in, updates, discovery      | `auth login\|status\|logout`, `org list`, `update`, `--version`, `schema`                                                                                           | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
 | Coding agents                    | `agent setup`                                                                                                                                                       | [Coding agents](#coding-agents)                                                                            |
 | Data and SQL                     | `project list\|create`, `data list\|describe\|query`                                                                                                                | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                     | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
@@ -74,6 +74,7 @@ example `cloudflared access token -app=$TELER_URL`); the CLI sends it as
 teler auth login           # approve a code in a browser
 teler auth status --json   # the signed-in account on the selected origin
 teler auth logout          # revoke the sign-in and remove it from this computer
+teler org list --json      # the organizations this sign-in may use, and the active one
 ```
 
 The sign-in is kept in the system keyring. On a Linux host without one (no
@@ -81,6 +82,13 @@ The sign-in is kept in the system keyring. On a Linux host without one (no
 private file; `TELER_TOKEN` provides a token without storing it. A sign-in is bound
 to the origin that issued it. Commands use the session's active organization;
 `--org <org-id>` selects another for one command.
+
+`auth status` shows the active organization's name next to its ID, and `org list`
+prints `id`, `name` and `role` for each organization this sign-in may use, marking
+the active one with `*`; `--json` gives `{ "organizations": [...],
+"activeOrganizationId": ... }`. Both need a server that returns the organizations:
+with an older one `auth status` is unchanged and `org list` fails with
+`ORGANIZATIONS_UNSUPPORTED`.
 
 Agent Access is your policy for what agents may do on your behalf without asking,
 such as changing tables or files. `teler agent-access show --json` reads it,

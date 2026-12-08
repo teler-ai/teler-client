@@ -40,6 +40,7 @@ Usage:
   teler auth login [--device-file <absolute-path>]
   teler auth status [--json]
   teler auth logout
+  teler org list [--json]
   teler agent setup [--claude] [--codex] [--project <dir>] [--print | --dry-run] [--force] [--json]
   teler agent-access show [--org <id>] [--json]
   teler agent-access set --preset standard|ask|read-only|allow-everything [--yes] [--org <id>] [--json]
