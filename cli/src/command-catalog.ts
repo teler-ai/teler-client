@@ -1,5 +1,6 @@
 import { artifactGetInputJsonSchema } from './artifact-command'
 import {
+  createProjectInputJsonSchema,
   describeDataTableInputJsonSchema,
   listDataTablesInputJsonSchema,
   listProjectsInputJsonSchema,
@@ -70,6 +71,20 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     'project list [--org <id>] [--json]',
     'List the projects visible to you in the organization.',
     { inputSchema: listProjectsInputJsonSchema, flags: { organizationId: '--org' } }
+  ),
+  command(
+    'project.create',
+    'project create <name> [--description <text>] [--personal] [--org <id>] [--json]',
+    'Create a project shared with the organization, or only yours with --personal. Creating it twice makes two projects: check project list first.',
+    {
+      inputSchema: createProjectInputJsonSchema,
+      flags: {
+        organizationId: '--org',
+        name: '<name>',
+        description: '--description',
+        scope: '--personal',
+      },
+    }
   ),
   command(
     'data.list',

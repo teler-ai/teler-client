@@ -1,16 +1,18 @@
 import type { TelerApiClient } from './api'
-import { assertNoFlags, parseLimit, takeOption } from './command-args'
+import { assertNoFlags, parseLimit, takeFlag, takeOption } from './command-args'
 import type { Output } from './chats'
 import { resolveCliOrganizationId } from './chats'
 import { emitJson } from './command-output'
 import { parseControlInput } from './control-args'
 import {
+  createProjectInputSchema,
   dataOrganizationIdSchema,
   dataTablesResponseSchema,
   describeDataTableInputSchema,
   describeDataTableResponseSchema,
   listDataTablesInputSchema,
   listProjectsInputSchema,
+  projectCreateResponseSchema,
   projectListResponseSchema,
 } from './data-contract'
 import { UsageError } from './errors'
@@ -202,6 +204,53 @@ async function listProjects(args: string[], client: TelerApiClient, output: Outp
   }
 }
 
+async function createProject(
+  args: string[],
+  client: TelerApiClient,
+  output: Output
+): Promise<void> {
+  const organizationOption = takeOption(args, '--org')
+  const description = takeOption(args, '--description')
+  const personal = takeFlag(args, '--personal')
+  assertNoFlags(args)
+  if (args.length !== 1) {
+    throw new UsageError(
+      'Usage: teler project create <name> [--description <text>] [--personal] [--org <id>]'
+    )
+  }
+  const input = parseControlInput(
+    createProjectInputSchema,
+    {
+      organizationId: organizationOption,
+      name: args[0],
+      description,
+      scope: personal ? 'personal' : 'organization',
+    },
+    'project create options'
+  )
+  const organizationId = parseControlInput(
+    dataOrganizationIdSchema,
+    await resolveCliOrganizationId(client, input.organizationId),
+    'organization ID'
+  )
+  const body = {
+    organizationId,
+    name: input.name,
+    scope: input.scope,
+    ...(input.description ? { description: input.description } : {}),
+  }
+  const result = await client.json('/api/projects', projectCreateResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+  if (output.json) {
+    emitJson(output, result)
+    return
+  }
+  output.write(`${escapeHumanCell(result.project.id)}\t${escapeHumanCell(result.project.name)}\n`)
+}
+
 export async function runDataCommand(
   group: string | undefined,
   action: string | undefined,
@@ -216,8 +265,9 @@ export async function runDataCommand(
     return true
   }
   if (group === 'project') {
-    if (action !== 'list') throw new UsageError('Unknown project command. Use list.')
-    await listProjects(args, client, output)
+    if (action === 'list') await listProjects(args, client, output)
+    else if (action === 'create') await createProject(args, client, output)
+    else throw new UsageError('Unknown project command. Use list or create.')
     return true
   }
   return false

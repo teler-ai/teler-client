@@ -20,6 +20,8 @@ teler auth logout
 - A person can belong to several organizations. Commands use the active one; `--org <org-id>`
   selects another for that command.
 - `teler project list --org <org-id> --json` lists the projects visible there.
+- `teler project create <name> --json` creates a project shared with the organization;
+  `--personal` makes it only yours. Check `project list` first: creating twice makes two.
 
 ## Agent Access
 

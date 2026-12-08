@@ -49,6 +49,16 @@ export const listProjectsInputSchema = z.strictObject({
   organizationId: dataOrganizationIdSchema.optional(),
 })
 
+export const createProjectInputSchema = z.strictObject({
+  organizationId: dataOrganizationIdSchema.optional(),
+  name: z.string().trim().min(1).max(100).describe('Name of the new project.'),
+  description: z.string().trim().max(500).optional().describe('Optional project description.'),
+  scope: z
+    .enum(['organization', 'personal'])
+    .default('organization')
+    .describe('organization (shared with the organization) or personal (only you).'),
+})
+
 export const listDataTablesInputJsonSchema = z.toJSONSchema(listDataTablesInputSchema, {
   io: 'input',
 })
@@ -56,6 +66,9 @@ export const describeDataTableInputJsonSchema = z.toJSONSchema(describeDataTable
   io: 'input',
 })
 export const listProjectsInputJsonSchema = z.toJSONSchema(listProjectsInputSchema, {
+  io: 'input',
+})
+export const createProjectInputJsonSchema = z.toJSONSchema(createProjectInputSchema, {
   io: 'input',
 })
 
@@ -126,22 +139,22 @@ export const describeDataTableResponseSchema = z
   })
   .superRefine(validatePagination)
 
-export const projectListResponseSchema = z.object({
-  projects: z.array(
-    z.object({
-      id: dataProjectIdSchema,
-      slug: z.string().min(1).max(100).optional(),
-      name: z.string().min(1).max(100),
-      description: z.string().max(500).nullable(),
-      scope: z.enum(['organization', 'personal']),
-      isDefault: z.boolean(),
-      isArchived: z.boolean(),
-      createdAt: z.string().datetime(),
-      updatedAt: z.string().datetime(),
-    })
-  ),
+const projectSchema = z.object({
+  id: dataProjectIdSchema,
+  slug: z.string().min(1).max(100).optional(),
+  name: z.string().min(1).max(100),
+  description: z.string().max(500).nullable(),
+  scope: z.enum(['organization', 'personal']),
+  isDefault: z.boolean(),
+  isArchived: z.boolean(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
 })
+
+export const projectListResponseSchema = z.object({ projects: z.array(projectSchema) })
+export const projectCreateResponseSchema = z.object({ project: projectSchema })
 
 export type ListDataTablesInput = z.infer<typeof listDataTablesInputSchema>
 export type DescribeDataTableInput = z.infer<typeof describeDataTableInputSchema>
 export type ListProjectsInput = z.infer<typeof listProjectsInputSchema>
+export type CreateProjectInput = z.infer<typeof createProjectInputSchema>

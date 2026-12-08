@@ -301,6 +301,63 @@ describe('data discovery commands', () => {
     expect(humanSink.text()).not.toContain('Finance analyses')
   })
 
+  it('creates an organization project by default and a personal one with --personal', async () => {
+    const project = {
+      id: projectId,
+      slug: 'planning',
+      name: 'Planning',
+      description: 'Plans and pipeline',
+      scope: 'organization',
+      isDefault: false,
+      isArchived: false,
+      createdAt: '2026-10-01T00:00:00.000Z',
+      updatedAt: '2026-10-01T00:00:00.000Z',
+    }
+    const bodies: unknown[] = []
+    const methods: string[] = []
+    const responses: unknown[] = [{ project }, { project: { ...project, scope: 'personal' } }]
+    const client = new TelerApiClient(
+      new URL('https://app.teler.ai'),
+      undefined,
+      async (url, init) => {
+        expect(new URL(url).pathname).toBe('/api/projects')
+        methods.push(String(init?.method))
+        bodies.push(JSON.parse(String(init?.body)))
+        return Response.json(responses.shift(), { status: 201 })
+      }
+    )
+    const jsonSink = output()
+
+    await runDataCommand(
+      'project',
+      'create',
+      [' Planning ', '--description', 'Plans and pipeline', '--org', organizationId],
+      client,
+      jsonSink.target
+    )
+    expect(JSON.parse(jsonSink.text())).toEqual({ project })
+
+    const humanSink = output(false)
+    await runDataCommand(
+      'project',
+      'create',
+      ['Planning', '--personal', '--org', organizationId],
+      client,
+      humanSink.target
+    )
+    expect(humanSink.text()).toBe(`${projectId}\tPlanning\n`)
+    expect(methods).toEqual(['POST', 'POST'])
+    expect(bodies).toEqual([
+      {
+        organizationId,
+        name: 'Planning',
+        scope: 'organization',
+        description: 'Plans and pipeline',
+      },
+      { organizationId, name: 'Planning', scope: 'personal' },
+    ])
+  })
+
   it('rejects malformed options, limits, and positionals before any network request', async () => {
     const invalidCommands = [
       ['data', 'list', []],
@@ -314,6 +371,13 @@ describe('data discovery commands', () => {
       ['data', 'describe', [ref, '--project', projectId, '--limit', '501']],
       ['data', 'describe', [ref, '--project', projectId, 'unexpected']],
       ['project', 'list', ['unexpected']],
+      ['project', 'create', []],
+      ['project', 'create', ['One', 'Two']],
+      ['project', 'create', ['   ']],
+      ['project', 'create', ['x'.repeat(101)]],
+      ['project', 'create', ['Planning', '--description', 'x'.repeat(501)]],
+      ['project', 'create', ['Planning', '--scope', 'personal']],
+      ['project', 'unknown', []],
       ['data', 'unknown', []],
     ] as const
 
