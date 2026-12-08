@@ -13,6 +13,12 @@ export interface SyncRegistration extends SyncIdentity {
   paused: boolean
   status: string
   checkedAt: number | null
+  /** `sync --mirror`: a synced File is moved to the trash when its local file is deleted. */
+  mirror?: boolean
+  /** When mirror was turned on; only files a scan saw present since then are ever trashed. */
+  mirrorSince?: number | null
+  /** When this folder's Files were trashed in the last hour, for the mass-delete hold. */
+  trashedAt?: number[]
 }
 export interface SyncFile {
   registrationId: string
@@ -30,6 +36,12 @@ export interface SyncFile {
   error?: string | null
   /** The Teler documents of the last committed version (`doc_…`). */
   documentIds?: string[]
+  /** When a scan last saw the file present while mirror was on (set once per mirror start). */
+  seenAt?: number
+  /** The first scan that found the file missing, while mirror may trash it. */
+  missingSince?: number | null
+  /** Why Teler keeps a File in use instead of trashing it (`trash-held-in-use`). */
+  trashReasons?: string[]
 }
 export interface SyncSnapshot {
   relativePath: string
@@ -48,6 +60,7 @@ export interface SyncResult {
   /** The Teler documents the committed file became. */
   documentIds?: string[]
 }
+export type SyncTrashResult = { result: 'absent' } | { result: 'trashed'; recoverableUntil: string }
 export interface SyncRemote {
   accountId(): Promise<string>
   transfer(
@@ -56,4 +69,6 @@ export interface SyncRemote {
     bytes: BunFile,
     saveJob: (jobId: string) => void
   ): Promise<SyncResult>
+  /** Moves the synced File of a deleted local file to the trash (`sync --mirror`). */
+  trash?(registration: SyncRegistration, file: SyncFile): Promise<SyncTrashResult>
 }

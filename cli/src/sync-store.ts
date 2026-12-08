@@ -67,6 +67,43 @@ export class SyncStore {
           .run(JSON.stringify({ ...current, ...patch }), id)
     })()
   }
+  /**
+   * Turns `sync --mirror` on or off. Turning it on again keeps its first start, so files
+   * already seen since then stay eligible; turning it off forgets it.
+   */
+  setMirror(id: string, mirror: boolean, now = Date.now()) {
+    this.db.transaction(() => {
+      const current = this.get(id)
+      if (!current) return
+      const mirrorSince = mirror ? (current.mirror ? (current.mirrorSince ?? now) : now) : null
+      this.db
+        .query('UPDATE registrations SET value=? WHERE id=?')
+        .run(JSON.stringify({ ...current, mirror, mirrorSince }), id)
+    })()
+  }
+  /** Notes a File trashed at `at`, keeping only the last hour for the mass-delete hold. */
+  recordTrash(id: string, at: number) {
+    this.db.transaction(() => {
+      const current = this.get(id)
+      if (!current) return
+      const trashedAt = [...(current.trashedAt ?? []).filter((time) => at - time < 3_600_000), at]
+      this.db
+        .query('UPDATE registrations SET value=? WHERE id=?')
+        .run(JSON.stringify({ ...current, trashedAt }), id)
+    })()
+  }
+  /** Approves the deletes held right now; returns how many. */
+  confirmDeletes(id: string): number {
+    return this.db.transaction(() => {
+      const held = this.files(id).filter((file) => file.status === 'trash-held')
+      for (const file of held) this.saveFile({ ...file, status: 'trash-approved', retryAt: 0 })
+      if (held.length) this.update(id, { status: 'pending' })
+      return held.length
+    })()
+  }
+  removeFile(id: string, relativePath: string) {
+    this.db.query('DELETE FROM files WHERE registration=? AND path=?').run(id, relativePath)
+  }
   remove(id: string) {
     this.db.transaction(() => {
       this.db.query('DELETE FROM files WHERE registration=?').run(id)
@@ -112,7 +149,11 @@ export class SyncStore {
     // One transaction: a reset never writes back a file the worker changed meanwhile.
     this.db.transaction(() => {
       for (const file of this.files(id)) {
-        if (file.status === 'retrying' && file.retryAt !== 0) this.saveFile({ ...file, retryAt: 0 })
+        if (
+          ['retrying', 'trash-retrying', 'trash-held-in-use'].includes(file.status) &&
+          file.retryAt !== 0
+        )
+          this.saveFile({ ...file, retryAt: 0 })
         // Keeps `hash` and `revision`, so the upload still expects the last good revision;
         // the engine drops the old snapshot when it takes a new one.
         if (options.failed && file.status === 'failed')

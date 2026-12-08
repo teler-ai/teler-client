@@ -1,0 +1,64 @@
+import { z } from 'zod'
+import { TelerApiClient, type FetchLike } from './api'
+import { UsageError } from './errors'
+import { MIRROR_CONFIRM_MS, missingFile, planTrash, scanAccounts } from './sync-mirror'
+import type { SyncStore } from './sync-store'
+import type { SyncFile, SyncSkipped, SyncSnapshot } from './sync-types'
+
+const configSchema = z.object({ syncTrash: z.boolean().optional() })
+
+/** `--mirror` needs a server that trashes synced Files; older servers are refused up front. */
+export async function assertSyncTrash(baseUrl: URL, fetch?: FetchLike) {
+  const config = await new TelerApiClient(baseUrl, undefined, fetch).json(
+    '/api/teler-cli/config',
+    configSchema
+  )
+  if (config.syncTrash !== true)
+    throw new UsageError(
+      '--mirror needs a Teler server that can trash synced files; this one cannot. Sync without --mirror.'
+    )
+}
+
+/** Deletes `sync --mirror` holds for `sync confirm-deletes`. */
+export function heldDeletes(files: SyncFile[]) {
+  return files.filter((file) => file.status === 'trash-held').length
+}
+
+/**
+ * What mirror would do about files missing from this scan in the folder's registrations,
+ * as if a later scan had confirmed them: trash them, or hold them for confirmation.
+ */
+export function previewTrash(
+  store: SyncStore,
+  scan: { files: SyncSnapshot[]; skipped: SyncSkipped[] },
+  match: { localPath: string; destination: string; organizationId?: string; projectId?: string }
+) {
+  const now = Date.now()
+  const accounted = scanAccounts(
+    scan.files.map((file) => file.relativePath),
+    scan.skipped
+  )
+  const trash: string[] = []
+  const held: string[] = []
+  for (const registration of store.list()) {
+    if (
+      registration.localPath !== match.localPath ||
+      registration.destination !== match.destination ||
+      (match.organizationId && registration.organizationId !== match.organizationId) ||
+      (match.projectId && registration.projectId !== match.projectId)
+    )
+      continue
+    const files = store.files(registration.id).map((file) => {
+      if (accounted(file.relativePath).seen) return file
+      const missing = missingFile(registration, file, now)
+      return missing.status === 'trash-pending'
+        ? { ...missing, missingSince: now - MIRROR_CONFIRM_MS }
+        : missing
+    })
+    const plan = planTrash(registration, files, now)
+    const path = (file: SyncFile) => file.relativePath
+    trash.push(...plan.trash.map(path))
+    held.push(...plan.hold.map(path), ...files.filter((f) => f.status === 'trash-held').map(path))
+  }
+  return { trash: trash.sort(), held: held.sort() }
+}

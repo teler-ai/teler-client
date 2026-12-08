@@ -5,6 +5,7 @@ import { mkdir, open, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ApiError } from './errors'
 import { isRetryableUploadError } from './upload-retry'
+import { missingFile, presentFile, scanAccounts, trashDeleted } from './sync-mirror'
 import { scanFolder } from './sync-scan'
 import type { SyncStore } from './sync-store'
 import type { SyncFile, SyncRemote } from './sync-types'
@@ -45,7 +46,9 @@ export async function reconcile(
   snapshots: string,
   stableMs = 1_000,
   protectedPaths?: string[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** The clock mirror's delete timing reads. */
+  clock: () => number = Date.now
 ) {
   signal?.throwIfAborted()
   const registration = store.get(id)
@@ -73,18 +76,39 @@ export async function reconcile(
     return
   }
   const existing = new Map(store.files(id).map((file) => [file.relativePath, file]))
+  const now = clock()
+  // An empty root is more likely unmounted than emptied: mirror never reads it as deleted.
+  if (
+    registration.mirror &&
+    !scan.files.length &&
+    !scan.skipped.length &&
+    [...existing.values()].some((file) => file.revision)
+  ) {
+    store.update(id, { status: 'root-unavailable', checkedAt: Date.now() })
+    return
+  }
   for (const skipped of scan.skipped) {
     const file = existing.get(skipped.relativePath) ?? emptySyncFile(id, skipped.relativePath)
-    store.saveFile({ ...file, status: skipped.reason })
+    store.saveFile({ ...presentFile(registration, file, now), status: skipped.reason })
   }
-  const seen = new Set([
-    ...scan.files.map((file) => file.relativePath),
-    ...scan.skipped.map((file) => file.relativePath),
-  ])
+  const accounted = scanAccounts(
+    scan.files.map((file) => file.relativePath),
+    scan.skipped
+  )
   for (const file of existing.values()) {
-    if (!seen.has(file.relativePath))
-      store.saveFile({ ...file, status: 'local-missing-remote-retained' })
+    const { seen, reason } = accounted(file.relativePath)
+    // A file under a skipped folder is accounted for, never deleted.
+    if (reason && file.status !== reason)
+      store.saveFile({ ...presentFile(registration, file, now), status: reason })
+    else if (seen) {
+      const present = presentFile(registration, file, now)
+      if (present !== file) {
+        store.saveFile(present)
+        existing.set(file.relativePath, present)
+      }
+    } else store.saveFile(missingFile(registration, file, now))
   }
+  let signedOut = false
   for (const snapshot of scan.files) {
     signal?.throwIfAborted()
     const current = store.get(id)
@@ -234,16 +258,36 @@ export async function reconcile(
         error: errorCode(error),
       }
       store.saveFile(file)
-      if (authentication) break
+      if (authentication) {
+        signedOut = true
+        break
+      }
     }
   }
-  const states = store.files(id).map((file) => file.status)
-  const status = states.includes('authentication-required')
+  // Deletes run after the pass's uploads.
+  if (!signedOut) await trashDeleted(store, id, remote, now, signal)
+  store.update(id, { status: registrationStatus(store.files(id)), checkedAt: Date.now() })
+}
+const ATTENTION = [
+  'failed',
+  'conflict',
+  'retrying',
+  'unreadable',
+  'trash-retrying',
+  'trash-held-in-use',
+  'trash-refused',
+  'local-missing-remote-changed',
+]
+const IN_PROGRESS = ['pending', 'processing', 'unstable', 'trash-pending', 'trash-approved']
+function registrationStatus(files: SyncFile[]) {
+  const states = files.map((file) => file.status)
+  return states.includes('authentication-required')
     ? 'authentication-required'
-    : states.some((state) => ['failed', 'conflict', 'retrying', 'unreadable'].includes(state))
-      ? 'attention-required'
-      : states.some((state) => ['pending', 'processing', 'unstable'].includes(state))
-        ? 'pending'
-        : 'ready'
-  store.update(id, { status, checkedAt: Date.now() })
+    : states.includes('trash-held')
+      ? 'trash-held'
+      : states.some((state) => ATTENTION.includes(state))
+        ? 'attention-required'
+        : states.some((state) => IN_PROGRESS.includes(state))
+          ? 'pending'
+          : 'ready'
 }
