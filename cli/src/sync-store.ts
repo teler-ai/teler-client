@@ -109,21 +109,25 @@ export class SyncStore {
    * files that failed are uploaded again from their current content, as new requests.
    */
   retryNow(id: string, options: { failed?: boolean } = {}) {
-    for (const file of this.files(id)) {
-      if (file.status === 'retrying' && file.retryAt !== 0) this.saveFile({ ...file, retryAt: 0 })
-      // The engine drops the old snapshot when it takes a new one.
-      if (options.failed && file.status === 'failed')
-        this.saveFile({
-          ...file,
-          pendingHash: null,
-          requestId: null,
-          jobId: null,
-          status: 'pending',
-          attempts: 0,
-          retryAt: 0,
-          error: null,
-        })
-    }
+    // One transaction: a reset never writes back a file the worker changed meanwhile.
+    this.db.transaction(() => {
+      for (const file of this.files(id)) {
+        if (file.status === 'retrying' && file.retryAt !== 0) this.saveFile({ ...file, retryAt: 0 })
+        // Keeps `hash` and `revision`, so the upload still expects the last good revision;
+        // the engine drops the old snapshot when it takes a new one.
+        if (options.failed && file.status === 'failed')
+          this.saveFile({
+            ...file,
+            pendingHash: null,
+            requestId: null,
+            jobId: null,
+            status: 'pending',
+            attempts: 0,
+            retryAt: 0,
+            error: null,
+          })
+      }
+    })()
   }
   /** A newly started worker may hold a renewed credential: retry authentication failures now. */
   clearAuthenticationBackoff() {

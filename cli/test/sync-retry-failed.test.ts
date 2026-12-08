@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { main } from '../src/index'
 import { syncDirectory } from '../src/sync-paths'
+import { emptySyncFile } from '../src/sync-engine'
 import { SyncStore } from '../src/sync-store'
 
 const roots: string[] = []
@@ -64,4 +65,46 @@ test('sync retry --failed uploads a failed file again, unchanged', async () => {
   expect(await main(['sync', 'retry', registration!.id, '--failed', '--json'], deps)).toBe(0)
   expect(await main(sync, deps)).toBe(0)
   expect(JSON.parse(output.trim().split('\n').at(-1)!)).toMatchObject({ status: 'ready' })
+})
+
+test("sync retry --failed keeps a synced file's last good revision and leaves conflicts alone", async () => {
+  const root = await mkdtemp(join(tmpdir(), 'sync-retry-failed-'))
+  roots.push(root)
+  const store = new SyncStore(join(root, 'sync.db'))
+  const { id } = store.register({
+    localPath: join(root, 'source'),
+    origin: 'https://app.teler.ai',
+    accountId: 'user',
+    organizationId: 'org',
+    destination: '/personal/reports',
+  })
+  const failed = {
+    ...emptySyncFile(id, 'report.csv'),
+    hash: 'old-hash',
+    revision: 'old-revision',
+    pendingHash: 'new-hash',
+    requestId: 'request',
+    jobId: 'job',
+    status: 'failed',
+    error: 'upload_interrupted',
+  }
+  const conflict = { ...emptySyncFile(id, 'edited.csv'), pendingHash: 'hash', status: 'conflict' }
+  store.saveFile(failed)
+  store.saveFile(conflict)
+
+  store.retryNow(id, { failed: true })
+
+  const files = new Map(store.files(id).map((file) => [file.relativePath, file]))
+  // Uploaded again as a new request against the last good revision, never over a remote change.
+  expect(files.get('report.csv')).toMatchObject({
+    hash: 'old-hash',
+    revision: 'old-revision',
+    pendingHash: null,
+    requestId: null,
+    jobId: null,
+    status: 'pending',
+    error: null,
+  })
+  expect(files.get('edited.csv')).toEqual(conflict)
+  store.close()
 })
