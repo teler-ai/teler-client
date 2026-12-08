@@ -797,8 +797,9 @@ file's `retryAt` and `error` code, and `sync retry <id>` tries them on the next
 pass (after any rate limit). A file that failed for good (for example an upload that
 was interrupted, or processing that failed) stays failed while its content is
 unchanged; `sync retry <id> --failed` uploads such files again. When
-Teler rate-limits uploads (HTTP 429), no file starts until its `Retry-After`
-has passed (`throttledUntil`), because refused requests count against the limit. Credentials stay in the configured credential store;
+Teler rate-limits uploads (HTTP 429), sync sends no further upload request, not even the
+commit of an upload that already started, until its `Retry-After` has passed
+(`throttledUntil`), because refused requests count against the limit. Credentials stay in the configured credential store;
 no credentials are written into the sync database. An environment token is used
 only for the origin selected by that process's `TELER_URL`.
 

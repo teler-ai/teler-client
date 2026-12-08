@@ -100,13 +100,15 @@ export async function reconcile(
     )
       continue
     if (['failed', 'conflict'].includes(file.status) && file.pendingHash === snapshot.hash) continue
-    // Rate limited: start nothing new until the server's Retry-After has passed;
-    // uploads that already started may finish.
-    const started = file.jobId !== null && !['failed', 'conflict'].includes(file.status)
-    if (!started && store.throttledUntil() > Date.now()) {
+    // Rate limited: send nothing until the server's Retry-After has passed, not even
+    // the commit of an upload that already started. The server counts refused requests
+    // against its window, so retrying every waiting upload would keep it full. A 429
+    // earlier in this pass sets the throttle, which ends the pass's uploads here.
+    if (store.throttledUntil() > Date.now()) {
+      const started = file.jobId !== null && !['failed', 'conflict'].includes(file.status)
       // Track the held-back work as pending, so the folder never reads as ready (and
       // `sync --once` keeps waiting) while local files are not uploaded yet.
-      if (!existing.has(file.relativePath) || !WAITING.has(file.status))
+      if (!started && (!existing.has(file.relativePath) || !WAITING.has(file.status)))
         store.saveFile({ ...file, status: 'pending' })
       continue
     }
@@ -200,7 +202,7 @@ export async function reconcile(
       }
       if (error instanceof ApiError && error.status === 429) {
         // The server counts refused requests against the limit too, so stop
-        // every start, not just this file's, and don't grow its backoff.
+        // every request, not just this file's, and don't grow its backoff.
         const until = Date.now() + (error.retryAfterMs ?? DEFAULT_THROTTLE_MS)
         store.throttle(until)
         store.saveFile({ ...file, status: 'retrying', retryAt: until, error: errorCode(error) })

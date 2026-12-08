@@ -21,14 +21,12 @@ export function onceCanWait(store: SyncStore, id: string, deadline: number) {
 
 /** When `sync --once` can next make progress, so a long wait does not rescan every second. */
 export function nextProgressAt(store: SyncStore, id: string) {
+  // The rate limit holds every upload, including the commit of one that already started.
   const throttle = store.throttledUntil()
   let next = Number.POSITIVE_INFINITY
   for (const file of store.files(id)) {
-    // An upload that already started is never held back by the rate limit.
-    const held = file.jobId ? 0 : throttle
-    if (file.status === 'retrying') next = Math.min(next, Math.max(file.retryAt, held))
-    else if (file.status === 'pending') next = Math.min(next, held)
-    else if (file.status === 'processing' || file.status === 'unstable') return Date.now()
+    if (file.status === 'retrying') next = Math.min(next, Math.max(file.retryAt, throttle))
+    else if (IN_PROGRESS.has(file.status)) next = Math.min(next, throttle)
   }
   return Number.isFinite(next) ? next : Date.now()
 }
