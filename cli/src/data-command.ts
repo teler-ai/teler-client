@@ -1,38 +1,19 @@
 import type { TelerApiClient } from './api'
-import { assertNoFlags, parseLimit, takeFlag, takeOption } from './command-args'
+import { assertNoFlags, parseLimit, takeOption } from './command-args'
 import type { Output } from './chats'
 import { resolveCliOrganizationId } from './chats'
 import { emitJson } from './command-output'
 import { parseControlInput } from './control-args'
 import {
-  createProjectInputSchema,
   dataOrganizationIdSchema,
   dataTablesResponseSchema,
   describeDataTableInputSchema,
   describeDataTableResponseSchema,
   listDataTablesInputSchema,
-  listProjectsInputSchema,
-  projectCreateResponseSchema,
-  projectListResponseSchema,
 } from './data-contract'
 import { UsageError } from './errors'
-
-/** A value safe to print in a terminal: control characters become `\x..` escapes. */
-export function escapeHumanCell(value: string): string {
-  let escaped = ''
-  for (const character of value) {
-    const codePoint = character.codePointAt(0)
-    if (
-      codePoint !== undefined &&
-      (codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f))
-    ) {
-      escaped += `\\x${codePoint.toString(16).padStart(2, '0')}`
-    } else {
-      escaped += character
-    }
-  }
-  return escaped
-}
+import { escapeHumanCell } from './human-cell'
+import { createProject, listProjects } from './project-command'
 
 function parseOffset(raw: string | undefined): number {
   if (raw === undefined) return 0
@@ -173,82 +154,6 @@ async function describeDataTable(
     )
   }
   writePageHint(output, 'columns', result.nextOffset)
-}
-
-async function listProjects(args: string[], client: TelerApiClient, output: Output): Promise<void> {
-  const organizationOption = takeOption(args, '--org')
-  assertNoFlags(args)
-  if (args.length !== 0) {
-    throw new UsageError('Usage: teler project list [--org <id>]')
-  }
-  const input = parseControlInput(
-    listProjectsInputSchema,
-    { organizationId: organizationOption },
-    'project list options'
-  )
-  const organizationId = parseControlInput(
-    dataOrganizationIdSchema,
-    await resolveCliOrganizationId(client, input.organizationId),
-    'organization ID'
-  )
-  const search = new URLSearchParams({ organizationId })
-  const result = await client.json(`/api/projects?${search}`, projectListResponseSchema)
-
-  if (output.json) {
-    emitJson(output, result)
-    return
-  }
-  if (result.projects.length === 0) return output.write('No projects found.\n')
-  for (const project of result.projects) {
-    output.write(`${escapeHumanCell(project.id)}\t${escapeHumanCell(project.name)}\n`)
-  }
-}
-
-async function createProject(
-  args: string[],
-  client: TelerApiClient,
-  output: Output
-): Promise<void> {
-  const organizationOption = takeOption(args, '--org')
-  const description = takeOption(args, '--description')
-  const personal = takeFlag(args, '--personal')
-  assertNoFlags(args)
-  if (args.length !== 1) {
-    throw new UsageError(
-      'Usage: teler project create <name> [--description <text>] [--personal] [--org <id>]'
-    )
-  }
-  const input = parseControlInput(
-    createProjectInputSchema,
-    {
-      organizationId: organizationOption,
-      name: args[0],
-      description,
-      scope: personal ? 'personal' : 'organization',
-    },
-    'project create options'
-  )
-  const organizationId = parseControlInput(
-    dataOrganizationIdSchema,
-    await resolveCliOrganizationId(client, input.organizationId),
-    'organization ID'
-  )
-  const body = {
-    organizationId,
-    name: input.name,
-    scope: input.scope,
-    ...(input.description ? { description: input.description } : {}),
-  }
-  const result = await client.json('/api/projects', projectCreateResponseSchema, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  })
-
-  if (output.json) {
-    emitJson(output, result)
-    return
-  }
-  output.write(`${escapeHumanCell(result.project.id)}\t${escapeHumanCell(result.project.name)}\n`)
 }
 
 export async function runDataCommand(

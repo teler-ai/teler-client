@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { TelerApiClient } from './api'
-import { escapeHumanCell } from './data-command'
+import { escapeHumanCell } from './human-cell'
 import { ApiError } from './errors'
 import { resolveCliOrganizationId, type Output } from './chats'
 import type { ResourceCommand, ResourceKind } from './resource-options'

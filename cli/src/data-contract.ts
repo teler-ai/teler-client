@@ -57,6 +57,10 @@ export const createProjectInputSchema = z.strictObject({
     .enum(['organization', 'personal'])
     .default('organization')
     .describe('organization (shared with the organization) or personal (only you).'),
+  ifMissing: z
+    .boolean()
+    .default(false)
+    .describe('Return the project with the same name and scope if one exists instead of creating.'),
 })
 
 export const listDataTablesInputJsonSchema = z.toJSONSchema(listDataTablesInputSchema, {

@@ -21,7 +21,8 @@ teler auth logout
   selects another for that command.
 - `teler project list --org <org-id> --json` lists the projects visible there.
 - `teler project create <name> --json` creates a project shared with the organization;
-  `--personal` makes it only yours. Check `project list` first: creating twice makes two.
+  `--personal` makes it only yours. Creating twice makes two: add `--if-missing` to get the existing
+  project with the same name and scope back (`created: false` in the JSON) instead of a duplicate.
 
 ## Agent Access
 

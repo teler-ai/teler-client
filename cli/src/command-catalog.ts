@@ -74,8 +74,8 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'project.create',
-    'project create <name> [--description <text>] [--personal] [--org <id>] [--json]',
-    'Create a project shared with the organization, or only yours with --personal. Creating it twice makes two projects: check project list first.',
+    'project create <name> [--description <text>] [--personal] [--if-missing] [--org <id>] [--json]',
+    'Create a project shared with the organization, or only yours with --personal. Creating it twice makes two projects: pass --if-missing to return the project with the same name and scope when one exists (the JSON says created: true or false).',
     {
       inputSchema: createProjectInputJsonSchema,
       flags: {
@@ -83,6 +83,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
         name: '<name>',
         description: '--description',
         scope: '--personal',
+        ifMissing: '--if-missing',
       },
     }
   ),

@@ -348,6 +348,10 @@ teler run wait <run-id> --timeout 180 --json
 teler run cancel <run-id> --json
 ```
 
+`teler project create <name> [--personal] --if-missing` returns the project with the
+same name and scope when one exists instead of creating a duplicate; with `--json` the
+result is `{ "project": {...}, "created": false }` (`true` when it created one).
+
 SQL and Python execute directly in a fresh sandbox, using the current member's
 project data access. Each task needs an explicit credit maximum (greater than
 zero, at most 100) and a stable 16–128 character idempotency key. Preflight checks

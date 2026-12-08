@@ -16,7 +16,7 @@ Usage:
   teler update [--check] [--json]
   teler schema [command] [--json]
   teler project list [--org <id>] [--json]
-  teler project create <name> [--description <text>] [--personal] [--org <id>] [--json]
+  teler project create <name> [--description <text>] [--personal] [--if-missing] [--org <id>] [--json]
   teler data list --project <id> [--query <text>] [--limit <n>] [--offset <n>] [--org <id>] [--json]
   teler data describe <ref> --project <id> [--limit <n>] [--offset <n>] [--org <id>] [--json]
   teler run python --file <code.py> --project <id> --max-credits <amount> --idempotency-key <key>
