@@ -4,6 +4,7 @@ import { watch, type FSWatcher } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { reconcile } from './sync-engine'
+import { nextProgressAt, onceCanWait } from './sync-once'
 import { protectedSyncPaths, syncDirectory } from './sync-paths'
 export { syncDirectory } from './sync-paths'
 import { createSyncRemote, type SyncRemoteDeps } from './sync-remote'
@@ -101,14 +102,16 @@ export async function runSyncWorker(deps: SyncRemoteDeps, onceId?: string, timeo
       }
       if (stopped || !store.owns(owner)) break
       signal.throwIfAborted()
+      let pause = 5_000
       if (onceId) {
         const status = store.get(onceId)?.status
         if (status === 'ready') break
-        if (status !== 'pending' || Date.now() >= deadline)
+        if (!onceCanWait(store, onceId, deadline) || Date.now() >= deadline)
           throw new UsageError(`Sync ${status ?? 'removed'}; inspect teler sync status`)
+        pause = Math.max(1_000, nextProgressAt(store, onceId) - Date.now() + 50)
       }
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(done, onceId ? 1_000 : 5_000)
+        const timer = setTimeout(done, pause)
         function done() {
           clearTimeout(timer)
           wake = undefined
