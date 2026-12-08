@@ -813,8 +813,10 @@ teler sync ./reports --to /personal/reports --once --timeout 300
 
 `--once` requires the daemon to be stopped with `teler sync stop` and shares its lock. It waits
 out the server's upload rate limit and retry backoffs within the timeout, so a large folder can
-take a while: give it a long `--timeout` (up to 3600). It returns a nonzero exit status for
-pending processing after the timeout or for failures; inspect `sync status` and rerun to continue. The registration is retained. A
+take a while: give it a long `--timeout` (up to 3600). A file that fails does not stop the
+others: `--once` finishes every file it can, then returns a nonzero exit status for the failures.
+It also returns nonzero for pending processing after the timeout; inspect `sync status` and rerun
+to continue. The registration is retained. A
 normal background registration returns immediately: inspect status to distinguish
 pending processing from `ready`. Unsupported, excluded, empty, unstable, and
 unreadable files are reported individually.

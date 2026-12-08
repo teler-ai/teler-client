@@ -1,11 +1,12 @@
 import type { SyncStore } from './sync-store'
 
-const STOPPED = new Set(['failed', 'conflict', 'unreadable'])
+const IN_PROGRESS = new Set(['pending', 'processing', 'unstable'])
 
 /**
- * Whether `sync --once` should keep going: unfinished files are only waiting, on the
- * server's rate limit or a retry backoff that ends before the deadline. A file that
- * failed, conflicted or could not be read still ends the run at once.
+ * Whether `sync --once` should keep going: some file can still finish, because it is in
+ * progress or waits on the server's rate limit or a retry backoff that ends before the
+ * deadline. Files that failed, conflicted or could not be read don't hold back the rest;
+ * the run reports them once nothing else can finish.
  */
 export function onceCanWait(store: SyncStore, id: string, deadline: number) {
   const status = store.get(id)?.status
@@ -13,8 +14,8 @@ export function onceCanWait(store: SyncStore, id: string, deadline: number) {
   if (status !== 'attention-required') return false
   return store
     .files(id)
-    .every((file) =>
-      file.status === 'retrying' ? file.retryAt < deadline : !STOPPED.has(file.status)
+    .some((file) =>
+      file.status === 'retrying' ? file.retryAt < deadline : IN_PROGRESS.has(file.status)
     )
 }
 

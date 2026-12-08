@@ -3,6 +3,8 @@ import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { main } from '../src/index'
+import { syncDirectory } from '../src/sync-paths'
+import { SyncStore } from '../src/sync-store'
 
 const roots: string[] = []
 afterEach(async () => {
@@ -88,4 +90,27 @@ test('sync --once still stops at a file the server refuses for good', async () =
   expect(result.code).not.toBe(0)
   expect(result.errors).toContain('attention-required')
   expect(Date.now() - started).toBeLessThan(5_000)
+})
+
+test('sync --once finishes the other files before reporting one refused for good', async () => {
+  const { root, source } = await folder(3)
+  const mixed = server((start) =>
+    start === 1
+      ? Response.json({ error: 'Not allowed', code: 'INVALID_INPUT' }, { status: 400 })
+      : start === 2
+        ? Response.json(
+            { error: 'Too many requests', code: 'RATE_LIMITED' },
+            { status: 429, headers: { 'Retry-After': '1' } }
+          )
+        : null
+  )
+  const result = await once(source, root, mixed)
+  expect(result.code).not.toBe(0)
+  expect(result.errors).toContain('attention-required')
+  // The refused file did not stop the run: the rate-limited and unstarted files uploaded.
+  const store = new SyncStore(join(syncDirectory({ XDG_STATE_HOME: root }), 'sync.db'))
+  const [registration] = store.list()
+  const states = store.files(registration!.id).map((file) => file.status)
+  store.close()
+  expect(states.sort()).toEqual(['failed', 'ready', 'ready'])
 })
