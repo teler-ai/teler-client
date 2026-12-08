@@ -60,16 +60,19 @@ export async function runSyncCommand(
     return
   }
   if (['list', 'status', 'pause', 'resume', 'remove', 'retry'].includes(action ?? '')) {
+    const failed = action === 'retry' && takeFlag(args, '--failed')
     assertNoFlags(args)
     const management = action !== 'list' && action !== 'status'
     if (args.length !== (management ? 1 : 0))
-      throw new UsageError(`Usage: teler sync ${action}${management ? ' <id>' : ''}`)
+      throw new UsageError(
+        `Usage: teler sync ${action}${management ? ' <id>' : ''}${action === 'retry' ? ' [--failed]' : ''}`
+      )
     const store = new SyncStore(join(directory, 'sync.db'))
     try {
       if (management) {
         const id = args[0] ?? ''
         if (!store.get(id)) throw new UsageError('Sync registration not found')
-        if (action === 'retry') store.retryNow(id)
+        if (action === 'retry') store.retryNow(id, { failed })
         else if (action === 'remove') {
           const files = store.files(id)
           store.remove(id)

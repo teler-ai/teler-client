@@ -780,7 +780,7 @@ teler sync list
 teler sync status --json
 teler sync pause <registration-id>
 teler sync resume <registration-id>
-teler sync retry <registration-id>
+teler sync retry <registration-id> [--failed]
 teler sync remove <registration-id>
 teler sync stop
 ```
@@ -794,7 +794,9 @@ An account mismatch or expired login pauses uploads until the matching account
 is authenticated again. A temporary failure retries automatically with growing
 backoff (up to about four minutes); `sync status --json` shows each waiting
 file's `retryAt` and `error` code, and `sync retry <id>` tries them on the next
-pass (after any rate limit). When
+pass (after any rate limit). A file that failed for good (for example an upload that
+was interrupted, or processing that failed) stays failed while its content is
+unchanged; `sync retry <id> --failed` uploads such files again. When
 Teler rate-limits uploads (HTTP 429), no file starts until its `Retry-After`
 has passed (`throttledUntil`), because refused requests count against the limit. Credentials stay in the configured credential store;
 no credentials are written into the sync database. An environment token is used

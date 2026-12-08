@@ -303,8 +303,8 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'sync.retry',
-    'sync retry <id> [--json]',
-    "Retry a folder's waiting files on the next pass."
+    'sync retry <id> [--failed] [--json]',
+    "Retry a folder's waiting files on the next pass; --failed also uploads failed files again."
   ),
   command(
     'sync.remove',
