@@ -747,6 +747,8 @@ asking; otherwise train the model inside the job from its table inputs.
 
 Sync keeps analytical inputs fresh with recursive, one-way local → Teler uploads.
 It requires an authenticated Teler account and the server's safe sync upload API.
+It uploads every format Teler accepts except archives (`.zip`, `.gz` and the like),
+which `--dry-run` lists as skipped.
 
 ```sh
 teler auth login

@@ -22,7 +22,19 @@ const EXCLUDED = new Set([
   'id_ed25519',
   'credentials.json',
 ])
-const SUPPORTED = /\.(csv|tsv|xlsx?|ods|jsonl?|ndjson|txt|md|docx|html?|rtf|pdf|png|jpe?g|webp)$/i
+// Every format Teler accepts for upload except archives, which sync does not take.
+const SUPPORTED = new RegExp(
+  '\\.(?:' +
+    [
+      'csv|tsv|jsonl?|ndjson|parquet|xlsx|xlsm|xls|ods',
+      'fit|gpx|tcx|kml',
+      'pdf|docx|pptx|txt|md|rtf|html?|sql|ya?ml|xml|log|py',
+      'jpe?g|png|webp|svg',
+      'mp4|webm|wav|mp3|m4a|flac|ogg|opus',
+    ].join('|') +
+    ')$',
+  'i'
+)
 function excluded(name: string) {
   return (
     EXCLUDED.has(name) ||

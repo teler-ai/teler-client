@@ -52,6 +52,32 @@ test('recursive scan excludes secrets, ignored paths and symlinks with visible r
   )
 })
 
+test('scan picks up every format Teler accepts for sync, and skips archives', async () => {
+  const root = await temporary()
+  const accepted = [
+    'clip.mp4',
+    'deck.pptx',
+    'drawing.svg',
+    'events.parquet',
+    'notes.yaml',
+    'query.sql',
+    'route.gpx',
+    'voice.m4a',
+    'workbook.xlsm',
+  ]
+  for (const name of [...accepted, 'bundle.zip', 'teams.csv.gz', 'tool.exe']) {
+    await writeFile(join(root, name), 'x')
+  }
+  const result = await scanFolder(root, 0)
+  expect(result.files.map((file) => file.relativePath).sort()).toEqual(accepted)
+  expect(
+    result.skipped
+      .filter((file) => file.reason === 'unsupported')
+      .map((file) => file.relativePath)
+      .sort()
+  ).toEqual(['bundle.zip', 'teams.csv.gz', 'tool.exe'])
+})
+
 test('reconciliation persists pending jobs and never redirects a registered account', async () => {
   const { reconcile } = await import('../src/sync-engine')
   const root = await temporary()
