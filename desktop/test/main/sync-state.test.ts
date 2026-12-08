@@ -102,6 +102,35 @@ describe('folder view model', () => {
     ])
   })
 
+  it('shows mirrored deletes that need a decision as attention, not as syncing', () => {
+    const held = toSyncedFolder(
+      registration({
+        status: 'trash-held',
+        files: [
+          { relativePath: 'a.csv', status: 'trash-held' },
+          { relativePath: 'b.csv', status: 'ready' },
+        ],
+      })
+    )
+    expect(held).toMatchObject({ status: 'attention', counts: { synced: 1, problems: 1 } })
+    const kept = toSyncedFolder(
+      registration({
+        status: 'attention-required',
+        files: [
+          { relativePath: 'c.csv', status: 'trash-refused', error: 'ACCESS_DENIED' },
+          { relativePath: 'd.csv', status: 'local-missing-remote-changed' },
+          { relativePath: 'e.csv', status: 'trash-held-in-use', error: 'SYNC_HELD_IN_USE' },
+        ],
+      })
+    )
+    expect(kept).toMatchObject({ status: 'attention', counts: { problems: 3 } })
+    expect(kept.problemFiles.map((file) => file.reason)).toEqual([
+      'ACCESS_DENIED',
+      null,
+      'SYNC_HELD_IN_USE',
+    ])
+  })
+
   it('carries the organization and project the folder syncs into', () => {
     expect(toSyncedFolder(registration(), null)).toMatchObject({
       organizationId: 'org_1',
