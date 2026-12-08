@@ -34,6 +34,7 @@ import { runScheduleCommand } from './schedule-command'
 import { runAgentOwnerCommand } from './agent-owner-command'
 import { steerTurn } from './steer'
 import { syncInstalledSkills } from './skill-sync'
+import { runSkillPullCommand } from './skill-pull'
 import { stdoutTerminal } from './stdout-terminal'
 import { runUpdateCommand } from './update'
 import { startUpdateNotice } from './update-check'
@@ -194,6 +195,7 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
       return 0
     }
     if (await runReadResourceCommand(group, action, args, client, output)) return 0
+    if (await runSkillPullCommand(group, action, args, client, output)) return 0
     if (group === 'skill' || group === 'memory' || group === 'agent') {
       const command = await parseResourceCommand(group as ResourceKind, action, args)
       await runResourceCommand(client, output, command)

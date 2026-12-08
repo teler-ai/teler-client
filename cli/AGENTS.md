@@ -82,7 +82,13 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   `schedule create|approve|list|update|pause|resume|history|delete`. The list reads
   `alert_opened` starts and leaves out a start kind it does not know; `update|pause|resume|approve`
   report one instead of failing. A File that alerts keeps its rule: `--output` needs `--alert-rule`.
-- Knowledge: `skill …` and `memory …` (`src/resource-options.ts`).
+- Knowledge: `skill …` and `memory …` (`src/resource-options.ts`). `--project <id|slug>` on the
+  skill commands works on a project's entries (`src/skill-project.ts`); it requires the server to
+  echo the requested project and fails with `PROJECT_SKILLS_UNSUPPORTED` otherwise, checking before
+  it creates, changes or deletes. `skill pull` (`src/skill-pull.ts`, `src/skill-pull-files.ts`)
+  writes a project's approved entries as `teler-<project>-<name>` skills, with a digest like `agent
+setup`'s copies; it never replaces or removes a folder it did not write, even with `--force`, and never
+  syncs by itself.
 - Agent Access: `agent-access show` and `agent-access set --preset standard|ask|read-only|allow-everything`
   (the app's presets, `src/agent-access-presets.ts`; `allow-everything` needs `--yes`), each with
   optional `--org <id>`. `show` emits policy metadata; `set` changes only the

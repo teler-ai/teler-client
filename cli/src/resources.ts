@@ -1,8 +1,18 @@
 import { z } from 'zod'
 import type { TelerApiClient } from './api'
+import { escapeHumanCell } from './data-command'
 import { ApiError } from './errors'
 import { resolveCliOrganizationId, type Output } from './chats'
 import type { ResourceCommand, ResourceKind } from './resource-options'
+import {
+  confirmSaved,
+  getSkill,
+  listSkills,
+  PROJECT_ID,
+  resolveProject,
+  skillPath,
+  skillSchema,
+} from './skill-project'
 
 const typeIdSuffix = '[0-9a-hjkmnp-tv-z]{26}'
 const idSchemas = {
@@ -11,15 +21,6 @@ const idSchemas = {
   agent: z.string().regex(new RegExp(`^agent_${typeIdSuffix}$`)),
 } as const
 
-const skillSchema = z
-  .object({
-    id: idSchemas.skill,
-    name: z.string(),
-    label: z.string(),
-    description: z.string().nullable().optional(),
-    scope: z.enum(['personal', 'organization']).optional(),
-  })
-  .passthrough()
 const memorySchema = z
   .object({
     id: idSchemas.memory,
@@ -37,7 +38,6 @@ const agentSchema = z
     scope: z.enum(['personal', 'organization']).optional(),
   })
   .passthrough()
-const skillListSchema = z.object({ skills: z.array(skillSchema) })
 const memoryListSchema = z.object({ memories: z.array(memorySchema) })
 const agentListSchema = z.object({ agents: z.array(agentSchema) })
 const memoryResponseSchema = z.object({ memory: memorySchema })
@@ -62,7 +62,8 @@ function emitList(
   }
   for (const item of value) {
     const state = item.active === undefined ? item.scope : item.active ? 'active' : 'inactive'
-    output.write(`${item.id}\t${item.label ?? item.name}${state ? `\t${state}` : ''}\n`)
+    const label = escapeHumanCell(item.label ?? item.name)
+    output.write(`${item.id}\t${label}${state ? `\t${state}` : ''}\n`)
   }
 }
 
@@ -74,13 +75,6 @@ function body(command: ResourceCommand, extra: Record<string, unknown> = {}): st
   return JSON.stringify({ ...command.body, ...extra })
 }
 
-async function listSkills(client: TelerApiClient, organization: string) {
-  return client.json(
-    `/api/skills?organizationId=${encodeURIComponent(organization)}`,
-    skillListSchema
-  )
-}
-
 async function listAgents(client: TelerApiClient, organization: string) {
   return client.json(
     `/api/agent?organizationId=${encodeURIComponent(organization)}`,
@@ -88,29 +82,48 @@ async function listAgents(client: TelerApiClient, organization: string) {
   )
 }
 
+/** The project `--project` names, as an ID; undefined without one. */
+async function projectOf(
+  client: TelerApiClient,
+  command: ResourceCommand
+): Promise<string | undefined> {
+  const reference = command.projectRef
+  if (!reference || PROJECT_ID.test(reference)) return reference
+  return (await resolveProject(client, await organizationId(client, command), reference)).id
+}
+
 async function runSkill(client: TelerApiClient, output: Output, command: ResourceCommand) {
+  const project = await projectOf(client, command)
   if (command.action === 'list') {
-    const result = await listSkills(client, await organizationId(client, command))
+    const result = await listSkills(client, await organizationId(client, command), project)
     return emitList(output, 'skill', result.skills)
   }
   if (command.action === 'get') {
-    return emitValue(output, await client.json(`/api/skills/${command.id}`, skillSchema))
+    return emitValue(output, await getSkill(client, command.id ?? '', project))
   }
   if (command.action === 'create') {
-    const created = await client.json('/api/skills', skillSchema, {
+    const organization = await organizationId(client, command)
+    // An older server would drop projectId and create an entry outside the project: ask first.
+    if (project) await listSkills(client, organization, project)
+    const created = await client.json(skillPath(undefined, project), skillSchema, {
       method: 'POST',
-      body: body(command, { organizationId: await organizationId(client, command) }),
+      body: body(command, {
+        organizationId: organization,
+        ...(project ? { projectId: project } : {}),
+      }),
     })
-    return emitValue(output, created)
+    return emitValue(output, project ? await confirmSaved(client, created, project) : created)
   }
+  // Checked first, so an older server never changes or deletes an entry outside the project.
+  if (project) await getSkill(client, command.id ?? '', project)
   if (command.action === 'update') {
-    const updated = await client.json(`/api/skills/${command.id}`, skillSchema, {
+    const updated = await client.json(skillPath(command.id ?? '', project), skillSchema, {
       method: 'PUT',
       body: body(command),
     })
-    return emitValue(output, updated)
+    return emitValue(output, project ? await confirmSaved(client, updated, project) : updated)
   }
-  await client.request(`/api/skills/${command.id}`, { method: 'DELETE' })
+  await client.request(skillPath(command.id ?? '', project), { method: 'DELETE' })
   emitDeleted(output, 'skill', command.id ?? '')
 }
 

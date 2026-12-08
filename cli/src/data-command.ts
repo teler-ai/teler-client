@@ -15,7 +15,8 @@ import {
 } from './data-contract'
 import { UsageError } from './errors'
 
-function escapeHumanCell(value: string): string {
+/** A value safe to print in a terminal: control characters become `\x..` escapes. */
+export function escapeHumanCell(value: string): string {
   let escaped = ''
   for (const character of value) {
     const codePoint = character.codePointAt(0)

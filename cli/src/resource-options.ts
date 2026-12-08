@@ -6,14 +6,23 @@ export type ResourceAction = 'list' | 'get' | 'create' | 'update' | 'delete'
 
 export const RESOURCE_USAGE = `
 Resource commands (skill manages Knowledge entries, memory manages memories):
-  teler skill  list [--org <id>] [--json]
-  teler skill  get <id> [--json]
+  teler skill  list [--project <id|slug>] [--org <id>] [--json]
+  teler skill  get <id> [--project <id|slug>] [--org <id>] [--json]
   teler skill  create --name <slug> --label <label> --description <text>
-               --content-file <path> [--trigger <text>]... [--scope personal]
-               [--org <id>] [--json]
+               --content-file <path> [--trigger <text>]... [--project <id|slug>]
+               [--scope personal|organization] [--org <id>] [--json]
   teler skill  update <id> [--label <label>] [--description <text>]
-               [--content-file <path>] [--trigger <text>]... [--clear-triggers] [--json]
-  teler skill  delete <id> --yes [--json]
+               [--content-file <path>] [--trigger <text>]... [--clear-triggers]
+               [--project <id|slug>] [--org <id>] [--json]
+  teler skill  delete <id> --yes [--project <id|slug>] [--org <id>] [--json]
+  teler skill  pull --project <id|slug> [--claude] [--codex] [--dir <path>] [--check]
+               [--force] [--org <id>] [--json]
+  With --project, skill commands work on that project's Knowledge: create makes an entry
+  shared with the project (--scope personal keeps it yours, in that project only).
+  pull copies the project's approved entries into .claude/skills and .agents/skills (or
+  --dir) as teler-<project>-<name> folders. It only replaces or removes folders it wrote,
+  never one you made; --force replaces its own copies you changed. Pulled entries become
+  instructions for your coding agent: read what it prints before you use them.
   teler memory list [--org <id>] [--json]
   teler memory get <id> [--org <id>] [--json]
   teler memory delete <id> --yes [--org <id>] [--json]
@@ -41,6 +50,8 @@ export interface ResourceCommand {
   action: ResourceAction
   id?: string
   organizationId?: string
+  /** `--project` on skill commands: a project ID or slug, resolved before the request. */
+  projectRef?: string
   body?: Record<string, unknown>
 }
 
@@ -125,7 +136,11 @@ function booleanPair(args: string[], yes: string, no: string): boolean | undefin
   return positive ? true : negative ? false : undefined
 }
 
-async function createBody(kind: ResourceKind, args: string[]): Promise<Record<string, unknown>> {
+async function createBody(
+  kind: ResourceKind,
+  args: string[],
+  projectRef?: string
+): Promise<Record<string, unknown>> {
   const content = await contentFrom(args, true)
   const name = required(args, '--name')
   const label = required(args, '--label')
@@ -147,13 +162,12 @@ async function createBody(kind: ResourceKind, args: string[]): Promise<Record<st
       'reference',
     ])
   } else {
-    body.scope = oneOf(takeOption(args, '--scope') ?? 'personal', '--scope', [
-      'personal',
-      'organization',
-    ])
+    // A project's Knowledge is shared with the project unless --scope personal says otherwise.
+    const scope = takeOption(args, '--scope') ?? (projectRef ? 'organization' : 'personal')
+    body.scope = oneOf(scope, '--scope', ['personal', 'organization'])
   }
 
-  if (kind === 'skill' && body.scope === 'organization') {
+  if (kind === 'skill' && body.scope === 'organization' && !projectRef) {
     throw new UsageError(
       'Organization Knowledge entries require a reviewed copy. Create a personal Knowledge entry, then submit it for review from Knowledge in the Teler app.'
     )
@@ -220,36 +234,38 @@ export async function parseResourceCommand(
 ): Promise<ResourceCommand> {
   const actions: readonly string[] = ['list', 'get', 'create', 'update', 'delete']
   if (!rawAction || !actions.includes(rawAction)) {
-    throw new UsageError(`Usage: teler ${kind} <list|get|create|update|delete>`)
+    const pull = kind === 'skill' ? '|pull' : ''
+    throw new UsageError(`Usage: teler ${kind} <list|get|create|update|delete${pull}>`)
   }
   const action = rawAction as ResourceAction
   const args = [...rawArgs]
   const organizationId = takeOption(args, '--org')
+  const projectRef = kind === 'skill' ? takeOption(args, '--project') : undefined
   const usage = `teler ${kind} ${action}`
 
   if (action === 'list') {
     assertFinished(args, usage)
-    return { kind, action, organizationId }
+    return { kind, action, organizationId, projectRef }
   }
   if (action === 'get') {
     const id = readId(args, kind)
     assertFinished(args, `${usage} <id>`)
-    return { kind, action, id, organizationId }
+    return { kind, action, id, organizationId, projectRef }
   }
   if (action === 'delete') {
     const id = readId(args, kind)
     if (!takeFlag(args, '--yes')) throw new UsageError(`${kind} delete requires --yes`)
     assertFinished(args, `${usage} <id> --yes`)
-    return { kind, action, id, organizationId }
+    return { kind, action, id, organizationId, projectRef }
   }
   if (action === 'create') {
-    const body = await createBody(kind, args)
+    const body = await createBody(kind, args, projectRef)
     assertFinished(args, usage)
-    return { kind, action, organizationId, body }
+    return { kind, action, organizationId, projectRef, body }
   }
 
   const id = readId(args, kind)
   const body = await updateBody(kind, args)
   assertFinished(args, `${usage} <id> [fields]`)
-  return { kind, action, id, organizationId, body }
+  return { kind, action, id, organizationId, projectRef, body }
 }

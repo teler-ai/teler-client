@@ -7,6 +7,7 @@ import skill from '../skills/teler/SKILL.md' with { type: 'text' }
 import agentsGuide from '../skills/teler/references/agents-and-chats.md' with { type: 'text' }
 import authGuide from '../skills/teler/references/auth-and-access.md' with { type: 'text' }
 import dataGuide from '../skills/teler/references/data-and-queries.md' with { type: 'text' }
+import knowledgeGuide from '../skills/teler/references/knowledge.md' with { type: 'text' }
 import schedulesGuide from '../skills/teler/references/file-schedules.md' with { type: 'text' }
 import outputsGuide from '../skills/teler/references/outputs.md' with { type: 'text' }
 import runsGuide from '../skills/teler/references/runs-and-code-files.md' with { type: 'text' }
@@ -24,6 +25,7 @@ export const TELER_SKILL_GUIDES: Readonly<Record<string, string>> = {
   'references/auth-and-access.md': authGuide,
   'references/data-and-queries.md': dataGuide,
   'references/file-schedules.md': schedulesGuide,
+  'references/knowledge.md': knowledgeGuide,
   'references/outputs.md': outputsGuide,
   'references/runs-and-code-files.md': runsGuide,
 }
@@ -104,6 +106,19 @@ function isOwnCopy({ skill: text, guides }: Installed): boolean {
   )
 }
 
+/**
+ * A one-file skill with a digest line like setup's own copies, written after `metadata:`, so a
+ * later run can tell its unchanged copy from one a person edited. It detects edits only.
+ */
+export function withSkillDigest(unsigned: string): string {
+  return unsigned.replace('metadata:\n', `metadata:\n  sha256: ${skillDigest(unsigned, [])}\n`)
+}
+
+/** Whether a one-file skill still matches its digest line. */
+export function matchesSkillDigest(text: string): boolean {
+  return isOwnCopy({ skill: text, guides: [] })
+}
+
 function isSame(installed: Installed, files: ReadonlyArray<[string, string]>): boolean {
   const [, rendered] = files[0] ?? []
   const guides = new Map(installed.guides)
@@ -123,7 +138,7 @@ function skillFolder(agent: Agent, env: NodeJS.ProcessEnv, project: string | und
   return join(home, folder, 'skills', 'teler')
 }
 
-async function readExisting(path: string): Promise<string | null> {
+export async function readExisting(path: string): Promise<string | null> {
   try {
     return await readFile(path, 'utf8')
   } catch (error) {
@@ -132,7 +147,8 @@ async function readExisting(path: string): Promise<string | null> {
   }
 }
 
-async function writeSkill(path: string, text: string): Promise<void> {
+/** Writes a file atomically (a temporary file, then a rename), creating its folder. */
+export async function writeSkill(path: string, text: string): Promise<void> {
   const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`
   try {
     await mkdir(dirname(path), { recursive: true })
