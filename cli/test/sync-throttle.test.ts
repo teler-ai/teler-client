@@ -218,3 +218,51 @@ test('sync retry clears the backoff of retrying files, and status reports the th
   expect(status.throttledUntil).toBeGreaterThan(Date.now())
   expect(status.registrations[0].files[0]).toMatchObject({ retryAt: 0, error: 'HTTP_503' })
 })
+
+test('new files held back by a rate limit are tracked, so the folder is not ready', async () => {
+  const f = await fixture(3)
+  // Another folder of the same account was refused: no upload may start yet.
+  f.store.throttle(Date.now() + 60_000)
+  const unused = remote(() => null)
+  await reconcile(f.store, f.registration.id, unused, join(f.root, 'snapshots'), 0)
+  expect(unused.calls).toBe(0)
+  const files = f.store.files(f.registration.id)
+  expect(files.map((file) => file.status)).toEqual(['pending', 'pending', 'pending'])
+  expect(files.every((file) => file.jobId === null && file.snapshotPath === null)).toBe(true)
+  expect(f.store.get(f.registration.id)?.status).toBe('pending')
+  f.store.close()
+})
+
+test('a changed file held back by a rate limit waits as pending, and synced files stay ready', async () => {
+  const f = await fixture(2)
+  const snapshots = join(f.root, 'snapshots')
+  const first = remote(() => null)
+  await reconcile(f.store, f.registration.id, first, snapshots, 0)
+  expect(first.calls).toBe(2)
+  const changed = join(f.registration.localPath, 'data-0.csv')
+  await writeFile(changed, 'a\nchanged\n')
+  await utimes(changed, new Date(0), new Date(0))
+  f.store.throttle(Date.now() + 60_000)
+  const held = remote(() => null)
+  await reconcile(f.store, f.registration.id, held, snapshots, 0)
+  expect(held.calls).toBe(0)
+  const states = Object.fromEntries(
+    f.store.files(f.registration.id).map((file) => [file.relativePath, file.status])
+  )
+  expect(states).toEqual({ 'data-0.csv': 'pending', 'data-1.csv': 'ready' })
+  expect(f.store.get(f.registration.id)?.status).toBe('pending')
+  f.store.close()
+})
+
+test('a rate limit in the middle of a pass tracks every file it did not start', async () => {
+  const f = await fixture(4)
+  const limited = remote((call) =>
+    call === 2 ? new ApiError('Too many', 429, 'RATE_LIMITED', 60_000) : null
+  )
+  await reconcile(f.store, f.registration.id, limited, join(f.root, 'snapshots'), 0)
+  expect(limited.calls).toBe(2)
+  const states = f.store.files(f.registration.id).map((file) => file.status)
+  expect(states.sort()).toEqual(['pending', 'pending', 'ready', 'retrying'])
+  expect(f.store.get(f.registration.id)?.status).not.toBe('ready')
+  f.store.close()
+})

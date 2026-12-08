@@ -114,3 +114,25 @@ test('sync --once finishes the other files before reporting one refused for good
   store.close()
   expect(states.sort()).toEqual(['failed', 'ready', 'ready'])
 })
+
+test('sync --once waits out a rate limit set before any file of the folder was tracked', async () => {
+  const { root, source } = await folder(2)
+  const store = new SyncStore(join(syncDirectory({ XDG_STATE_HOME: root }), 'sync.db'))
+  store.throttle(Date.now() + 1_000)
+  store.close()
+  const started = Date.now()
+  const result = await once(
+    source,
+    root,
+    server(() => null)
+  )
+  expect(result.errors).toBe('')
+  expect(result.code).toBe(0)
+  expect(JSON.parse(result.output)).toMatchObject({ status: 'ready' })
+  expect(Date.now() - started).toBeGreaterThanOrEqual(900)
+  const check = new SyncStore(join(syncDirectory({ XDG_STATE_HOME: root }), 'sync.db'))
+  const [registration] = check.list()
+  const states = check.files(registration!.id).map((file) => file.status)
+  check.close()
+  expect(states).toEqual(['ready', 'ready'])
+})
