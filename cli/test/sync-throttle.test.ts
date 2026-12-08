@@ -94,24 +94,28 @@ test('retries inside one upload command still wait at most five seconds', () => 
   expect(uploadRetryDelay(new ApiError('Too many', 429, 'RATE_LIMITED', 2_000))).toBe(2_000)
 })
 
-test('a rate limit leaves uploads that already started to finish', async () => {
+test('a rate limit holds uploads that already started until it ends', async () => {
   const f = await fixture(2)
   await reconcile(
     f.store,
     f.registration.id,
-    remote((call) => (call === 1 ? null : new ApiError('Too many', 429, 'RATE_LIMITED', 60_000))),
+    remote((call) => (call === 1 ? null : new ApiError('Too many', 429, 'RATE_LIMITED', 300))),
     join(f.root, 'snapshots'),
     0
   )
   // One file uploaded, the other was refused and is waiting.
   const files = f.store.files(f.registration.id)
   expect(files.filter((file) => file.status === 'ready')).toHaveLength(1)
-  // A started upload (it has a job) is not held back by the throttle.
+  // A started upload (it has a job) sends nothing either while the throttle lasts.
   const waiting = files.find((file) => file.status === 'retrying')!
   f.store.saveFile({ ...waiting, jobId: 'job-started', status: 'processing', retryAt: 0 })
   const finishing = remote(() => null)
   await reconcile(f.store, f.registration.id, finishing, join(f.root, 'snapshots'), 0)
+  expect(finishing.calls).toBe(0)
+  await Bun.sleep(Math.max(0, f.store.throttledUntil() - Date.now()) + 20)
+  await reconcile(f.store, f.registration.id, finishing, join(f.root, 'snapshots'), 0)
   expect(finishing.calls).toBe(1)
+  expect(f.store.get(f.registration.id)?.status).toBe('ready')
   f.store.close()
 })
 
