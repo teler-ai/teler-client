@@ -4,7 +4,7 @@ import { AGENTS, type Agent } from './agent-setup'
 import { resolveCliOrganizationId, type Output } from './chats'
 import { assertNoFlags, takeFlag, takeOption } from './command-args'
 import { emitJson } from './command-output'
-import { escapeHumanCell } from './data-command'
+import { escapeHumanCell } from './human-cell'
 import { CommandError, UsageError } from './errors'
 import { getSkill, listSkills, resolveProject, type Skill } from './skill-project'
 import {

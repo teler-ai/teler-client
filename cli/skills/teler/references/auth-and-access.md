@@ -18,10 +18,13 @@ teler auth logout
 
 - `TELER_URL` selects the Teler origin; the default is `https://app.teler.ai`.
 - A person can belong to several organizations. Commands use the active one; `--org <org-id>`
-  selects another for that command.
+  selects another for that command. `teler org list --json` lists the organizations (ID, name,
+  role) and the active one; `teler auth status` names the active one. An older server does not
+  return them: `org list` then fails with `ORGANIZATIONS_UNSUPPORTED`.
 - `teler project list --org <org-id> --json` lists the projects visible there.
 - `teler project create <name> --json` creates a project shared with the organization;
-  `--personal` makes it only yours. Check `project list` first: creating twice makes two.
+  `--personal` makes it only yours. Creating twice makes two: add `--if-missing` to get the existing
+  project with the same name and scope back (`created: false` in the JSON) instead of a duplicate.
 
 ## Agent Access
 

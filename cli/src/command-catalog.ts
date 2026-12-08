@@ -54,12 +54,17 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   command(
     'auth.status',
     'auth status [--json]',
-    'Show the signed-in account on the selected Teler origin.'
+    "Show the signed-in account on the selected Teler origin, with the active organization's name when the server provides it."
   ),
   command(
     'auth.logout',
     'auth logout',
     'Revoke the stored sign-in and remove it from this computer.'
+  ),
+  command(
+    'org.list',
+    'org list [--json]',
+    'List the organizations this sign-in may use, with your role in each; * marks the active one. Needs a server that returns them.'
   ),
   command(
     'agent.setup',
@@ -74,8 +79,8 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'project.create',
-    'project create <name> [--description <text>] [--personal] [--org <id>] [--json]',
-    'Create a project shared with the organization, or only yours with --personal. Creating it twice makes two projects: check project list first.',
+    'project create <name> [--description <text>] [--personal] [--if-missing] [--org <id>] [--json]',
+    'Create a project shared with the organization, or only yours with --personal. Creating it twice makes two projects: pass --if-missing to return the project with the same name and scope when one exists (the JSON says created: true or false).',
     {
       inputSchema: createProjectInputJsonSchema,
       flags: {
@@ -83,6 +88,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
         name: '<name>',
         description: '--description',
         scope: '--personal',
+        ifMissing: '--if-missing',
       },
     }
   ),
@@ -231,8 +237,8 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'files.list',
-    'files list [--path <path>] [--query <text>] [--kind <kind>] [--scope <scope>] [--limit <count>] [--offset <count>] [--org <id>] [--json]',
-    'List files and folders in Teler Files.'
+    'files list [--path <path>] [--query <text>] [--kind <kind>] [--scope <scope>] [--limit <count>] [--offset <count>] [--recursive] [--org <id>] [--json]',
+    'List files and folders in Teler Files. --recursive lists every file under --path (default /) as one flat list, paging each folder itself; it does not take --limit or --offset.'
   ),
   command(
     'files.read',
@@ -297,8 +303,8 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'sync.retry',
-    'sync retry <id> [--json]',
-    "Retry a folder's waiting files on the next pass."
+    'sync retry <id> [--failed] [--json]',
+    "Retry a folder's waiting files on the next pass; --failed also uploads failed files again."
   ),
   command(
     'sync.remove',

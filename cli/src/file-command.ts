@@ -4,6 +4,7 @@ import type { Output } from './chats'
 import { UsageError } from './errors'
 import { copyFile, listFiles, mkdir, moveFile, readFiles, searchFiles, writeFile } from './files'
 import { CODE_FILE_ACTIONS, runCodeFileCommand } from './code-file-command'
+import { walkFiles } from './file-walk'
 import { listTrash, restoreFile, trashFile } from './file-trash'
 
 type FileScope = 'organization' | 'personal' | 'organization,personal'
@@ -35,7 +36,9 @@ export async function runFileCommand(
     const query = takeOption(args, '--query')
     const kind = takeOption(args, '--kind')
     const scope = takeScope(args)
-    const limit = parseLimit(takeOption(args, '--limit'), 100, 500)
+    const recursive = takeFlag(args, '--recursive')
+    const rawLimit = takeOption(args, '--limit')
+    const limit = parseLimit(rawLimit, 100, 500)
     const rawOffset = takeOption(args, '--offset')
     const offset = rawOffset === undefined ? 0 : Number(rawOffset)
     if (!Number.isSafeInteger(offset) || offset < 0) {
@@ -44,8 +47,22 @@ export async function runFileCommand(
     assertNoFlags(args)
     if (args.length > 1 || (path !== undefined && args.length > 0)) {
       throw new UsageError(
-        'Usage: teler files list [--path <path>] [--query <text>] [--kind <kind>] [--scope <scope>] [--limit <count>] [--offset <count>]'
+        'Usage: teler files list [--path <path>] [--query <text>] [--kind <kind>] [--scope <scope>] [--limit <count>] [--offset <count>] [--recursive]'
       )
+    }
+    if (recursive) {
+      if (rawLimit !== undefined || rawOffset !== undefined) {
+        throw new UsageError(
+          '--recursive pages every folder itself: do not combine it with --limit or --offset'
+        )
+      }
+      return await walkFiles(client, output, {
+        organizationId,
+        path: path ?? args[0],
+        query,
+        kind,
+        scope,
+      })
     }
     return await listFiles(client, output, {
       organizationId,

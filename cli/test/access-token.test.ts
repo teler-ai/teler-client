@@ -20,7 +20,11 @@ test('sends the Cloudflare Access token with every request to the configured ori
   const writeOut = (text: string) => void output.push(text)
   expect(await main(['auth', 'status', '--json'], { env, fetch, writeOut })).toBe(0)
   expect(seen).toEqual([
-    { url: `${origin}/api/teler-cli/me`, access: 'access-jwt', bearer: 'Bearer cli-token' },
+    {
+      url: `${origin}/api/teler-cli/me?include=organizations`,
+      access: 'access-jwt',
+      bearer: 'Bearer cli-token',
+    },
   ])
 })
 

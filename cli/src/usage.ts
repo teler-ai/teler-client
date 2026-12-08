@@ -16,7 +16,7 @@ Usage:
   teler update [--check] [--json]
   teler schema [command] [--json]
   teler project list [--org <id>] [--json]
-  teler project create <name> [--description <text>] [--personal] [--org <id>] [--json]
+  teler project create <name> [--description <text>] [--personal] [--if-missing] [--org <id>] [--json]
   teler data list --project <id> [--query <text>] [--limit <n>] [--offset <n>] [--org <id>] [--json]
   teler data describe <ref> --project <id> [--limit <n>] [--offset <n>] [--org <id>] [--json]
   teler run python --file <code.py> --project <id> --max-credits <amount> --idempotency-key <key>
@@ -40,6 +40,7 @@ Usage:
   teler auth login [--device-file <absolute-path>]
   teler auth status [--json]
   teler auth logout
+  teler org list [--json]
   teler agent setup [--claude] [--codex] [--project <dir>] [--print | --dry-run] [--force] [--json]
   teler agent-access show [--org <id>] [--json]
   teler agent-access set --preset standard|ask|read-only|allow-everything [--yes] [--org <id>] [--json]
@@ -68,7 +69,7 @@ Usage:
   teler upload list [--org <id>] [--status <status>] [--limit <count>] [--json]
   teler upload status <job-id> [--wait] [--timeout <seconds>] [--json]
   teler files list [--path <path>] [--query <text>] [--kind <kind>] [--scope <scope>]
-             [--limit <count>] [--offset <count>] [--org <id>] [--json]
+             [--limit <count>] [--offset <count>] [--recursive] [--org <id>] [--json]
   teler files read <path>... [--org <id>] [--json]
   teler files search <query> [--path <path>] [--scope <scope>] [--limit <count>]
              [--org <id>] [--json]

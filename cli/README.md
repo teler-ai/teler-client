@@ -9,7 +9,7 @@ for typed commands, its input schema.
 
 | Area                             | Commands                                                                                                                                                            | Section                                                                                                    |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Sign-in, updates, discovery      | `auth login\|status\|logout`, `update`, `--version`, `schema`                                                                                                       | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
+| Sign-in, updates, discovery      | `auth login\|status\|logout`, `org list`, `update`, `--version`, `schema`                                                                                           | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
 | Coding agents                    | `agent setup`                                                                                                                                                       | [Coding agents](#coding-agents)                                                                            |
 | Data and SQL                     | `project list\|create`, `data list\|describe\|query`                                                                                                                | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                     | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
@@ -74,6 +74,7 @@ example `cloudflared access token -app=$TELER_URL`); the CLI sends it as
 teler auth login           # approve a code in a browser
 teler auth status --json   # the signed-in account on the selected origin
 teler auth logout          # revoke the sign-in and remove it from this computer
+teler org list --json      # the organizations this sign-in may use, and the active one
 ```
 
 The sign-in is kept in the system keyring. On a Linux host without one (no
@@ -81,6 +82,13 @@ The sign-in is kept in the system keyring. On a Linux host without one (no
 private file; `TELER_TOKEN` provides a token without storing it. A sign-in is bound
 to the origin that issued it. Commands use the session's active organization;
 `--org <org-id>` selects another for one command.
+
+`auth status` shows the active organization's name next to its ID, and `org list`
+prints `id`, `name` and `role` for each organization this sign-in may use, marking
+the active one with `*`; `--json` gives `{ "organizations": [...],
+"activeOrganizationId": ... }`. Both need a server that returns the organizations:
+with an older one `auth status` is unchanged and `org list` fails with
+`ORGANIZATIONS_UNSUPPORTED`.
 
 Agent Access is your policy for what agents may do on your behalf without asking,
 such as changing tables or files. `teler agent-access show --json` reads it,
@@ -208,6 +216,7 @@ A server without this read answers 404: update it first.
 
 ```sh
 teler files list --path /organization --json
+teler files list --path /organization --recursive --json   # every file, flat
 teler files search "churn definition" --json
 teler files read /organization/notes/metrics.md --json
 teler files write /personal/notes/summary.md "Text" --json
@@ -223,6 +232,14 @@ Teler Files holds personal (`/personal/â€¦`) and organization (`/organization/â€
 files. `list` filters with `--path`, `--query`, `--kind` and `--scope` and pages
 with `--limit`/`--offset`; `search` narrows with `--path`, `--scope` and `--limit`.
 Changes follow your Agent Access policy.
+
+`list --recursive` walks the tree from `--path` (default `/`), pages every folder
+itself and prints one flat list of files, no folders: one path per line, or with
+`--json` `{ "files": [...], "count": N }`. Each file has `path`, `scope` and
+`size_bytes`, plus the other fields the tree returns for it (such as `fileId` and
+`version`). It does not take `--limit` or `--offset`, and combines with `--scope`,
+`--kind` and `--query`. A tree of more than 20,000 entries fails with
+`FILES_WALK_TOO_LARGE`: list a narrower `--path`.
 
 `delete` takes a File's path or ID and moves it to the trash, as Delete does in
 the Teler app: it prints until when it can be restored, and `restore <file-id>`
@@ -347,6 +364,10 @@ teler run get <run-id> --json
 teler run wait <run-id> --timeout 180 --json
 teler run cancel <run-id> --json
 ```
+
+`teler project create <name> [--personal] --if-missing` returns the project with the
+same name and scope when one exists instead of creating a duplicate; with `--json` the
+result is `{ "project": {...}, "created": false }` (`true` when it created one).
 
 SQL and Python execute directly in a fresh sandbox, using the current member's
 project data access. Each task needs an explicit credit maximum (greater than
@@ -759,7 +780,7 @@ teler sync list
 teler sync status --json
 teler sync pause <registration-id>
 teler sync resume <registration-id>
-teler sync retry <registration-id>
+teler sync retry <registration-id> [--failed]
 teler sync remove <registration-id>
 teler sync stop
 ```
@@ -773,7 +794,9 @@ An account mismatch or expired login pauses uploads until the matching account
 is authenticated again. A temporary failure retries automatically with growing
 backoff (up to about four minutes); `sync status --json` shows each waiting
 file's `retryAt` and `error` code, and `sync retry <id>` tries them on the next
-pass (after any rate limit). When
+pass (after any rate limit). A file that failed for good (for example an upload that
+was interrupted, or processing that failed) stays failed while its content is
+unchanged; `sync retry <id> --failed` uploads such files again. When
 Teler rate-limits uploads (HTTP 429), no file starts until its `Retry-After`
 has passed (`throttledUntil`), because refused requests count against the limit. Credentials stay in the configured credential store;
 no credentials are written into the sync database. An environment token is used
