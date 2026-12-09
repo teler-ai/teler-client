@@ -116,6 +116,18 @@ describe('teler chat archive', () => {
     expect(result.stderr).toBe('teler: You can only archive your own chats.\ncode: ACCESS_DENIED\n')
   })
 
+  it('explains a refusal without a reason, which older servers give the CLI', async () => {
+    const result = await archive([chatId, '--json'], () =>
+      Response.json({ error: 'Forbidden' }, { status: 403 })
+    )
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stderr).error).toMatchObject({
+      code: 'CHAT_ARCHIVE_REFUSED',
+      status: 403,
+      hint: 'Older Teler servers do not let the CLI archive chats.',
+    })
+  })
+
   it('takes exactly one chat', async () => {
     const result = await archive(['--json'], () => new Response(null, { status: 204 }))
     expect(result.exitCode).toBe(2)

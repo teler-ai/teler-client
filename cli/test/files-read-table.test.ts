@@ -3,7 +3,7 @@ import { TelerApiClient } from '../src/api'
 import { readFiles } from '../src/files'
 
 const tableHint =
-  'A table, not a document: files read returns no rows for it. Find it with `teler data list --project <project-id> --query "sales 2026"`, then read it with `teler data describe <ref> --project <project-id>` or `teler data query`.'
+  "A table, not a document: files read returns no rows for it. Find it with `teler data list --project <project-id> --query 'sales 2026'`, then read it with `teler data describe <ref> --project <project-id>` or `teler data query`."
 
 function client(items: unknown[]) {
   return new TelerApiClient(new URL('https://app.teler.example'), 'token', async (url) =>
@@ -67,5 +67,12 @@ describe('teler files read on a table', () => {
     }
     await readFiles(client([document]), out.target, { paths: [document.path] })
     expect(out.text()).toBe(`${document.path}\nHello\n`)
+  })
+
+  it('quotes a name for the shell so nothing in it expands', async () => {
+    const out = sink(false)
+    const odd = { ...table, name: "it's $(x) `y`.csv", path: '/organization/odd.csv' }
+    await readFiles(client([odd]), out.target, { paths: [odd.path] })
+    expect(out.text()).toContain(`--query 'it'\\''s $(x) \`y\`'\``)
   })
 })

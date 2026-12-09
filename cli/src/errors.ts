@@ -73,7 +73,7 @@ const RETRY_HINT =
 /** The next step for a refused `dashboard add-widget --schedule`, by its reason. */
 const FOLLOW_HINTS: Readonly<Record<string, string>> = {
   NO_RESULT:
-    "The schedule's File has no successful run to draw yet: run it once with `teler files run <file-id> ... --wait` (or wait for its schedule), then add the widget again.",
+    "The schedule's File has no result you can draw yet: it needs a successful run that you can still read. Run it once with `teler files run <file-id> ... --wait` (or wait for its schedule), then add the widget again.",
   OUTPUT_UNFIT:
     "That output can't draw this chart: --slot must name a JSON output whose value fits the chart, and --x/--y must name its columns. `teler schedule file latest <schedule-id> --json` shows the outputs.",
 }

@@ -86,7 +86,8 @@ async function listDataTables(
     })
     page = await client.json(`/api/data/tables?${search}`, dataTablesResponseSchema)
     tables.push(...page.tables)
-    if (page.nextOffset === null) break
+    // A page that does not move forward would repeat itself: stop, and name where it stopped.
+    if (page.nextOffset === null || page.nextOffset <= offset) break
     offset = page.nextOffset
   }
   const result = {

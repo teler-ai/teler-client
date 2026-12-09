@@ -107,6 +107,11 @@ export async function readFiles(
   })
 }
 
+/** One shell word that nothing in `text` expands in: single quotes, each quote escaped. */
+function shellQuoted(text: string): string {
+  return `'${text.replaceAll("'", "'\\''")}'`
+}
+
 /**
  * A table File (an uploaded spreadsheet or a saved table) has rows, not text: `files read` gets
  * none, so say how to read it. A table whose text Teler does return reads as usual.
@@ -117,7 +122,7 @@ function tableHint(item: z.infer<typeof readFileEntrySchema>): string | undefine
   const query = name.replace(/\.[^./]+$/, '') || name
   return (
     'A table, not a document: files read returns no rows for it. Find it with ' +
-    `\`teler data list --project <project-id> --query ${JSON.stringify(query)}\`, then read it with ` +
+    `\`teler data list --project <project-id> --query ${shellQuoted(query)}\`, then read it with ` +
     '`teler data describe <ref> --project <project-id>` or `teler data query`.'
   )
 }

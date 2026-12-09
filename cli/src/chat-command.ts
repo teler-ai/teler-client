@@ -55,7 +55,20 @@ async function archiveChat(client: TelerApiClient, output: Output, args: string[
     // Without `permanent`, Teler's delete route archives the chat instead of erasing it.
     await client.request(`/api/chat/${chatId}`, { method: 'DELETE' })
   } catch (error) {
-    if (error instanceof ApiError && error.status === 403 && error.code === 'ACCESS_DENIED')
+    if (!(error instanceof ApiError) || error.status !== 403) throw error
+    // A server that predates CLI chat deletion refuses the route itself, without a code.
+    if (error.code === undefined)
+      throw new ApiError(
+        'Teler refused to archive this chat from the CLI (HTTP 403).',
+        403,
+        'CHAT_ARCHIVE_REFUSED',
+        undefined,
+        undefined,
+        'Older Teler servers do not let the CLI archive chats.',
+        undefined,
+        error.requestId
+      )
+    if (error.code === 'ACCESS_DENIED')
       throw withMessage(error, 'You can only archive your own chats.')
     throw error
   }

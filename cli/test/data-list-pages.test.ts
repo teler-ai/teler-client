@@ -110,4 +110,13 @@ describe('teler data list --all and --source-type', () => {
       expect(requests).toEqual([])
     }
   })
+
+  it('stops --all when a page does not move forward', async () => {
+    const stuck = { tables: [table(1, 'document')], truncated: true, nextOffset: 0 }
+    const { client, requests } = mockClient([stuck, stuck, stuck])
+    const sink = output()
+    await runDataCommand('data', 'list', [...base, '--all'], client, sink.target)
+    expect(requests).toHaveLength(1)
+    expect(JSON.parse(sink.text())).toMatchObject({ truncated: true, nextOffset: 0 })
+  })
 })
