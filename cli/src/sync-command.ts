@@ -18,6 +18,7 @@ import {
   deleteCount,
   heldDeletes,
   previewTrash,
+  unchangedFiles,
 } from './sync-mirror-command'
 import { scanFolder } from './sync-scan'
 import { protectedSyncPaths } from './sync-paths'
@@ -181,21 +182,22 @@ export async function runSyncCommand(
   const localPath = await realpath(action)
   if (dryRun) {
     const scan = await scanFolder(localPath, 0, protectedSyncPaths(deps.env))
-    // Mirror reads the folder's existing registrations, without signing in or writing.
+    // Reads the folder's existing registrations, without signing in or writing.
+    const match = {
+      localPath,
+      destination,
+      ...(organizationOption ? { organizationId: organizationOption } : {}),
+      ...(projectId ? { projectId } : {}),
+    }
+    const state = join(directory, 'sync.db')
+    const store = existsSync(state) ? new SyncStore(state, { readonly: true }) : undefined
     let deletes: ReturnType<typeof previewTrash> | undefined
-    if (mirror && !existsSync(join(directory, 'sync.db'))) deletes = { trash: [], held: [] }
-    else if (mirror) {
-      const store = new SyncStore(join(directory, 'sync.db'), { readonly: true })
-      try {
-        deletes = previewTrash(store, scan, {
-          localPath,
-          destination,
-          ...(organizationOption ? { organizationId: organizationOption } : {}),
-          ...(projectId ? { projectId } : {}),
-        })
-      } finally {
-        store.close()
-      }
+    let unchanged: string[] = []
+    try {
+      if (store) unchanged = unchangedFiles(store, scan.files, match)
+      if (mirror) deletes = store ? previewTrash(store, scan, match) : { trash: [], held: [] }
+    } finally {
+      store?.close()
     }
     const preview = {
       localPath,
@@ -205,14 +207,17 @@ export async function runSyncCommand(
         hash: file.hash,
         bytes: file.size,
       })),
+      unchanged,
       skipped: scan.skipped,
       ...deletes,
     }
+    const skip = new Set(unchanged)
     const remotePath = (relativePath: string) => posix.join(destination, relativePath)
     output.write(
       output.json
         ? `${JSON.stringify(preview)}\n`
         : `${preview.files
+            .filter((file) => !skip.has(file.relativePath))
             .map((file) => `upload\t${remotePath(file.relativePath)}`)
             .concat((deletes?.trash ?? []).map((path) => `trash\t${remotePath(path)}`))
             .concat((deletes?.held ?? []).map((path) => `held\t${remotePath(path)}`))

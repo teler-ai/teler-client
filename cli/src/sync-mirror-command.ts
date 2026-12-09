@@ -49,7 +49,7 @@ export function confirmHeldDeletes(store: SyncStore, id: string, expected?: numb
 export function previewTrash(
   store: SyncStore,
   scan: { files: SyncSnapshot[]; skipped: SyncSkipped[] },
-  match: { localPath: string; destination: string; organizationId?: string; projectId?: string }
+  match: SyncMatch
 ) {
   const now = Date.now()
   const accounted = scanAccounts(
@@ -58,14 +58,7 @@ export function previewTrash(
   )
   const trash: string[] = []
   const held: string[] = []
-  for (const registration of store.list()) {
-    if (
-      registration.localPath !== match.localPath ||
-      registration.destination !== match.destination ||
-      (match.organizationId && registration.organizationId !== match.organizationId) ||
-      (match.projectId && registration.projectId !== match.projectId)
-    )
-      continue
+  for (const registration of matchingRegistrations(store, match)) {
     const files = store.files(registration.id).map((file) => {
       if (accounted(file.relativePath).seen) return file
       const missing = missingFile(registration, file, now)
@@ -79,4 +72,44 @@ export function previewTrash(
     held.push(...plan.hold.map(path), ...files.filter((f) => f.status === 'trash-held').map(path))
   }
   return { trash: trash.sort(), held: held.sort() }
+}
+
+/** Which folder registrations a dry-run of `sync <folder> --to <destination>` describes. */
+export interface SyncMatch {
+  localPath: string
+  destination: string
+  organizationId?: string
+  projectId?: string
+}
+
+function matchingRegistrations(store: SyncStore, match: SyncMatch) {
+  return store
+    .list()
+    .filter(
+      (registration) =>
+        registration.localPath === match.localPath &&
+        registration.destination === match.destination &&
+        (!match.organizationId || registration.organizationId === match.organizationId) &&
+        (!match.projectId || registration.projectId === match.projectId)
+    )
+}
+
+/** Scanned files a sync would skip: the content Teler already has, with no upload pending. */
+export function unchangedFiles(store: SyncStore, files: SyncSnapshot[], match: SyncMatch) {
+  const registrations = matchingRegistrations(store, match)
+  return files
+    .filter((snapshot) =>
+      registrations.some((registration) =>
+        store
+          .files(registration.id)
+          .some(
+            (file) =>
+              file.relativePath === snapshot.relativePath &&
+              file.hash === snapshot.hash &&
+              !file.pendingHash
+          )
+      )
+    )
+    .map((snapshot) => snapshot.relativePath)
+    .sort()
 }

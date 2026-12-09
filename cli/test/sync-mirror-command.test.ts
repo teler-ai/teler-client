@@ -420,3 +420,48 @@ async function snapshot(directory: string) {
     })
   )
 }
+
+test('--dry-run lists only new and changed files, not ones already synced unchanged', async () => {
+  const f = await folder()
+  const store = new SyncStore(join(syncDirectory(f.env), 'sync.db'))
+  const { id } = store.register({
+    localPath: f.source,
+    origin: 'https://app.teler.example',
+    accountId: 'user',
+    organizationId: 'org',
+    destination: '/personal/reports',
+  })
+  const sha = (text: string) => new Bun.CryptoHasher('sha256').update(text).digest('hex')
+  const synced = { revision: REVISION, status: 'ready' }
+  store.saveFile({ ...emptySyncFile(id, 'data.csv'), ...synced, hash: sha('a\n1\n') })
+  store.saveFile({ ...emptySyncFile(id, 'edited.csv'), ...synced, hash: sha('a\n1\n') })
+  store.close()
+  await writeFile(join(f.source, 'edited.csv'), 'a\n2\n')
+  await writeFile(join(f.source, 'new.csv'), 'a\n3\n')
+  const offline = async () => {
+    throw new Error('Must stay offline')
+  }
+
+  const human = await run(
+    ['sync', f.source, '--to', '/personal/reports', '--dry-run'],
+    f.env,
+    offline
+  )
+  expect(human.code).toBe(0)
+  expect(human.out.trim().split('\n').sort()).toEqual([
+    'upload\t/personal/reports/edited.csv',
+    'upload\t/personal/reports/new.csv',
+  ])
+  const json = await run(
+    ['sync', f.source, '--to', '/personal/reports', '--dry-run', '--json'],
+    f.env,
+    offline
+  )
+  const preview = JSON.parse(json.out)
+  expect(preview.files.map((file: { relativePath: string }) => file.relativePath).sort()).toEqual([
+    'data.csv',
+    'edited.csv',
+    'new.csv',
+  ])
+  expect(preview.unchanged).toEqual(['data.csv'])
+})

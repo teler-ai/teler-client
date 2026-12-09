@@ -831,6 +831,7 @@ are picked up on each reconciliation.
 
 ```sh
 # Preview eligible and excluded files without authentication, registration, or writes.
+# A folder already synced lists only new and changed files (JSON: `unchanged`).
 teler sync ./reports --to /personal/reports --dry-run --json
 
 # Reconcile through processing without starting a daemon (default timeout 120s).
