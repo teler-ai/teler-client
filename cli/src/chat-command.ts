@@ -7,8 +7,18 @@ import { ApiError, UsageError } from './errors'
 
 /** The same refusal in the CLI's own words, keeping its code and request ID. */
 function withMessage(error: ApiError, message: string): ApiError {
-  const { status, code, retryAfterMs, capabilities, hint, reason, requestId } = error
-  return new ApiError(message, status, code, retryAfterMs, capabilities, hint, reason, requestId)
+  const { status, code, retryAfterMs, capabilities, hint, reason, reasons, requestId } = error
+  return new ApiError(
+    message,
+    status,
+    code,
+    retryAfterMs,
+    capabilities,
+    hint,
+    reason,
+    reasons,
+    requestId
+  )
 }
 
 /** Permanently deletes one of the person's own chats, as Delete in the Teler app does. */
@@ -65,6 +75,7 @@ async function archiveChat(client: TelerApiClient, output: Output, args: string[
         undefined,
         undefined,
         'Older Teler servers do not let the CLI archive chats.',
+        undefined,
         undefined,
         error.requestId
       )
