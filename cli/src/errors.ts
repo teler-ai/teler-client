@@ -26,7 +26,9 @@ export class ApiError extends Error {
     /** What the person or agent can do next, when it is more specific than the code's. */
     readonly hint?: string,
     /** Why a schedule was refused, when `code` is the generic SCHEDULE_REFUSED. */
-    readonly reason?: string
+    readonly reason?: string,
+    /** What keeps a resource in use, as plain lowercase names (`SYNC_HELD_IN_USE`). */
+    readonly reasons?: readonly string[]
   ) {
     super(message)
   }

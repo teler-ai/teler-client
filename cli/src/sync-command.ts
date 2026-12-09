@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { lstat, realpath, unlink } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 import type { FetchLike } from './api'
@@ -11,6 +12,14 @@ import {
 } from './credentials'
 import { UsageError } from './errors'
 import { runSyncWorker, startSyncDaemon, syncDirectory } from './sync-daemon'
+import {
+  assertSyncTrash,
+  confirmHeldDeletes,
+  deleteCount,
+  heldDeletes,
+  previewTrash,
+  unchangedFiles,
+} from './sync-mirror-command'
 import { scanFolder } from './sync-scan'
 import { protectedSyncPaths } from './sync-paths'
 import { SyncStore } from './sync-store'
@@ -59,20 +68,28 @@ export async function runSyncCommand(
     if (!(await runSyncWorker(deps))) output.write('Sync daemon is already running.\n')
     return
   }
-  if (['list', 'status', 'pause', 'resume', 'remove', 'retry'].includes(action ?? '')) {
+  if (
+    ['list', 'status', 'pause', 'resume', 'remove', 'retry', 'confirm-deletes'].includes(
+      action ?? ''
+    )
+  ) {
     const failed = action === 'retry' && takeFlag(args, '--failed')
+    const count =
+      action === 'confirm-deletes' ? deleteCount(takeOption(args, '--count')) : undefined
     assertNoFlags(args)
     const management = action !== 'list' && action !== 'status'
     if (args.length !== (management ? 1 : 0))
       throw new UsageError(
-        `Usage: teler sync ${action}${management ? ' <id>' : ''}${action === 'retry' ? ' [--failed]' : ''}`
+        `Usage: teler sync ${action}${management ? ' <id>' : ''}${action === 'retry' ? ' [--failed]' : ''}${action === 'confirm-deletes' ? ' [--count <n>]' : ''}`
       )
     const store = new SyncStore(join(directory, 'sync.db'))
+    let confirmed: string[] | undefined
     try {
       if (management) {
         const id = args[0] ?? ''
         if (!store.get(id)) throw new UsageError('Sync registration not found')
         if (action === 'retry') store.retryNow(id, { failed })
+        else if (action === 'confirm-deletes') confirmed = confirmHeldDeletes(store, id, count)
         else if (action === 'remove') {
           const files = store.files(id)
           store.remove(id)
@@ -83,30 +100,51 @@ export async function runSyncCommand(
             paused: action === 'pause',
             status: action === 'pause' ? 'paused' : 'pending',
           })
-        if (action === 'resume') startSyncDaemon(deps.env)
+        if (action === 'resume' || action === 'confirm-deletes') startSyncDaemon(deps.env)
       }
-      const registrations = store.list().map((registration) => ({
-        ...registration,
-        ...(action === 'status' ? { files: store.files(registration.id) } : {}),
-      }))
+      const registrations = store.list().map((registration) => {
+        const held = heldDeletes(store.files(registration.id))
+        return {
+          ...registration,
+          trashHeld: held.length,
+          trashHeldPaths: held,
+          ...(action === 'status' ? { files: store.files(registration.id) } : {}),
+        }
+      })
       if (output.json)
         output.write(
           `${JSON.stringify({
             daemonRunning: store.running(),
             throttledUntil: store.throttledUntil() || null,
+            ...(confirmed ? { confirmed } : {}),
             registrations,
           })}\n`
         )
       else if (!registrations.length) output.write('No folders tracked.\n')
-      else
+      else {
+        if (confirmed)
+          output.write(
+            `Approved ${confirmed.length} deletes:\n${confirmed.map((path) => `  ${path}\n`).join('')}`
+          )
         for (const registration of registrations) {
           output.write(
-            `${registration.id}\t${registration.paused ? 'paused' : registration.status}\t${registration.localPath} → ${registration.origin}${registration.destination}\n`
+            `${registration.id}\t${registration.paused ? 'paused' : registration.status}\t${registration.localPath} → ${registration.origin}${registration.destination}${registration.mirror ? ' (mirror)' : ''}\n`
           )
+          if (registration.trashHeld) {
+            output.write(
+              `  ${registration.trashHeld} deletes held: teler sync confirm-deletes ${registration.id} --count ${registration.trashHeld}\n`
+            )
+            // `status` lists them below with every other file.
+            if (action !== 'status')
+              output.write(registration.trashHeldPaths.map((path) => `    ${path}\n`).join(''))
+          }
           if (action === 'status')
             for (const file of store.files(registration.id))
-              output.write(`  ${file.status}\t${file.relativePath}\n`)
+              output.write(
+                `  ${file.status}\t${file.relativePath}${file.trashReasons?.length ? ` (${file.trashReasons.join(', ')})` : ''}\n`
+              )
         }
+      }
     } finally {
       store.close()
     }
@@ -121,11 +159,15 @@ export async function runSyncCommand(
     throw new UsageError('--timeout must be between 1 and 3600 seconds')
   const once = takeFlag(args, '--once')
   const dryRun = takeFlag(args, '--dry-run')
+  const mirrorOn = takeFlag(args, '--mirror')
+  const mirrorOff = takeFlag(args, '--no-mirror')
   assertNoFlags(args)
-  if (!action || args.length || !destinationRaw)
+  if (!action || args.length || !destinationRaw || (mirrorOn && mirrorOff))
     throw new UsageError(
-      'Usage: teler sync <folder> --to </personal/path|/organization/path> [--org <id>] [--project <id>] [--once] [--dry-run]'
+      'Usage: teler sync <folder> --to </personal/path|/organization/path> [--org <id>] [--project <id>] [--mirror|--no-mirror] [--once] [--dry-run]'
     )
+  // Absent: a rerun keeps the folder's stored setting.
+  const mirror = mirrorOn ? true : mirrorOff ? false : undefined
   if (projectId !== undefined && !PROJECT_ID.test(projectId))
     throw new UsageError('--project must be a Teler project id (prj_…)')
   const destination = posix.normalize(destinationRaw).replace(/\/$/, '')
@@ -140,6 +182,29 @@ export async function runSyncCommand(
   const localPath = await realpath(action)
   if (dryRun) {
     const scan = await scanFolder(localPath, 0, protectedSyncPaths(deps.env))
+    // Reads the folder's existing registrations, without signing in or writing.
+    const match = {
+      localPath,
+      destination,
+      origin: resolveTelerUrl(deps.env).origin,
+      ...(organizationOption ? { organizationId: organizationOption } : {}),
+      ...(projectId ? { projectId } : {}),
+    }
+    const state = join(directory, 'sync.db')
+    let deletes: ReturnType<typeof previewTrash> | undefined
+    let unchanged: string[] = []
+    try {
+      const store = existsSync(state) ? new SyncStore(state, { readonly: true }) : undefined
+      try {
+        if (store) unchanged = unchangedFiles(store, scan.files, match)
+        if (mirror) deletes = store ? previewTrash(store, scan, match) : { trash: [], held: [] }
+      } finally {
+        store?.close()
+      }
+    } catch (error) {
+      // Without readable state a plain preview lists every file; mirror's preview needs it.
+      if (mirror) throw error
+    }
     const preview = {
       localPath,
       destination,
@@ -148,13 +213,20 @@ export async function runSyncCommand(
         hash: file.hash,
         bytes: file.size,
       })),
+      unchanged,
       skipped: scan.skipped,
+      ...deletes,
     }
+    const skip = new Set(unchanged)
+    const remotePath = (relativePath: string) => posix.join(destination, relativePath)
     output.write(
       output.json
         ? `${JSON.stringify(preview)}\n`
         : `${preview.files
-            .map((file) => `upload\t${posix.join(destination, file.relativePath)}`)
+            .filter((file) => !skip.has(file.relativePath))
+            .map((file) => `upload\t${remotePath(file.relativePath)}`)
+            .concat((deletes?.trash ?? []).map((path) => `trash\t${remotePath(path)}`))
+            .concat((deletes?.held ?? []).map((path) => `held\t${remotePath(path)}`))
             .concat(preview.skipped.map((file) => `${file.reason}\t${file.relativePath}`))
             .join('\n')}\n`
     )
@@ -178,6 +250,13 @@ export async function runSyncCommand(
   )
   const organizationId = organizationOption ?? identity.activeOrganizationId
   if (!organizationId) throw new UsageError('No active organization; pass --org <id>')
+  if (mirror)
+    await assertSyncTrash(baseUrl, (input, init) =>
+      (deps.fetch ?? fetch)(input, {
+        ...init,
+        signal: AbortSignal.any([requestSignal, ...(init?.signal ? [init.signal] : [])]),
+      })
+    )
   const store = new SyncStore(join(directory, 'sync.db'))
   const registration = store.register({
     localPath,
@@ -187,6 +266,7 @@ export async function runSyncCommand(
     destination,
     ...(projectId ? { projectId } : {}),
   })
+  if (mirror !== undefined) store.setMirror(registration.id, mirror)
   store.close()
   if (once) {
     // --once shares the daemon lease: two processes must never promote the same source concurrently.

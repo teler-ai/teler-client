@@ -290,8 +290,8 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'sync',
-    'sync <folder> --to <remote-path> [--org <id>] [--project <id>] [--once] [--dry-run] [--json]',
-    'Keep uploading a local folder to a Teler Files path, in the background or once.'
+    'sync <folder> --to <remote-path> [--org <id>] [--project <id>] [--mirror|--no-mirror] [--once] [--dry-run] [--json]',
+    'Keep uploading a local folder to a Teler Files path, in the background or once; --mirror also trashes the Files of deleted local files.'
   ),
   command('sync.list', 'sync list [--json]', 'List the folders registered for sync.'),
   command('sync.status', 'sync status [--json]', 'Show sync state, per folder and per file.'),
@@ -305,6 +305,11 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     'sync.retry',
     'sync retry <id> [--failed] [--json]',
     "Retry a folder's waiting files on the next pass; --failed also uploads failed files again."
+  ),
+  command(
+    'sync.confirm-deletes',
+    'sync confirm-deletes <id> [--count <n>] [--json]',
+    'Approve the deletes a mirrored folder holds because many files went at once; --count must match how many are held.'
   ),
   command(
     'sync.remove',

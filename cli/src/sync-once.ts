@@ -1,6 +1,14 @@
+import { MIRROR_CONFIRM_MS } from './sync-mirror'
 import type { SyncStore } from './sync-store'
 
-const IN_PROGRESS = new Set(['pending', 'processing', 'unstable'])
+const IN_PROGRESS = new Set([
+  'pending',
+  'processing',
+  'unstable',
+  'trash-pending',
+  'trash-approved',
+])
+const WAITING = new Set(['retrying', 'trash-retrying'])
 
 /**
  * Whether `sync --once` should keep going: some file can still finish, because it is in
@@ -15,7 +23,7 @@ export function onceCanWait(store: SyncStore, id: string, deadline: number) {
   return store
     .files(id)
     .some((file) =>
-      file.status === 'retrying' ? file.retryAt < deadline : IN_PROGRESS.has(file.status)
+      WAITING.has(file.status) ? file.retryAt < deadline : IN_PROGRESS.has(file.status)
     )
 }
 
@@ -26,6 +34,11 @@ export function nextProgressAt(store: SyncStore, id: string) {
   let next = Number.POSITIVE_INFINITY
   for (const file of store.files(id)) {
     if (file.status === 'retrying') next = Math.min(next, Math.max(file.retryAt, throttle))
+    else if (file.status === 'trash-retrying') next = Math.min(next, file.retryAt)
+    // Mirror trashes a deleted file once a later scan confirms it is still gone.
+    else if (file.status === 'trash-pending')
+      next = Math.min(next, (file.missingSince ?? 0) + MIRROR_CONFIRM_MS)
+    else if (file.status === 'trash-approved') return Date.now()
     else if (IN_PROGRESS.has(file.status)) next = Math.min(next, throttle)
   }
   return Number.isFinite(next) ? next : Date.now()

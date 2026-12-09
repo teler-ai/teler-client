@@ -19,7 +19,17 @@ const SYNCED = new Set(['ready'])
 const PENDING = new Set(['pending', 'processing', 'unstable'])
 /** Retrying after a temporary failure: automatic, so not a problem to act on. */
 const WAITING = 'retrying'
-const PROBLEMS = new Set(['failed', 'conflict', 'unreadable', 'authentication-required'])
+const PROBLEMS = new Set([
+  'failed',
+  'conflict',
+  'unreadable',
+  'authentication-required',
+  // `sync --mirror` deletes that wait on a person or that Teler keeps.
+  'trash-held',
+  'trash-held-in-use',
+  'trash-refused',
+  'local-missing-remote-changed',
+])
 const MAX_PROBLEM_FILES = 20
 
 function toProblemFile(file: StatusFile): ProblemFile {
@@ -38,6 +48,8 @@ const FOLDER_STATUS: Record<string, FolderStatus> = {
   'connection-unavailable': 'offline',
   'root-unavailable': 'unavailable',
   'attention-required': 'attention',
+  // Mirrored deletes held until `sync confirm-deletes`.
+  'trash-held': 'attention',
 }
 
 function folderStatus(

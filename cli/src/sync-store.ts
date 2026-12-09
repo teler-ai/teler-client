@@ -1,12 +1,30 @@
 import { Database } from 'bun:sqlite'
 import { randomUUID } from 'node:crypto'
-import { chmodSync, mkdirSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { SyncFile, SyncIdentity, SyncRegistration } from './sync-types'
 
+/** A read-only, in-memory copy of a database file whose write-ahead log is empty. */
+function inMemoryCopy(path: string) {
+  const bytes = readFileSync(path)
+  // The header's read/write versions say WAL (2); a copy without its log reads as rollback (1).
+  if (bytes[18] === 2) bytes[18] = 1
+  if (bytes[19] === 2) bytes[19] = 1
+  return Database.deserialize(bytes, true)
+}
+
 export class SyncStore {
   private readonly db: Database
-  constructor(path: string) {
+  /** With `readonly`, the store must already exist and nothing is created or written. */
+  constructor(path: string, options: { readonly?: boolean } = {}) {
+    if (options.readonly) {
+      // Without a write-ahead log the file holds everything: read it into memory, since even a
+      // read-only open would otherwise create the log's side files.
+      const logged = existsSync(`${path}-wal`) && existsSync(`${path}-shm`)
+      this.db = logged ? new Database(path, { readonly: true }) : inMemoryCopy(path)
+      this.db.exec('PRAGMA busy_timeout=5000;')
+      return
+    }
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
     chmodSync(dirname(path), 0o700)
     this.db = new Database(path, { create: true })
@@ -67,6 +85,49 @@ export class SyncStore {
           .run(JSON.stringify({ ...current, ...patch }), id)
     })()
   }
+  /**
+   * Turns `sync --mirror` on or off. Turning it on again keeps its first start, so files
+   * already seen since then stay eligible; turning it off forgets it.
+   */
+  setMirror(id: string, mirror: boolean, now = Date.now()) {
+    this.db.transaction(() => {
+      const current = this.get(id)
+      if (!current) return
+      const mirrorSince = mirror ? (current.mirror ? (current.mirrorSince ?? now) : now) : null
+      this.db
+        .query('UPDATE registrations SET value=? WHERE id=?')
+        .run(JSON.stringify({ ...current, mirror, mirrorSince }), id)
+    })()
+  }
+  /** Notes a File trashed at `at`, keeping only the last hour for the mass-delete hold. */
+  recordTrash(id: string, at: number) {
+    this.db.transaction(() => {
+      const current = this.get(id)
+      if (!current) return
+      const trashedAt = [...(current.trashedAt ?? []).filter((time) => at - time < 3_600_000), at]
+      this.db
+        .query('UPDATE registrations SET value=? WHERE id=?')
+        .run(JSON.stringify({ ...current, trashedAt }), id)
+    })()
+  }
+  /**
+   * Approves the deletes held right now, unless `expected` is given and differs from how
+   * many are held. Returns the held paths and whether they were approved.
+   */
+  confirmDeletes(id: string, expected?: number): { held: string[]; approved: boolean } {
+    return this.db.transaction(() => {
+      const held = this.files(id).filter((file) => file.status === 'trash-held')
+      const approved = held.length > 0 && (expected === undefined || expected === held.length)
+      if (approved) {
+        for (const file of held) this.saveFile({ ...file, status: 'trash-approved', retryAt: 0 })
+        this.update(id, { status: 'pending' })
+      }
+      return { held: held.map((file) => file.relativePath), approved }
+    })()
+  }
+  removeFile(id: string, relativePath: string) {
+    this.db.query('DELETE FROM files WHERE registration=? AND path=?').run(id, relativePath)
+  }
   remove(id: string) {
     this.db.transaction(() => {
       this.db.query('DELETE FROM files WHERE registration=?').run(id)
@@ -105,14 +166,22 @@ export class SyncStore {
     return row && row.until > Date.now() ? row.until : 0
   }
   /**
-   * Retries the registration's waiting uploads on the worker's next pass. With `failed`,
+   * Retries the registration's waiting uploads and refused deletes on the worker's next pass. With `failed`,
    * files that failed are uploaded again from their current content, as new requests.
    */
   retryNow(id: string, options: { failed?: boolean } = {}) {
     // One transaction: a reset never writes back a file the worker changed meanwhile.
     this.db.transaction(() => {
       for (const file of this.files(id)) {
-        if (file.status === 'retrying' && file.retryAt !== 0) this.saveFile({ ...file, retryAt: 0 })
+        if (
+          ['retrying', 'trash-retrying', 'trash-held-in-use'].includes(file.status) &&
+          file.retryAt !== 0
+        )
+          this.saveFile({ ...file, retryAt: 0 })
+        // A delete Teler refused (for example for access, which can change) is tried again
+        // from the confirmed-missing state, still subject to the mass-delete hold.
+        if (file.status === 'trash-refused')
+          this.saveFile({ ...file, status: 'trash-pending', attempts: 0, retryAt: 0, error: null })
         // Keeps `hash` and `revision`, so the upload still expects the last good revision;
         // the engine drops the old snapshot when it takes a new one.
         if (options.failed && file.status === 'failed')

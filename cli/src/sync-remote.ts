@@ -10,7 +10,13 @@ import {
 } from './credentials'
 import { ApiError } from './errors'
 import { contentTypeFor } from './file-mime'
-import type { SyncFile, SyncRegistration, SyncRemote, SyncResult } from './sync-types'
+import type {
+  SyncFile,
+  SyncRegistration,
+  SyncRemote,
+  SyncResult,
+  SyncTrashResult,
+} from './sync-types'
 
 import { uploadCompleteSchema } from './upload-contract'
 import { resolveTelerUrl } from './url'
@@ -23,6 +29,11 @@ const preparedSchema = z.object({
 })
 const statusSchema = z.object({ status: z.string() })
 const committedSchema = z.object({ revision: z.string(), documentIds: z.array(z.string()) })
+// Only these two answers say nothing live is left; anything else is never read as gone.
+const trashedSchema: z.ZodType<SyncTrashResult> = z.union([
+  z.object({ result: z.literal('absent') }),
+  z.object({ result: z.literal('trashed'), recoverableUntil: z.string().nullable().optional() }),
+])
 export interface SyncRemoteDeps {
   env: NodeJS.ProcessEnv
   store?: CredentialStore
@@ -62,6 +73,28 @@ export function createSyncRemote(origin: string, deps: SyncRemoteDeps): SyncRemo
       if (!client) throw new ApiError('Sync authentication required', 401)
       return transfer(client, registration, file, bytes, saveJob)
     },
+    async trash(registration, file) {
+      if (!client) throw new ApiError('Sync authentication required', 401)
+      // The same destination the upload named, so Teler finds the File this sync wrote.
+      return client.json('/api/uploads/sync/trash', trashedSchema, {
+        method: 'POST',
+        body: JSON.stringify({
+          ...destination(registration, file),
+          sourceId: registration.id,
+          relativePath: file.relativePath,
+          expectedRevision: file.revision,
+        }),
+      })
+    },
+  }
+}
+function destination(registration: SyncRegistration, file: SyncFile) {
+  return {
+    organizationId: registration.organizationId,
+    ...(registration.projectId ? { projectId: registration.projectId } : {}),
+    scope: registration.destination.startsWith('/organization') ? 'organization' : 'personal',
+    destinationPath: posix.join(registration.destination, posix.dirname(file.relativePath)),
+    filename: basename(file.relativePath),
   }
 }
 async function transfer(
@@ -77,12 +110,8 @@ async function transfer(
     relativePath: file.relativePath,
     contentHash: file.pendingHash,
     expectedRevision: file.revision,
-    organizationId: registration.organizationId,
-    ...(registration.projectId ? { projectId: registration.projectId } : {}),
-    destinationPath: posix.join(registration.destination, posix.dirname(file.relativePath)),
-    filename: basename(file.relativePath),
+    ...destination(registration, file),
     sizeBytes: bytes.size,
-    scope: registration.destination.startsWith('/organization') ? 'organization' : 'personal',
     contentType: contentTypeFor(file.relativePath),
   }
   let observed: z.infer<typeof statusSchema> | undefined

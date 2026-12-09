@@ -14,7 +14,7 @@ for typed commands, its input schema.
 | Data and SQL                     | `project list\|create`, `data list\|describe\|query`                                                                                                                | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                     | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                        | [Teler Files](#teler-files)                                                                                |
-| Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|remove\|stop\|daemon`                                                            | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
+| Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                           | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
 | Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|artifacts\|seen\|delete`                                                                       | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
 | What runs and waits for you      | `status`, `watch`, `notifications`, `agent runs`                                                                                                                    | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
 | Dashboards                       | `dashboard list\|get\|create\|add-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                                              | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
@@ -781,6 +781,8 @@ teler sync status --json
 teler sync pause <registration-id>
 teler sync resume <registration-id>
 teler sync retry <registration-id> [--failed]
+teler sync ./reports --to /personal/reports --mirror
+teler sync confirm-deletes <registration-id> [--count <n>]
 teler sync remove <registration-id>
 teler sync stop
 ```
@@ -829,6 +831,7 @@ are picked up on each reconciliation.
 
 ```sh
 # Preview eligible and excluded files without authentication, registration, or writes.
+# A folder already synced lists only new and changed files (JSON: `unchanged`).
 teler sync ./reports --to /personal/reports --dry-run --json
 
 # Reconcile through processing without starting a daemon (default timeout 120s).
@@ -845,7 +848,8 @@ normal background registration returns immediately: inspect status to distinguis
 pending processing from `ready`. Unsupported, excluded, empty, unstable, and
 unreadable files are reported individually.
 
-Local deletion, unavailable roots, pause, and removal never delete remote files.
+Without `--mirror`, local deletion, unavailable roots, pause, and removal never delete
+remote files; see [Mirroring deletes](#mirroring-deletes).
 A file must settle for one second before upload. Changed content is staged and
 processed before promotion; failed or partial processing retains the previous
 usable remote version. An updated file keeps its identity in Teler. Independent
@@ -858,6 +862,50 @@ Uploads in progress use temporary `._teler_sync/` paths in the destination. Thes
 may appear in file listings until the new version is promoted, and count toward
 storage quota alongside the previous version. Teler removes abandoned uploads
 after a while; a resumed sync starts a fresh upload if its earlier one expired.
+
+### Mirroring deletes
+
+With `--mirror`, deleting a local file moves the File sync wrote for it to the Teler
+trash, where it can be restored until the date the server gives. It needs a server that
+supports trashing synced files (its `/api/teler-cli/config` returns `syncTrash: true`);
+otherwise `--mirror` is refused and nothing is registered. The setting is stored on the
+registration, not part of its identity: rerunning the plain command keeps it, and
+`--no-mirror` turns it off. Mirror is not retroactive: it only trashes files a scan saw
+present after it was turned on.
+
+Mirror is careful about what counts as deleted:
+
+- Excluded, ignored, skipped or unreadable files, and every file under a skipped folder,
+  are never trashed. A file deleted while it was excluded or under a skipped folder stays
+  in Teler: after an exclusion is lifted, mirror trashes a file only once a scan has seen it
+  present again. An empty root counts as unavailable (`root-unavailable`), never as
+  everything deleted, so an unmounted drive trashes nothing.
+- A file is trashed only when it is still missing in a scan at least two minutes after the
+  first scan that missed it, and deletes run after that pass's uploads. A file that comes
+  back first is kept, and each delete checks the local path again right before trashing, so
+  a file restored while the pass uploads is kept too. A rename trashes the old name and uploads the new one; folders left
+  empty in Teler stay.
+- Mass deletes are held: when more files would be trashed in an hour than a quarter of the
+  folder's synced files (at least 2, at most 10), or every synced file would go, nothing
+  is trashed and the registration shows `trash-held` with the held count; `sync list`
+  prints the held paths. `teler sync confirm-deletes <id>` approves the deletes held then
+  and prints their paths; later ones are checked again. With `--count <n>` it approves
+  only when exactly `n` deletes are held, and otherwise refuses and approves nothing, so it
+  approves no more than was reviewed.
+
+Per-file states in `sync status`: `trash-pending` (waiting for the second scan),
+`trash-held` (waiting for confirmation), `trash-held-in-use` (Teler keeps the File while it
+is shared or used, for example by an Agent, dashboard or schedule; the reasons are listed,
+and it is checked again after an hour), `local-missing-remote-changed` (the File changed in
+Teler since it was synced: a conflict that is never trashed automatically),
+`trash-refused` (the File is not one this sync may trash; `sync retry <id>` tries it
+again, for example after access changed) and `trash-retrying` (a temporary
+failure or rate limit; retried with backoff, never read as gone). A trashed File leaves the
+sync state. A File trashed in the app is not uploaded again while its local file is
+unchanged. `--dry-run --mirror` lists what the folder's mirror would trash (`trash`) or
+hold (`held`) from its existing registration, without calling Teler or changing the sync
+state; without a registration it lists none. With `--mirror`, `--once`
+waits for that second scan of a deleted file, so give it a `--timeout` above two minutes.
 
 Default exclusions include `.git`, dependency/build directories, `.ssh`, `.aws`,
 `.codex`, `.agents`, `.env*`, private keys, credential JSON, and temporary files.

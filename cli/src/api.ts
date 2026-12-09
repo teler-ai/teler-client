@@ -57,6 +57,16 @@ const capabilitiesSchema = z.object({
     .optional(),
 })
 
+// What keeps a resource in use, as plain lowercase names; anything else is dropped.
+const reasonsSchema = z
+  .object({ reasons: z.array(z.unknown()).max(16) })
+  .transform(({ reasons }) =>
+    reasons.filter(
+      (reason): reason is string =>
+        typeof reason === 'string' && /^[a-z]+(?:-[a-z]+)*$/.test(reason)
+    )
+  )
+
 const MAX_RETRY_AFTER_MS = 15 * 60_000
 
 function retryAfterMilliseconds(value: string | null): number | undefined {
@@ -115,6 +125,7 @@ export class TelerApiClient {
       let capabilities: string[] | undefined
       let hint: string | undefined
       let reason: string | undefined
+      let reasons: string[] | undefined
       try {
         const body = (await response.clone().json()) as unknown
         const parsed = errorSchema.safeParse(body)
@@ -124,6 +135,8 @@ export class TelerApiClient {
           : undefined
         const refused = reasonSchema.safeParse(body)
         reason = refused.success ? refused.data.reason : undefined
+        const held = reasonsSchema.safeParse(body)
+        reasons = held.success ? held.data : undefined
         const named = capabilitiesSchema.safeParse(body)
         capabilities = named.success ? named.data.capabilities : undefined
         const limit = limitSchema.safeParse(body)
@@ -151,7 +164,8 @@ export class TelerApiClient {
         retryAfterMilliseconds(response.headers.get('Retry-After')),
         capabilities,
         hint,
-        reason
+        reason,
+        reasons
       )
     }
     return response
