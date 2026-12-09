@@ -71,6 +71,77 @@ describe('teler chat delete', () => {
       Response.json({ error: 'Access denied', code: 'ACCESS_DENIED' }, { status: 403 })
     )
     expect(result.exitCode).toBe(1)
-    expect(result.stderr).toBe('teler: You can only delete your own chats.\n')
+    expect(result.stderr).toBe('teler: You can only delete your own chats.\ncode: ACCESS_DENIED\n')
+  })
+})
+
+async function archive(args: string[], respond: () => Response) {
+  const requests: { url: string; method: string }[] = []
+  let stdout = ''
+  let stderr = ''
+  const exitCode = await main(['chat', 'archive', ...args], {
+    env: { TELER_URL: 'https://app.teler.example' },
+    store,
+    fetch: async (url, init) => {
+      requests.push({ url, method: init?.method ?? 'GET' })
+      return respond()
+    },
+    writeOut: (text) => void (stdout += text),
+    writeErr: (text) => void (stderr += text),
+  })
+  return { exitCode, requests, stdout, stderr }
+}
+
+describe('teler chat archive', () => {
+  it('archives one chat, keeping its messages, without asking for --yes', async () => {
+    for (const reference of [chatId, `https://app.teler.example/chat/${chatId}`]) {
+      const result = await archive([reference, '--json'], () => new Response(null, { status: 204 }))
+      expect(result.exitCode).toBe(0)
+      expect(result.requests).toEqual([
+        { url: `https://app.teler.example/api/chat/${chatId}`, method: 'DELETE' },
+      ])
+      expect(JSON.parse(result.stdout)).toEqual({ chatId, archived: true })
+    }
+    const plain = await archive([chatId], () => new Response(null, { status: 204 }))
+    expect(plain.stdout).toBe(
+      `Archived chat ${chatId}; it no longer appears in chat lists. \`teler chat show\` still opens it.\n`
+    )
+  })
+
+  it("refuses someone else's chat in plain words", async () => {
+    const result = await archive([chatId], () =>
+      Response.json({ error: 'Access denied', code: 'ACCESS_DENIED' }, { status: 403 })
+    )
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toBe('teler: You can only archive your own chats.\ncode: ACCESS_DENIED\n')
+  })
+
+  it('explains a refusal without a reason, which older servers give the CLI', async () => {
+    const result = await archive([chatId, '--json'], () =>
+      Response.json({ error: 'Forbidden' }, { status: 403 })
+    )
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stderr).error).toMatchObject({
+      code: 'CHAT_ARCHIVE_REFUSED',
+      status: 403,
+      hint: 'Older Teler servers do not let the CLI archive chats.',
+    })
+  })
+
+  it('takes exactly one chat', async () => {
+    const result = await archive(['--json'], () => new Response(null, { status: 204 }))
+    expect(result.exitCode).toBe(2)
+    expect(result.requests).toEqual([])
+  })
+})
+
+describe('teler chat delete help', () => {
+  it('says a deletion cannot be undone and points to archive', async () => {
+    let stdout = ''
+    await main(['schema', 'chat.delete', '--json'], { writeOut: (text) => void (stdout += text) })
+    const description = (JSON.parse(stdout) as { command: { description: string } }).command
+      .description
+    expect(description).toContain('cannot be undone')
+    expect(description).toContain('chat archive')
   })
 })

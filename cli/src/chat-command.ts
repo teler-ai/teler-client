@@ -5,12 +5,31 @@ import { assertNoFlags, takeFlag, takeOption } from './command-args'
 import { emitJson } from './command-output'
 import { ApiError, UsageError } from './errors'
 
+/** The same refusal in the CLI's own words, keeping its code and request ID. */
+function withMessage(error: ApiError, message: string): ApiError {
+  const { status, code, retryAfterMs, capabilities, hint, reason, reasons, requestId } = error
+  return new ApiError(
+    message,
+    status,
+    code,
+    retryAfterMs,
+    capabilities,
+    hint,
+    reason,
+    reasons,
+    requestId
+  )
+}
+
 /** Permanently deletes one of the person's own chats, as Delete in the Teler app does. */
 async function deleteChat(client: TelerApiClient, output: Output, args: string[]) {
   const confirmed = takeFlag(args, '--yes')
   assertNoFlags(args)
   if (args.length !== 1) throw new UsageError('Usage: teler chat delete <chat-id-or-url> --yes')
-  if (!confirmed) throw new UsageError('Deleting a chat is permanent; pass --yes to confirm.')
+  if (!confirmed)
+    throw new UsageError(
+      'Deleting a chat is permanent and cannot be undone; pass --yes to confirm, or use `teler chat archive` to keep it.'
+    )
   const chatId = resolveChatId(args[0] ?? '')
   try {
     await client.request(`/api/chat/${chatId}?permanent=true`, { method: 'DELETE' })
@@ -27,14 +46,51 @@ async function deleteChat(client: TelerApiClient, output: Output, args: string[]
         'Older Teler servers do not let the CLI delete chats; delete it in the Teler app.'
       )
     if (error.code === 'ACCESS_DENIED')
-      throw new ApiError('You can only delete your own chats.', 403, error.code)
+      throw withMessage(error, 'You can only delete your own chats.')
     throw error
   }
   if (output.json) emitJson(output, { chatId, deleted: true })
   else output.write(`Deleted chat ${chatId}.\n`)
 }
 
-/** `teler chat list|show|artifacts|delete`; `chat seen` belongs to the attention commands. */
+/**
+ * Archives one of the person's own chats: it leaves chat lists but keeps its messages, and
+ * `chat show` still opens it. Teler's CLI routes have no unarchive yet.
+ */
+async function archiveChat(client: TelerApiClient, output: Output, args: string[]) {
+  assertNoFlags(args)
+  if (args.length !== 1) throw new UsageError('Usage: teler chat archive <chat-id-or-url>')
+  const chatId = resolveChatId(args[0] ?? '')
+  try {
+    // Without `permanent`, Teler's delete route archives the chat instead of erasing it.
+    await client.request(`/api/chat/${chatId}`, { method: 'DELETE' })
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 403) throw error
+    // A server that predates CLI chat deletion refuses the route itself, without a code.
+    if (error.code === undefined)
+      throw new ApiError(
+        'Teler refused to archive this chat from the CLI (HTTP 403).',
+        403,
+        'CHAT_ARCHIVE_REFUSED',
+        undefined,
+        undefined,
+        'Older Teler servers do not let the CLI archive chats.',
+        undefined,
+        undefined,
+        error.requestId
+      )
+    if (error.code === 'ACCESS_DENIED')
+      throw withMessage(error, 'You can only archive your own chats.')
+    throw error
+  }
+  if (output.json) emitJson(output, { chatId, archived: true })
+  else
+    output.write(
+      `Archived chat ${chatId}; it no longer appears in chat lists. \`teler chat show\` still opens it.\n`
+    )
+}
+
+/** `teler chat list|show|artifacts|archive|delete`; `chat seen` belongs to the attention commands. */
 export async function runChatCommand(
   group: string | undefined,
   action: string | undefined,
@@ -60,6 +116,10 @@ export async function runChatCommand(
     const chatId = resolveChatId(args[0] ?? '')
     if (action === 'show') await showChat(client, output, chatId)
     else await listArtifacts(client, output, chatId)
+    return true
+  }
+  if (action === 'archive') {
+    await archiveChat(client, output, args)
     return true
   }
   if (action === 'delete') {

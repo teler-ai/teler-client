@@ -9,7 +9,8 @@ teler data describe <table-ref> --project <project-id> --json
 ```
 
 - `data list` returns a project's tables with whether each can be queried and where it came
-  from. It pages with `--offset <nextOffset>`; the CLI never fetches every page for you.
+  from. It pages with `--offset <nextOffset>`, or reads every page with `--all`.
+  `--source-type document` keeps tables from uploaded Files, `--source-type connector` synced ones.
 - Use each table's `ref` exactly as `data list` returns it, in SQL and Python alike.
 - `data describe` lists a table's columns, also paged.
 
@@ -47,6 +48,9 @@ teler files delete /personal/notes/summary.md --yes --json
 teler files trash --json
 teler files restore <file-id> --json
 ```
+
+`files read` returns a document's text. A table File (a spreadsheet or saved table) has rows
+instead: read it with `data list --query <name>`, then `data describe` or `data query`.
 
 `files list` shows one folder level at a time, with `--limit`/`--offset`. `--recursive` returns every
 file under `--path` as one flat `{ files, count }` list (no `--limit` or `--offset`); on

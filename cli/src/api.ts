@@ -69,12 +69,39 @@ const reasonsSchema = z
 
 const MAX_RETRY_AFTER_MS = 15 * 60_000
 
+const requestIdSchema = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/)
+
+/** The request's ID from the server, else from the proxy in front of it; only a plain token. */
+function requestIdOf(response: Response): string | undefined {
+  for (const name of ['X-Request-Id', 'CF-Ray']) {
+    const parsed = requestIdSchema.safeParse(response.headers.get(name)?.trim())
+    if (parsed.success) return parsed.data
+  }
+  return undefined
+}
+
 function retryAfterMilliseconds(value: string | null): number | undefined {
   if (!value) return undefined
   const seconds = Number(value)
   if (!Number.isFinite(seconds) || seconds < 0) return undefined
   // The server's whole wait: sync must send nothing until it passes (bounded).
   return Math.min(seconds * 1_000, MAX_RETRY_AFTER_MS)
+}
+
+/** A refusal in the CLI's own words: its status, code and request ID, nothing else. */
+function ownWords(message: string, response: Response, code: string): ApiError {
+  const { status } = response
+  return new ApiError(
+    message,
+    status,
+    code,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    requestIdOf(response)
+  )
 }
 
 export function resolveApiUrl(baseUrl: URL, path: string): string {
@@ -148,11 +175,12 @@ export class TelerApiClient {
         // Status is the safe fallback. Echo only the plain-text hint, never the rest of the body.
       }
       if (code === UPDATE_REQUIRED) {
-        throw new ApiError(await updateRequiredMessage(response), response.status, code)
+        const message = await updateRequiredMessage(response)
+        throw ownWords(message, response, code)
       }
       // The CLI's own words and next step (`errors.ts`); the refusal's text and hint are dropped.
       if (code === POLICY_CHANGE_DENIED) {
-        throw new ApiError(POLICY_CHANGE_DENIED_MESSAGE, response.status, code)
+        throw ownWords(POLICY_CHANGE_DENIED_MESSAGE, response, code)
       }
       throw new ApiError(
         // An expired or revoked sign-in is not a failed request: the person signs in again.
@@ -165,7 +193,8 @@ export class TelerApiClient {
         capabilities,
         hint,
         reason,
-        reasons
+        reasons,
+        requestIdOf(response)
       )
     }
     return response

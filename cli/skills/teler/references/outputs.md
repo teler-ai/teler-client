@@ -41,8 +41,11 @@ teler dashboard archive <dashboard-id> --yes --json
 --idempotency-key <key> --json`.
   Each successful run of the schedule, or Run now, redraws it at no cost; test runs never do. Only
   the schedule's owner can add it, to a dashboard in the schedule's project, and the File needs one
-  successful run first. Charts: `line`, `bar`, `scatter`, `pie` (`--x` names, `--y` values),
-  `table`, `number` (`--y` picks the value). Reuse the same `--idempotency-key` to retry: it
+  successful run first (`files run ... --wait`; otherwise 409 `NO_RESULT`). The slot is a JSON
+  output saved with `teler.job.save_json`: for `table`, `line`, `bar`, `scatter` and `pie` a list
+  of rows with the same keys and plain values (`--x`/`--y` name keys; pie: names, values), for
+  `number` one value or an object of values (`--y` picks one). Anything else is 422
+  `OUTPUT_UNFIT`. Reuse the same `--idempotency-key` to retry: it
   returns the widget the first call made; with another chart the key is refused.
 - In `dashboard get`, a widget that follows a schedule has `follow`: `state` `following`,
   `paused` (monthly cap reached; resumes on its own) or `stopped` with a `reason`, and

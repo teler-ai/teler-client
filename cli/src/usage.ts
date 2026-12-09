@@ -17,7 +17,8 @@ Usage:
   teler schema [command] [--json]
   teler project list [--org <id>] [--json]
   teler project create <name> [--description <text>] [--personal] [--if-missing] [--org <id>] [--json]
-  teler data list --project <id> [--query <text>] [--limit <n>] [--offset <n>] [--org <id>] [--json]
+  teler data list --project <id> [--query <text>] [--source-type document|connector] [--limit <n>]
+             [--offset <n> | --all] [--org <id>] [--json]
   teler data describe <ref> --project <id> [--limit <n>] [--offset <n>] [--org <id>] [--json]
   teler run python --file <code.py> --project <id> --max-credits <amount> --idempotency-key <key>
              [--chat <id>] [--org <id>] [--execution-timeout <seconds>] [--capabilities <capability,...>]
@@ -51,7 +52,9 @@ Usage:
   teler chat seen <chat-id-or-url> [--json]
   teler chat show <chat-id-or-url> [--json]
   teler chat artifacts <chat-id-or-url> [--json]
+  teler chat archive <chat-id-or-url> [--json]
   teler chat delete <chat-id-or-url> --yes [--json]
+  chat delete is permanent and cannot be undone; chat archive hides a chat and keeps it.
   teler sync <folder> --to <remote-path> [--org <id>] [--project <id>] [--mirror|--no-mirror] [--once] [--dry-run] [--json]
   teler sync list|status|pause|resume|retry|confirm-deletes|remove|stop|daemon [id] [--json]
   teler link pair <code> [--name <name>] [--json]
@@ -117,20 +120,25 @@ Usage:
   Template creation queues jobs; poll progress, then add the completed charts and tables with add-widget.
   Resource writes accept --file <json-file>; deletions/revocations require --yes.
   PDF export requires --file <html-request.json> --output <file.pdf>.
-  teler dashboard create --name <name> [--org <id>] [--refresh-interval <setting>] [--json]
+  teler dashboard create --name <name> [--description <text>] [--project <id>] [--visibility private|organization]
+             [--refresh-interval <setting>] [--org <id>] [--json]
   teler dashboard add-widget <id> --artifact <id> --position <json> [--idempotency-key <key>] [--json]
   teler dashboard add-widget <id> --schedule <id> --slot <slot> --chart line|bar|scatter|pie|table|number [--x <column>] [--y <column>] [--color <column>] [--title <title>] [--idempotency-key <key>] [--org <id>] [--json]
   A widget added with --schedule follows the schedule's File: each successful run, or Run now, redraws it.
+  The File needs a successful run first (409 NO_RESULT otherwise). --slot names a JSON output: a list of
+  rows with the same keys for table, line, bar, scatter and pie (--x/--y name keys), or a value or an
+  object of values for number (--y picks one). The README's Dashboards section has examples.
   teler dashboard update <id> --refresh-interval manual|on_change|15m|30m|1h|4h|5h|1d [--json]
   Your plan sets the shortest interval; a refusal's hint names the settings you can use.
   teler dashboard approve-refresh <id> [--approve <capability,...>] [--json]
   teler dashboard archive <id> --yes [--json]
-  teler schedule create --agent <id> --frequency daily|weekly|monthly --time-utc <HH:MM> [--org <id>]
-             [--project <id>] [--approve <capability,...>] [--json]
+  teler schedule create --agent <id> --frequency daily|weekly|monthly (--time-utc <HH:MM> | --time <HH:MM> --timezone <zone>)
+             [--day-of-week <0-6>] [--day-of-month <1-31>] [--org <id>] [--project <id>] [--approve <capability,...>] [--json]
   teler schedule approve <id> [--approve <capability,...>] [--json]
   teler schedule list [--org <id>] [--json]
   Lists time schedules, event starts (a table update, an Agent finishing, an alert opening) and File schedules.
-  teler schedule update <id> [--project <id>] [--frequency <cadence>] [--time-utc <HH:MM>] [--json]
+  teler schedule update <id> [--project <id>] [--frequency <cadence>] [--time-utc <HH:MM> | --time <HH:MM> | --timezone <zone>] [--json]
+  --time is a wall-clock time in --timezone (an IANA zone such as Europe/Madrid); --time-utc is the same in UTC.
   teler schedule pause|resume|history <id> [--json]
   teler schedule delete <id> --yes [--json]
   teler schedule file create <file-id> --frequency daily|weekly|monthly (--time-utc <HH:MM> | --time <HH:MM> --timezone <zone>)
@@ -151,7 +159,7 @@ Usage:
   teler agent  spend-cap <agent-id> [--monthly-credits <1-1000000> --yes | --none] [--json]
   teler agent  allow-and-rerun <run-id> [--capabilities <capability,...>] [--json]
   teler agent  apply-skipped <run-id> <n> [--json]
-  teler send (--chat <chat-id-or-url> | --new) [--org <id>] [--model-set lite|pro]
+  teler send (--chat <chat-id-or-url> | --new [--project <id>]) [--org <id>] [--model-set lite|pro]
              [--title <title>] [--wait] [--timeout <seconds>] [--json]
              [--metadata-only] "message"
   teler steer <chat-id-or-url> [--timeout <seconds>] [--json] "message"

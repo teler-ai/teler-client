@@ -1,4 +1,4 @@
-import { CommandError } from './errors'
+import { CommandError, UsageError } from './errors'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { TelerApiClient } from './api'
@@ -14,6 +14,7 @@ const listSchema = z.object({
   hasMore: z.boolean(),
 })
 const chatSchema = z.object({ id: chatIdSchema }).passthrough()
+const projectIdSchema = z.string().regex(/^prj_[0-9a-hjkmnp-tv-z]{26}$/)
 const meSchema = z.object({ activeOrganizationId: z.string().nullable() })
 const acceptedSchema = z.object({
   taskId: taskIdSchema,
@@ -148,6 +149,8 @@ export async function sendMessage(
     newChat: boolean
     organizationId?: string
     title?: string
+    /** The project a new chat starts in; the organization's default project when omitted. */
+    projectId?: string
     message: string
     modelSet?: 'lite' | 'pro'
     wait: boolean
@@ -155,6 +158,8 @@ export async function sendMessage(
   }
 ): Promise<void> {
   let chatId = options.chatId
+  if (options.projectId !== undefined && !projectIdSchema.safeParse(options.projectId).success)
+    throw new UsageError('--project must be a project ID (prj_…); `teler project list` shows them')
   if (options.newChat) {
     const organizationId = await resolveCliOrganizationId(
       client,
@@ -167,6 +172,7 @@ export async function sendMessage(
         organizationId,
         mindsetName: 'default',
         ...(options.title ? { title: options.title } : {}),
+        ...(options.projectId ? { projectId: options.projectId } : {}),
         // Omission preserves the answer setup default; an explicit selection freezes the new chat.
         ...(options.modelSet ? { modelSetOverride: options.modelSet } : {}),
       }),

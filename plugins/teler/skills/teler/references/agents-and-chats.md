@@ -13,7 +13,8 @@ teler send --chat <chat-id> --wait --json "Break that down by product."
 
 - `--wait --json` streams NDJSON. `task.update` events carry partial text; the `task.result`
   event holds the final answer, which replaces the streamed text (do not append it).
-- `--model-set lite|pro` picks a lighter or stronger model set; `--title` names a new chat.
+- `--model-set lite|pro` picks a lighter or stronger model set; `--title` names a new chat, and
+  `--project <project-id>` starts it in that project (the default project otherwise).
 - `teler steer <chat-id> "<guidance>"` adds guidance to a turn that is still running.
 - `teler task watch <chat-id> <task-id> --json` follows a turn you started earlier.
 
@@ -33,11 +34,12 @@ teler chat list --json
 teler chat show <chat-id> --json
 teler chat artifacts <chat-id> --json
 teler chat seen <chat-id> --json
-teler chat delete <chat-id> --yes --json   # permanent
+teler chat archive <chat-id> --json       # out of lists; chat show still opens it
+teler chat delete <chat-id> --yes --json   # permanent: cannot be undone
 ```
 
 Runs and `send --new` each create a chat. Reuse one with `--chat`, and delete the ones you made
-and no longer need.
+and no longer need. Archive instead when the person may want it back: the CLI cannot unarchive.
 
 ## What is running
 
@@ -89,13 +91,14 @@ data, a run started this way skips what would need someone's approval, saving in
 Agent's scheduled runs may still create or update Files and tables, as approved for the schedule;
 for anything else, ask in a chat.
 
-Schedule a ready Agent at a UTC time:
+Schedule a ready Agent at a UTC time (`--time-utc`), or at a local time with `--time <HH:MM>
+--timezone <IANA zone>`:
 
 ```sh
 teler schedule create --agent <agent-id> --frequency weekly --day-of-week 1 --time-utc 09:00 --json
 teler schedule list --json
 teler schedule history <schedule-id> --json
-teler schedule update <schedule-id> --time-utc 10:00 --json
+teler schedule update <schedule-id> --time 10:00 --timezone Europe/Madrid --json
 teler schedule pause <schedule-id> --json
 teler schedule resume <schedule-id> --json
 teler schedule delete <schedule-id> --yes --json

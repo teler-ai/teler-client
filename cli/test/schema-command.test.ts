@@ -133,7 +133,8 @@ describe('CLI schema command', () => {
     expect(JSON.parse(sink.text())).toEqual({
       command: {
         name: 'chat.delete',
-        description: 'Permanently delete one of your own chats and its messages.',
+        description:
+          'Permanently delete one of your own chats and its messages; this cannot be undone (chat archive keeps it).',
         usage: 'teler chat delete <chat-id-or-url> --yes [--json]',
       },
     })

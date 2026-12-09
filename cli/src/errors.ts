@@ -28,7 +28,9 @@ export class ApiError extends Error {
     /** Why a schedule was refused, when `code` is the generic SCHEDULE_REFUSED. */
     readonly reason?: string,
     /** What keeps a resource in use, as plain lowercase names (`SYNC_HELD_IN_USE`). */
-    readonly reasons?: readonly string[]
+    readonly reasons?: readonly string[],
+    /** The ID Teler (or the proxy in front of it) gave the request, to quote to support. */
+    readonly requestId?: string
   ) {
     super(message)
   }
@@ -55,11 +57,31 @@ const REASON_HINTS: Readonly<Record<string, string>> = {
 
 const PLAN_HINT =
   "Your organization's plan does not allow this; an owner can change the plan in the Teler app."
+/** 429 and 503 codes for a limit that waiting does not lift: no retry advice for them. */
+const LASTING_LIMIT_CODES = new Set(['STEER_LIMIT', 'QUOTA_EXCEEDED'])
+
+/** A rate limit or a moment without capacity: the same request may work after a wait. */
+function isTransient(error: ApiError): boolean {
+  return (
+    (error.status === 429 || error.status === 503) && !LASTING_LIMIT_CODES.has(error.code ?? '')
+  )
+}
+
 const RETRY_HINT =
   'Wait and retry; repeat a submission only with the same --idempotency-key, so it is not run twice.'
 
+/** The next step for a refused `dashboard add-widget --schedule`, by its reason. */
+const FOLLOW_HINTS: Readonly<Record<string, string>> = {
+  NO_RESULT:
+    "The schedule's File has no result you can draw yet: it needs a successful run that you can still read. Run it once with `teler files run <file-id> ... --wait` (or wait for its schedule), then add the widget again.",
+  OUTPUT_UNFIT:
+    "That output can't draw this chart: --slot must name a JSON output whose value fits the chart, and --x/--y must name its columns. `teler schedule file latest <schedule-id> --json` shows the outputs.",
+}
+
 /** The CLI's own next step for a refusal's code, reason or status; none otherwise. */
 function ownHint(error: ApiError): string | undefined {
+  if (error.code === 'DASHBOARD_FOLLOW_REFUSED' && error.reason && FOLLOW_HINTS[error.reason])
+    return FOLLOW_HINTS[error.reason]
   const reasonHint = error.reason ? REASON_HINTS[error.reason] : undefined
   if (reasonHint) return reasonHint
   const code = error.code ?? ''
@@ -80,6 +102,12 @@ function ownHint(error: ApiError): string | undefined {
     return 'Submit it again with --capabilities naming what this refusal lists; the person approves it in the Teler app.'
   if (code.endsWith('APPROVAL_REQUIRED') || code === 'SESSION_NEEDS_APPROVAL')
     return 'A person must approve this in the Teler app (or re-run with --approve where the command offers it); then retry.'
+  if (code === 'PROJECT_NOT_FOUND')
+    return 'Name a project you can see: `teler project list` shows their IDs.'
+  if (code === 'STEER_LIMIT')
+    return 'This turn takes no more messages; wait for it to end, then send a new one with `teler send`.'
+  if (code === 'QUOTA_EXCEEDED')
+    return "The organization's storage allowance is used up; free space or change the plan in the Teler app."
   if (code === 'FOLDER_DELETE_IN_APP') return 'Delete folders in the Teler app.'
   // Loosening Agent Access, or any change to the organization's policy, happens in the app.
   if (code === 'TELER_CLI_POLICY_CHANGE_DENIED')
@@ -92,7 +120,7 @@ function ownHint(error: ApiError): string | undefined {
   if (code === 'PATH_CONFLICT_ON_RESTORE')
     return 'Another File now has its path; move or rename that one, then restore again.'
   if (error.status === 401) return 'Sign in again with `teler auth login`, or set TELER_TOKEN.'
-  if (error.status === 429 || error.status === 503) return RETRY_HINT
+  if (isTransient(error)) return RETRY_HINT
   return undefined
 }
 
@@ -128,7 +156,7 @@ export function jsonError(error: unknown) {
       },
     }
   if (error instanceof ApiError) {
-    const retryable = error.status === 429 || error.status === 503
+    const retryable = isTransient(error)
     return {
       error: {
         code: error.code ?? 'API_ERROR',
@@ -139,6 +167,7 @@ export function jsonError(error: unknown) {
         ...(error.retryAfterMs !== undefined ? { retryAfterMs: error.retryAfterMs } : {}),
         ...(error.capabilities ? { capabilities: error.capabilities } : {}),
         ...(error.reason ? { reason: error.reason } : {}),
+        ...(error.requestId ? { requestId: error.requestId } : {}),
         ...(hint ? { hint } : {}),
       },
     }
@@ -146,4 +175,20 @@ export function jsonError(error: unknown) {
   return {
     error: { code: 'INTERNAL_ERROR', message: 'Command could not be completed', retryable: false },
   }
+}
+
+/** A failure as plain stderr: the message, its next step, then the code and request ID. */
+export function plainError(error: unknown): string {
+  const message = error instanceof Error ? error.message : 'Unexpected error'
+  const hint = errorHint(error)
+  const details: string[] = []
+  if (error instanceof ApiError) {
+    if (error.code && !message.includes(error.code)) details.push(`code: ${error.code}`)
+    if (error.requestId) details.push(`request id: ${error.requestId}`)
+  }
+  return (
+    `teler: ${message}\n` +
+    (hint ? `hint: ${hint}\n` : '') +
+    (details.length ? `${details.join(' · ')}\n` : '')
+  )
 }

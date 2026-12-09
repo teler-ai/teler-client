@@ -14,7 +14,7 @@ import {
   type CredentialStore,
   type ResolvedCredential,
 } from './credentials'
-import { CommandError, errorHint, jsonError, UsageError } from './errors'
+import { CommandError, jsonError, plainError, UsageError } from './errors'
 import { runDataCommand } from './data-command'
 import { describeActiveOrganization, runOrgCommand } from './organizations'
 import { runAnalysisCommand } from './run-command'
@@ -265,6 +265,7 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
       const newChat = takeFlag(args, '--new')
       const organizationId = takeOption(args, '--org')
       const title = takeOption(args, '--title')
+      const projectId = takeOption(args, '--project')
       const modelSetRaw = takeOption(args, '--model-set')
       // Teler no longer has a separate deep mode; the flag is accepted for one release.
       if (takeFlag(args, '--deep'))
@@ -276,6 +277,8 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
         throw new UsageError('teler send requires exactly one of --chat or --new')
       }
       if (title && !newChat) throw new UsageError('--title is only valid with --new')
+      if (projectId !== undefined && !newChat)
+        throw new UsageError('--project is only valid with --new')
       if (args.length !== 1 || !args[0]) throw new UsageError('teler send requires one message')
       if (modelSetRaw !== undefined && modelSetRaw !== 'lite' && modelSetRaw !== 'pro') {
         throw new UsageError('--model-set must be lite or pro')
@@ -286,6 +289,7 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
           newChat,
           organizationId,
           title,
+          projectId,
           modelSet: modelSetRaw,
           wait,
           message: args[0],
@@ -297,13 +301,7 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
 
     throw new UsageError('Unknown command. Run `teler --help`.')
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unexpected error'
-    const hint = errorHint(error)
-    writeErr(
-      json
-        ? `${JSON.stringify(jsonError(error))}\n`
-        : `teler: ${message}\n${hint ? `hint: ${hint}\n` : ''}`
-    )
+    writeErr(json ? `${JSON.stringify(jsonError(error))}\n` : plainError(error))
     return error instanceof UsageError ? 2 : 1
   }
 }
