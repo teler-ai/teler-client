@@ -78,6 +78,7 @@ export function previewTrash(
 export interface SyncMatch {
   localPath: string
   destination: string
+  origin: string
   organizationId?: string
   projectId?: string
 }
@@ -89,6 +90,7 @@ function matchingRegistrations(store: SyncStore, match: SyncMatch) {
       (registration) =>
         registration.localPath === match.localPath &&
         registration.destination === match.destination &&
+        registration.origin === match.origin &&
         (!match.organizationId || registration.organizationId === match.organizationId) &&
         (!match.projectId || registration.projectId === match.projectId)
     )

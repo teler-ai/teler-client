@@ -186,18 +186,24 @@ export async function runSyncCommand(
     const match = {
       localPath,
       destination,
+      origin: resolveTelerUrl(deps.env).origin,
       ...(organizationOption ? { organizationId: organizationOption } : {}),
       ...(projectId ? { projectId } : {}),
     }
     const state = join(directory, 'sync.db')
-    const store = existsSync(state) ? new SyncStore(state, { readonly: true }) : undefined
     let deletes: ReturnType<typeof previewTrash> | undefined
     let unchanged: string[] = []
     try {
-      if (store) unchanged = unchangedFiles(store, scan.files, match)
-      if (mirror) deletes = store ? previewTrash(store, scan, match) : { trash: [], held: [] }
-    } finally {
-      store?.close()
+      const store = existsSync(state) ? new SyncStore(state, { readonly: true }) : undefined
+      try {
+        if (store) unchanged = unchangedFiles(store, scan.files, match)
+        if (mirror) deletes = store ? previewTrash(store, scan, match) : { trash: [], held: [] }
+      } finally {
+        store?.close()
+      }
+    } catch (error) {
+      // Without readable state a plain preview lists every file; mirror's preview needs it.
+      if (mirror) throw error
     }
     const preview = {
       localPath,

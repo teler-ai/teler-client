@@ -27,7 +27,12 @@ async function folder() {
   await mkdir(source)
   await writeFile(join(source, 'data.csv'), 'a\n1\n')
   // A supervisor runs the daemon, so registering starts nothing in the background.
-  const env = { XDG_STATE_HOME: root, TELER_TOKEN: 'test-token', TELER_SYNC_DAEMON: 'managed' }
+  const env = {
+    XDG_STATE_HOME: root,
+    TELER_URL: 'https://app.teler.example',
+    TELER_TOKEN: 'test-token',
+    TELER_SYNC_DAEMON: 'managed',
+  }
   return { root, source, env }
 }
 
@@ -435,7 +440,16 @@ test('--dry-run lists only new and changed files, not ones already synced unchan
   const synced = { revision: REVISION, status: 'ready' }
   store.saveFile({ ...emptySyncFile(id, 'data.csv'), ...synced, hash: sha('a\n1\n') })
   store.saveFile({ ...emptySyncFile(id, 'edited.csv'), ...synced, hash: sha('a\n1\n') })
+  // Same content, but a newer upload is still pending: a sync would upload it.
+  const pendingHash = sha('a\n4\n')
+  store.saveFile({
+    ...emptySyncFile(id, 'pending.csv'),
+    ...synced,
+    hash: sha('a\n4\n'),
+    pendingHash,
+  })
   store.close()
+  await writeFile(join(f.source, 'pending.csv'), 'a\n4\n')
   await writeFile(join(f.source, 'edited.csv'), 'a\n2\n')
   await writeFile(join(f.source, 'new.csv'), 'a\n3\n')
   const offline = async () => {
@@ -451,6 +465,7 @@ test('--dry-run lists only new and changed files, not ones already synced unchan
   expect(human.out.trim().split('\n').sort()).toEqual([
     'upload\t/personal/reports/edited.csv',
     'upload\t/personal/reports/new.csv',
+    'upload\t/personal/reports/pending.csv',
   ])
   const json = await run(
     ['sync', f.source, '--to', '/personal/reports', '--dry-run', '--json'],
@@ -462,6 +477,33 @@ test('--dry-run lists only new and changed files, not ones already synced unchan
     'data.csv',
     'edited.csv',
     'new.csv',
+    'pending.csv',
   ])
   expect(preview.unchanged).toEqual(['data.csv'])
+
+  // Another Teler server's registration of the same folder says nothing about this one.
+  const other = await run(
+    ['sync', f.source, '--to', '/personal/reports', '--dry-run', '--json'],
+    { ...f.env, TELER_URL: 'https://other.teler.example' },
+    offline
+  )
+  expect(JSON.parse(other.out).unchanged).toEqual([])
+})
+
+test('--dry-run without sync state lists every file, and unreadable state only fails --mirror', async () => {
+  const f = await folder()
+  const offline = async () => {
+    throw new Error('Must stay offline')
+  }
+  const dryRun = ['sync', f.source, '--to', '/personal/reports', '--dry-run', '--json']
+  const fresh = await run(dryRun, f.env, offline)
+  expect(JSON.parse(fresh.out).unchanged).toEqual([])
+
+  await mkdir(syncDirectory(f.env), { recursive: true })
+  await writeFile(join(syncDirectory(f.env), 'sync.db'), 'not a database')
+  const plain = await run(dryRun, f.env, offline)
+  expect(plain.code).toBe(0)
+  expect(JSON.parse(plain.out).unchanged).toEqual([])
+  const mirror = await run([...dryRun, '--mirror'], f.env, offline)
+  expect(mirror.code).not.toBe(0)
 })
