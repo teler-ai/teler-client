@@ -15,7 +15,7 @@ for typed commands, its input schema.
 | Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                     | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                        | [Teler Files](#teler-files)                                                                                |
 | Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                           | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
-| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|artifacts\|seen\|delete`                                                                       | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
+| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|artifacts\|seen\|archive\|delete`                                                              | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
 | What runs and waits for you      | `status`, `watch`, `notifications`, `agent runs`                                                                                                                    | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
 | Dashboards                       | `dashboard list\|get\|create\|add-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                                              | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
 | Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                            | [Posts and sharing](#posts-and-sharing)                                                                    |
@@ -153,6 +153,7 @@ flag sets each field.
 
 ```sh
 teler send --chat <chat-id> --wait --json "Analyze sales"
+teler send --new --project <project-id> --wait --json "Analyze sales"
 teler task watch <chat-id> <task-id> --timeout 180 --json
 teler upload ./sales.csv --org <org-id> --wait --timeout 120 --json
 teler upload status <job-id> --wait --json
@@ -169,6 +170,9 @@ Reconciliation uses `GET /api/chat/<chat-id>?messageId=<message-id>`; recovering
 older tasks beyond the chat's latest message page requires a server supporting
 this exact-message filter.
 `--metadata-only` omits content and never fetches the final message.
+`send --new` starts the chat in the organization's default project, or in the project
+`--project <project-id>` names (`teler project list` shows the IDs; Teler refuses a project you
+cannot see with `PROJECT_NOT_FOUND`).
 
 Human output appends missing text. When the final answer replaces the streamed
 text, a terminal erases the streamed text if it is still all on screen; otherwise,
@@ -248,6 +252,11 @@ brings it back. `trash` lists what is there, with that time, paged with
 for a personal File, its uploader or an organization owner or admin for an
 organization File. The CLI never deletes permanently and never deletes a folder;
 both are done in the Teler app.
+
+`read` returns text for documents. A table File (an uploaded spreadsheet or a saved
+table) has rows instead, which `read` does not return: for one without text it prints
+how to find and read it (`teler data list --query`, then `data describe` or `data
+query`), and in `--json` the item gets that as a `hint`.
 
 ## Teler Agents
 
@@ -355,6 +364,7 @@ teler schema --json
 teler schema data.describe --json
 teler project list --json
 teler data list --project <project-id> --limit 20 --json
+teler data list --project <project-id> --source-type connector --all --json
 teler data describe organization.sales --project <project-id> --json
 teler data query --file query.sql --project <project-id> --row-limit 100 \
   --max-credits 1 --idempotency-key sales-query-000001 --wait --json
@@ -387,10 +397,15 @@ status, charged credits, bounded output, and the IDs and slugs of the charts, ta
 run is still being settled and can still hold credits.
 
 SQL returns bounded JSON rows with `truncated`; data metadata uses `nextOffset`.
-The CLI never fetches all pages implicitly. Use `--chat <id>` to reuse your own
+The CLI never fetches all pages implicitly: `data list --all` reads every page
+(`--limit` tables at a time, 100 unless set; up to 100 pages). `--source-type document`
+keeps tables from uploaded Files and `--source-type connector` those a connector syncs;
+without `--all` it filters the page it read, and the next page is still named. Use `--chat <id>` to reuse your own
 chat in the same project; otherwise each run creates a private analysis chat.
 Delete chats you no longer need with `teler chat delete <chat-id> --yes`; deletion
-is permanent.
+is permanent and cannot be undone. `teler chat archive <chat-id>` instead takes a chat
+out of chat lists and keeps it: `chat show` still opens it. The CLI cannot unarchive a
+chat yet.
 
 Python can use Teler's chart helpers and read the project's data through DuckDB:
 
@@ -504,11 +519,16 @@ Inspecting a chart or file omits physical storage details. Downloads are capped 
 32 MiB and never overwrite an existing destination.
 
 With `--json`, failures emit `{ "error": { "code", "message", "retryable" } }`
-on stderr and return a nonzero exit code. When there is a clear next step, the
+on stderr and return a nonzero exit code. When Teler or the proxy in front of it
+gives the request an ID, the error has it as `requestId`; quote it when you report
+a problem. Plain output prints the code (when the message leaves it out) and the
+request ID on a last line. When there is a clear next step, the
 error also has a `hint` (plain output prints it as a `hint:` line). When Teler's
 refusal explains what to do instead, the `hint` is the server's own, unless the
 CLI has its own next step for that error, such as retrying with the same
-idempotency key. Transient errors include
+idempotency key. Only transient errors (a rate limit or a moment without capacity,
+HTTP 429 or 503) are `retryable` and get retry advice; a limit that waiting does not
+lift, such as a turn that takes no more messages, is not. Transient errors include
 `retrySafety: "read-or-idempotent-only"`: retry writes only with the same
 idempotency key. Exit code 2 denotes invalid command input; 1 denotes an
 operation failure. Successful inspection of a failed run remains exit code 0;
@@ -539,6 +559,26 @@ a dashboard in the schedule's project. With `--idempotency-key`, adding it again
 key on the same dashboard returns the widget the first call made instead of a second one; the
 same key for a different chart is refused. Servers that predate this ignore the key, so with
 those check `dashboard get` before adding it again.
+
+The schedule's File must already have a successful run (one of the schedule's, or its owner's
+`files run`); until then Teler refuses the widget with HTTP 409, `reason: "NO_RESULT"`, so run
+the File once with `--wait` first. A test run does not count. The widget draws the output that
+`--slot` names: a JSON value the code saved with `teler.job.save_json("<slot>", value)`, at most
+1 MiB. What each `--chart` needs from that value:
+
+| `--chart`                | The output's JSON value                                                             | Flags                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `table`                  | A list of rows: objects with the same keys, each a text, number, true/false or null | none; every key is a column                                                        |
+| `line`, `bar`, `scatter` | The same list of rows                                                               | `--x` and `--y` name keys; `--color` optionally names a key that splits the series |
+| `pie`                    | The same list of rows                                                               | `--x` names the key with the slice names, `--y` the key with their values          |
+| `number`                 | One value, or an object of values                                                   | `--y` picks one key of the object; without it an object shows each of its values   |
+
+For example, `teler.job.save_json("result", [{"month": "2026-01", "revenue": 120}, {"month":
+"2026-02", "revenue": 135}])` feeds `--chart bar --x month --y revenue`, and
+`teler.job.save_json("total", {"revenue": 255})` feeds `--chart number --y revenue`. Rows with
+different keys, or a nested value in a row, do not fit: Teler refuses the widget with HTTP 422,
+`reason: "OUTPUT_UNFIT"`. `teler schedule file latest <schedule-id> --json` shows what the
+latest run saved.
 
 `dashboard get` gives each widget that follows a schedule a `follow` object: `state` is
 `following`, `paused` (the schedule reached its monthly spending cap; it resumes on its own) or
@@ -587,13 +627,17 @@ by asking Teler's analyst with `teler send`, naming the dashboard; `dashboard up
 one and `dashboard move <id> --file <json-file>` (`{"projectId":"<id>"}`) moves it
 to another project.
 
-Agent schedules use real daily, weekly, or monthly recurrence at a UTC time.
+Agent schedules use real daily, weekly, or monthly recurrence at a UTC time
+(`--time-utc`), or at a wall-clock time in an IANA time zone (`--time 09:00
+--timezone Europe/Madrid`), which keeps that local time across daylight-saving changes.
 They require a ready Agent and membership in the organization; the same setup,
 approval and quota rules as in the web app apply.
 
 ```sh
 teler schedule create --agent <agent-id> --org <org-id> \
   --frequency daily --time-utc 09:00 --json
+teler schedule create --agent <agent-id> --frequency daily \
+  --time 09:00 --timezone Europe/Madrid --json
 teler schedule list --org <org-id> --json
 teler schedule update <schedule-id> --frequency weekly --day-of-week 1 --time-utc 09:00 --json
 teler schedule history <schedule-id> --json
@@ -604,7 +648,9 @@ teler schedule delete <schedule-id> --yes --json
 
 Weekly create requires `--day-of-week 0..6` (Sunday is `0`); monthly create
 requires `--day-of-month 1..31`. Create/update accept `--prompt`, `--clear-prompt`,
-and `--delivery chat|email`. Update changes only the supplied fields. History
+and `--delivery chat|email`. Update changes only the supplied fields: `--timezone`
+alone keeps the schedule's time in the new zone, and `--time-utc` cannot be mixed with
+`--time` or `--timezone`. History
 returns at most ten occurrences with `scheduledFor`, dispatch `status`, linked
 `agentRunId`/`agentRunStatus`, `chatId`, and `taskId`/`taskStatus`. A successful
 dispatch can still have a running or failed Agent task: `agentRunOutcome`

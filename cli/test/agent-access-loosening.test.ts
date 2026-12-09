@@ -63,7 +63,9 @@ describe('a CLI change that loosens Agent Access', () => {
     expect(result.exitCode).toBe(1)
     // Refused once, never retried.
     expect(result.methods).toEqual(['GET', 'PATCH'])
-    expect(result.stderr).toBe(`teler: ${MESSAGE}\nhint: ${HINT}\n`)
+    expect(result.stderr).toBe(
+      `teler: ${MESSAGE}\nhint: ${HINT}\ncode: TELER_CLI_POLICY_CHANGE_DENIED\n`
+    )
   })
 
   it('gives automation the code, the status and the hint', async () => {

@@ -94,9 +94,12 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'data.list',
-    'data list --project <id> [--query <text>] [--limit <n>] [--offset <n>] [--org <id>] [--json]',
-    "List a project's tables with queryability and source metadata; page with --offset.",
-    { inputSchema: listDataTablesInputJsonSchema, flags: { ...DATA_PAGE, query: '--query' } }
+    'data list --project <id> [--query <text>] [--source-type document|connector] [--limit <n>] [--offset <n> | --all] [--org <id>] [--json]',
+    "List a project's tables with queryability and source metadata; page with --offset or read every page with --all. --source-type keeps uploaded (document) or synced (connector) tables.",
+    {
+      inputSchema: listDataTablesInputJsonSchema,
+      flags: { ...DATA_PAGE, query: '--query', sourceType: '--source-type', all: '--all' },
+    }
   ),
   command(
     'data.describe',
@@ -186,13 +189,18 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     "Mark a chat's finished turn as seen."
   ),
   command(
+    'chat.archive',
+    'chat archive <chat-id-or-url> [--json]',
+    'Archive one of your own chats: it leaves chat lists and keeps its messages; chat show still opens it.'
+  ),
+  command(
     'chat.delete',
     'chat delete <chat-id-or-url> --yes [--json]',
-    'Permanently delete one of your own chats and its messages.'
+    'Permanently delete one of your own chats and its messages; this cannot be undone (chat archive keeps it).'
   ),
   command(
     'send',
-    'send (--chat <chat-id-or-url> | --new) [--org <id>] [--model-set lite|pro] [--title <title>] [--wait] [--timeout <seconds>] [--json] [--metadata-only] "message"',
+    'send (--chat <chat-id-or-url> | --new [--project <id>]) [--org <id>] [--model-set lite|pro] [--title <title>] [--wait] [--timeout <seconds>] [--json] [--metadata-only] "message"',
     "Ask Teler's analyst agent in a new or existing chat; with --wait, stream the turn and its final answer as NDJSON."
   ),
   command(

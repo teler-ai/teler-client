@@ -69,6 +69,8 @@ function definitionOptions(args: string[]) {
     projectId: takeOption(args, '--project'),
     frequency: takeOption(args, '--frequency'),
     timeUtc: takeOption(args, '--time-utc'),
+    time: takeOption(args, '--time'),
+    timezone: takeOption(args, '--timezone'),
     dayOfWeek: dayOfWeek === undefined ? undefined : Number(dayOfWeek),
     dayOfMonth: dayOfMonth === undefined ? undefined : Number(dayOfMonth),
     prompt: clearPrompt ? null : prompt,
@@ -92,12 +94,12 @@ export async function runScheduleCommand(
         organizationId: takeOption(args, '--org'),
         approvedCapabilities: takeApprovedCapabilities(args),
       },
-      'schedule create options; use daily, weekly with --day-of-week, or monthly with --day-of-month'
+      'schedule create options; use daily, weekly with --day-of-week, or monthly with --day-of-month, at --time-utc <HH:MM> or --time <HH:MM> --timezone <zone>'
     )
     assertNoFlags(args)
     if (args.length)
       throw new UsageError(
-        'Usage: teler schedule create --agent <id> --frequency <cadence> --time-utc <HH:MM> [options]'
+        'Usage: teler schedule create --agent <id> --frequency <cadence> (--time-utc <HH:MM> | --time <HH:MM> --timezone <zone>) [options]'
       )
     const organizationId = await resolveOrganizationId(client, input.organizationId)
     const result = await withApprovalGuidance(
@@ -149,7 +151,7 @@ export async function runScheduleCommand(
         ? parseControlInput(
             updateScheduleSchema,
             definitionOptions(args),
-            'schedule update options'
+            'schedule update options; --time-utc replaces --time and --timezone'
           )
         : { isPaused: action === 'pause' }
     assertNoFlags(args)

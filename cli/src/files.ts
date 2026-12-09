@@ -93,11 +93,33 @@ export async function readFiles(
     body: JSON.stringify({ organizationId, paths: options.paths }),
     signal: options.signal,
   })
-  if (output.json) return emitJson(output, result)
-  for (const item of result.items) {
-    if ('reason' in item) output.write(`${item.path}: ${item.reason}\n`)
-    else output.write(`${item.path}\n${item.text ?? '(no text content)'}\n`)
+  const hints = result.items.map((item) => ('reason' in item ? undefined : tableHint(item)))
+  if (output.json) {
+    const items = result.items.map((item, index) => {
+      const hint = hints[index]
+      return hint ? { ...item, hint } : item
+    })
+    return emitJson(output, { ...result, items })
   }
+  result.items.forEach((item, index) => {
+    if ('reason' in item) output.write(`${item.path}: ${item.reason}\n`)
+    else output.write(`${item.path}\n${hints[index] ?? item.text ?? '(no text content)'}\n`)
+  })
+}
+
+/**
+ * A table File (an uploaded spreadsheet or a saved table) has rows, not text: `files read` gets
+ * none, so say how to read it. A table whose text Teler does return reads as usual.
+ */
+function tableHint(item: z.infer<typeof readFileEntrySchema>): string | undefined {
+  if (item.kind !== 'table' || item.text) return undefined
+  const name = item.name ?? item.path.split('/').pop() ?? item.path
+  const query = name.replace(/\.[^./]+$/, '') || name
+  return (
+    'A table, not a document: files read returns no rows for it. Find it with ' +
+    `\`teler data list --project <project-id> --query ${JSON.stringify(query)}\`, then read it with ` +
+    '`teler data describe <ref> --project <project-id>` or `teler data query`.'
+  )
 }
 
 export interface SearchFilesOptions extends OrganizationOption {

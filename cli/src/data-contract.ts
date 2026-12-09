@@ -29,6 +29,14 @@ export const listDataTablesInputSchema = z.strictObject({
     .default(50)
     .describe('Maximum number of tables to return.'),
   offset: offsetSchema.default(0).describe('Zero-based position at which to start the page.'),
+  sourceType: z
+    .enum(['document', 'connector'])
+    .optional()
+    .describe('Keep only tables from uploaded Files (document) or synced connectors (connector).'),
+  all: z
+    .boolean()
+    .default(false)
+    .describe('Read every page, --limit tables at a time (100 unless set).'),
 })
 
 export const describeDataTableInputSchema = z.strictObject({

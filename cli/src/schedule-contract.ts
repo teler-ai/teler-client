@@ -6,6 +6,11 @@ const idSuffix = '[0-9a-hjkmnp-tv-z]{26}'
 export const scheduleIdSchema = z.string().regex(new RegExp(`^sched_${idSuffix}$`))
 const frequencySchema = z.enum(['daily', 'weekly', 'monthly'])
 const timeUtcSchema = z.string().regex(/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/)
+/** An IANA zone name such as Europe/Madrid; Teler checks that it exists. */
+const timeZoneSchema = z
+  .string()
+  .regex(/^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)*$/)
+  .max(64)
 const dayOfWeekSchema = z.number().int().min(0).max(6)
 const dayOfMonthSchema = z.number().int().min(1).max(31)
 const definitionShape = {
@@ -15,6 +20,9 @@ const definitionShape = {
     .optional(),
   frequency: frequencySchema.optional(),
   timeUtc: timeUtcSchema.optional(),
+  /** Wall-clock HH:MM in `timezone`; newer servers store the zone (older ones refuse it). */
+  time: timeUtcSchema.optional(),
+  timezone: timeZoneSchema.optional(),
   dayOfWeek: dayOfWeekSchema.nullable().optional(),
   dayOfMonth: dayOfMonthSchema.nullable().optional(),
   prompt: z.string().max(4000).nullable().optional(),
@@ -30,7 +38,6 @@ export const createScheduleSchema = z
       .regex(new RegExp(`^org_${idSuffix}$`))
       .optional(),
     frequency: frequencySchema,
-    timeUtc: timeUtcSchema,
     approvedCapabilities: z
       .array(z.string().regex(/^[a-z]+(?:\.[a-z]+)+$/))
       .max(64)
@@ -38,10 +45,19 @@ export const createScheduleSchema = z
   })
   .refine((value) => value.frequency !== 'weekly' || value.dayOfWeek != null)
   .refine((value) => value.frequency !== 'monthly' || value.dayOfMonth != null)
+  .refine((value) =>
+    value.timeUtc === undefined
+      ? value.time !== undefined && value.timezone !== undefined
+      : value.time === undefined && value.timezone === undefined
+  )
 
 export const updateScheduleSchema = z
   .object({ ...definitionShape, isPaused: z.boolean().optional() })
   .refine((value) => Object.values(value).some((field) => field !== undefined))
+  .refine(
+    (value) =>
+      value.timeUtc === undefined || (value.time === undefined && value.timezone === undefined)
+  )
 
 export const scheduleSchema = z.object({
   id: scheduleIdSchema,
@@ -58,6 +74,9 @@ export const scheduleSchema = z.object({
   dayOfWeek: dayOfWeekSchema.nullable(),
   dayOfMonth: dayOfMonthSchema.nullable(),
   timeUtc: timeUtcSchema,
+  // Newer servers also return the stored wall-clock time and its zone.
+  time: timeUtcSchema.optional(),
+  timezone: z.string().optional(),
   deliveryMethod: z.enum(['chat', 'email']),
   isPaused: z.boolean(),
   lastRunAt: z.string().nullable(),

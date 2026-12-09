@@ -138,7 +138,7 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
   command(
     'dashboard.add-widget',
     'dashboard add-widget <id> --artifact <id> --position <json> [--idempotency-key <key>] [--json] | dashboard add-widget <id> --schedule <id> --slot <slot> --chart line|bar|scatter|pie|table|number [--x <column>] [--y <column>] [--color <column>] [--title <title>] [--idempotency-key <key>] [--org <id>] [--json]',
-    "Pin a chart or table to a dashboard at a position on its four-column grid, or add one that follows a scheduled File's output: each successful run of the schedule redraws it."
+    "Pin a chart or table to a dashboard at a position on its four-column grid, or add one that follows a scheduled File's output: each successful run of the schedule redraws it. A followed File needs one successful run first (409 NO_RESULT), and --slot must name a JSON output that fits the chart (422 OUTPUT_UNFIT)."
   ),
   command(
     'dashboard.approve-refresh',
@@ -203,8 +203,8 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'schedule.create',
-    'schedule create --agent <id> --frequency daily|weekly|monthly --time-utc <HH:MM> [--org <id>] [--project <id>] [--approve <capability,...>] [--json]',
-    'Schedule a Teler Agent to run daily, weekly or monthly at a UTC time.'
+    'schedule create --agent <id> --frequency daily|weekly|monthly (--time-utc <HH:MM> | --time <HH:MM> --timezone <zone>) [--day-of-week <0-6>] [--day-of-month <1-31>] [--org <id>] [--project <id>] [--approve <capability,...>] [--json]',
+    'Schedule a Teler Agent to run daily, weekly or monthly at a UTC time, or at a local time in an IANA time zone such as Europe/Madrid.'
   ),
   command(
     'schedule.approve',
@@ -218,7 +218,7 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'schedule.update',
-    'schedule update <id> [--project <id>] [--frequency <cadence>] [--time-utc <HH:MM>] [--json]',
+    'schedule update <id> [--project <id>] [--frequency <cadence>] [--time-utc <HH:MM> | --time <HH:MM> | --timezone <zone>] [--json]',
     'Change only the given fields of a schedule.'
   ),
   command('schedule.pause', 'schedule pause <id> [--json]', 'Pause a schedule.'),

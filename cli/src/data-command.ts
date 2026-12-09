@@ -1,11 +1,13 @@
 import type { TelerApiClient } from './api'
-import { assertNoFlags, parseLimit, takeOption } from './command-args'
+import type { z } from 'zod'
+import { assertNoFlags, parseLimit, takeFlag, takeOption } from './command-args'
 import type { Output } from './chats'
 import { resolveCliOrganizationId } from './chats'
 import { emitJson } from './command-output'
 import { parseControlInput } from './control-args'
 import {
   dataOrganizationIdSchema,
+  type dataTableSchema,
   dataTablesResponseSchema,
   describeDataTableInputSchema,
   describeDataTableResponseSchema,
@@ -30,6 +32,9 @@ function writePageHint(output: Output, label: string, nextOffset: number | null)
   }
 }
 
+/** Pages `--all` reads at most: 10,000 tables at the largest page size. */
+const MAX_LIST_PAGES = 100
+
 async function listDataTables(
   args: string[],
   client: TelerApiClient,
@@ -40,12 +45,15 @@ async function listDataTables(
   const query = takeOption(args, '--query')
   const rawLimit = takeOption(args, '--limit')
   const rawOffset = takeOption(args, '--offset')
+  const sourceType = takeOption(args, '--source-type')
+  const all = takeFlag(args, '--all')
   assertNoFlags(args)
   if (args.length !== 0) {
     throw new UsageError(
-      'Usage: teler data list --project <id> [--query <text>] [--limit <count>] [--offset <count>] [--org <id>]'
+      'Usage: teler data list --project <id> [--query <text>] [--source-type document|connector] [--limit <count>] [--offset <count> | --all] [--org <id>]'
     )
   }
+  if (all && rawOffset !== undefined) throw new UsageError('Use --all or --offset, not both')
 
   const input = parseControlInput(
     listDataTablesInputSchema,
@@ -53,24 +61,39 @@ async function listDataTables(
       organizationId: organizationOption,
       projectId,
       query,
-      limit: parseLimit(rawLimit, 50, 100),
+      limit: parseLimit(rawLimit, all ? 100 : 50, 100),
       offset: parseOffset(rawOffset),
+      sourceType,
+      all,
     },
-    'data table list options'
+    'data table list options; --source-type is document (uploaded Files) or connector (synced)'
   )
   const organizationId = parseControlInput(
     dataOrganizationIdSchema,
     await resolveCliOrganizationId(client, input.organizationId),
     'organization ID'
   )
-  const search = new URLSearchParams({
-    organizationId,
-    projectId: input.projectId,
-    ...(input.query ? { query: input.query } : {}),
-    limit: String(input.limit),
-    offset: String(input.offset),
-  })
-  const result = await client.json(`/api/data/tables?${search}`, dataTablesResponseSchema)
+  const tables: z.infer<typeof dataTableSchema>[] = []
+  let page: z.infer<typeof dataTablesResponseSchema> | undefined
+  let offset = input.offset
+  for (let read = 0; read < (input.all ? MAX_LIST_PAGES : 1); read++) {
+    const search = new URLSearchParams({
+      organizationId,
+      projectId: input.projectId,
+      ...(input.query ? { query: input.query } : {}),
+      limit: String(input.limit),
+      offset: String(offset),
+    })
+    page = await client.json(`/api/data/tables?${search}`, dataTablesResponseSchema)
+    tables.push(...page.tables)
+    if (page.nextOffset === null) break
+    offset = page.nextOffset
+  }
+  const result = {
+    tables: tables.filter((table) => !input.sourceType || table.sourceType === input.sourceType),
+    truncated: page?.truncated ?? false,
+    nextOffset: page?.nextOffset ?? null,
+  }
 
   if (output.json) {
     emitJson(output, result)
