@@ -44,7 +44,7 @@ Usage:
   teler org list [--json]
   teler agent setup [--claude] [--codex] [--project <dir>] [--print | --dry-run] [--force] [--json]
   teler agent-access show [--org <id>] [--json]
-  teler agent-access set --preset standard|ask|read-only|allow-everything [--yes] [--org <id>] [--json]
+  teler agent-access set --preset standard|ask|read-only|allow-everything [--yes] [--wait] [--org <id>] [--json]
   teler status [--org <id>] [--json]
   teler watch [--org <id>] [--interval <seconds>] [--timeout <seconds>] [--json]
   teler notifications [--org <id>] [--all] [--limit <count>] [--json]
