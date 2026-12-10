@@ -144,7 +144,7 @@ describe('CLI schema command', () => {
     const sink = output(false)
     await runSchemaCommand('schema', 'data.list', [], sink.target)
     expect(sink.text()).toContain('Command: data.list')
-    expect(sink.text()).toContain('Usage: teler data list --project <id>')
+    expect(sink.text()).toContain('Usage: teler data list --project <id|slug>')
     expect(sink.text()).toContain('"query": "--query"')
     expect(sink.text()).toContain('"default": 50')
   })

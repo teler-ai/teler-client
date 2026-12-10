@@ -1,7 +1,8 @@
-import { CommandError, UsageError } from './errors'
+import { CommandError } from './errors'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { TelerApiClient } from './api'
+import { assertProjectReference, resolveProjectReference } from './project-reference'
 import { readSse } from './sse'
 import { watchTask } from './task-stream'
 export { watchTask } from './task-stream'
@@ -14,7 +15,6 @@ const listSchema = z.object({
   hasMore: z.boolean(),
 })
 const chatSchema = z.object({ id: chatIdSchema }).passthrough()
-const projectIdSchema = z.string().regex(/^prj_[0-9a-hjkmnp-tv-z]{26}$/)
 const meSchema = z.object({ activeOrganizationId: z.string().nullable() })
 const acceptedSchema = z.object({
   taskId: taskIdSchema,
@@ -149,7 +149,7 @@ export async function sendMessage(
     newChat: boolean
     organizationId?: string
     title?: string
-    /** The project a new chat starts in; the organization's default project when omitted. */
+    /** The project a new chat starts in, by ID or slug; the organization's default when omitted. */
     projectId?: string
     message: string
     modelSet?: 'lite' | 'pro'
@@ -158,21 +158,21 @@ export async function sendMessage(
   }
 ): Promise<void> {
   let chatId = options.chatId
-  if (options.projectId !== undefined && !projectIdSchema.safeParse(options.projectId).success)
-    throw new UsageError('--project must be a project ID (prj_…); `teler project list` shows them')
+  assertProjectReference(options.projectId)
   if (options.newChat) {
     const organizationId = await resolveCliOrganizationId(
       client,
       options.organizationId,
       options.signal
     )
+    const projectId = await resolveProjectReference(client, options.projectId, organizationId)
     const created = await client.json('/api/chat', chatSchema, {
       method: 'POST',
       body: JSON.stringify({
         organizationId,
         mindsetName: 'default',
         ...(options.title ? { title: options.title } : {}),
-        ...(options.projectId ? { projectId: options.projectId } : {}),
+        ...(projectId ? { projectId } : {}),
         // Omission preserves the answer setup default; an explicit selection freezes the new chat.
         ...(options.modelSet ? { modelSetOverride: options.modelSet } : {}),
       }),

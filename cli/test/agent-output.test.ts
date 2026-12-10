@@ -4,7 +4,7 @@ import { main } from '../src/index'
 test('JSON failures are structured, safe, and leave stdout empty', async () => {
   let stdout = ''
   let stderr = ''
-  const status = await main(['data', 'list', '--json', '--project', 'invalid'], {
+  const status = await main(['data', 'list', '--json', '--project', 'Not A Slug'], {
     env: { TELER_TOKEN: 'secret' },
     fetch: async () => {
       throw new Error('must not fetch')

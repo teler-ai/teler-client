@@ -4,9 +4,10 @@ import type { Output } from './chats'
 import { runAgentAccessCommand } from './agent-access-command'
 import { takeApprovedCapabilities, withApprovalGuidance } from './capability-approval'
 import { assertNoFlags, takeFlag, takeOption } from './command-args'
-import { emitJson } from './command-output'
+import { emitJson, resolveOrganizationId } from './command-output'
 import { parseControlInput } from './control-args'
 import { UsageError } from './errors'
+import { resolveProjectReference } from './project-reference'
 
 const suffix = '[0-9a-hjkmnp-tv-z]{26}'
 const typedId = (prefix: string) => z.string().regex(new RegExp(`^${prefix}_${suffix}$`))
@@ -59,22 +60,25 @@ function oneId<T>(args: string[], schema: z.ZodType<T>, usage: string, label: st
 /** `teler agent run`: start an Agent now, as Run now in the app does. */
 async function run(client: TelerApiClient, output: Output, args: string[]) {
   const prompt = takeOption(args, '--prompt')
-  const projectId = takeOption(args, '--project')
+  const project = takeOption(args, '--project')
   const key = takeOption(args, '--idempotency-key')
   const approvedCapabilities = takeApprovedCapabilities(args)
   const usage =
-    'run <agent-id> --idempotency-key <key> [--prompt <text>] [--project <id>] [--approve <capability,...>]'
+    'run <agent-id> --idempotency-key <key> [--prompt <text>] [--project <id|slug>] [--approve <capability,...>]'
   const agentId = oneId(args, agentIdSchema, usage, 'Agent ID')
   // A run costs credits: the same key sent again after a lost answer starts nothing new.
-  const idempotencyKey = parseControlInput(
-    keySchema,
-    key,
-    '--idempotency-key; use 16 to 128 letters, digits, ".", "_", ":" or "-"'
+  const idempotencyKey = parseControlInput(keySchema, key, '--idempotency-key', {
+    hint: 'use 16 to 128 letters, digits, ".", "_", ":" or "-"',
+  })
+  // The run names no organization: a slug is looked up among the active organization's projects.
+  const projectId = await resolveProjectReference(client, project, () =>
+    resolveOrganizationId(client)
   )
   const input = parseControlInput(
     runInputSchema,
     { prompt, projectId, approvedCapabilities },
-    'agent run options'
+    'agent run options',
+    { flags: { prompt: '--prompt', approvedCapabilities: '--approve' } }
   )
   const started = await withApprovalGuidance(
     {
@@ -160,7 +164,9 @@ async function applySkipped(client: TelerApiClient, output: Output, args: string
   assertNoFlags(args)
   if (args.length !== 2) throw new UsageError('Usage: teler agent apply-skipped <run-id> <n>')
   const runId = parseControlInput(runIdSchema, args[0], 'run ID')
-  const position = parseControlInput(positionSchema, args[1], 'skipped action; use 0 to 19')
+  const position = parseControlInput(positionSchema, args[1], 'skipped action', {
+    hint: 'use 0 to 19',
+  })
   const applied = await client.json(
     `/api/agent-run/${runId}/skipped-actions/${position}/apply`,
     appliedSchema,

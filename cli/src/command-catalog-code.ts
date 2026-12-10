@@ -1,14 +1,14 @@
 import { command, type CliCommand } from './command-entry'
 
 const DECLARATION =
-  '[--output <slot>]... [--input <name>=<ref>]... [--params <json>] [--alert-rule <rule>] [--project <id>]'
+  '[--output <slot>]... [--input <name>=<ref>]... [--params <json>] [--alert-rule <rule>] [--project <id|slug>]'
 const WAIT = '[--wait [--timeout <seconds>]]'
 
 /** Code saved as a File, its runs, and File schedules, for `teler schema`. */
 export const CODE_FILE_COMMANDS: readonly CliCommand[] = [
   command(
     'files.save-code',
-    'files save-code <local.py> (--to <path> | --file <file-id>) [--input <name>=<ref>]... [--params-schema <schema.json>] [--project <id>] [--org <id>] [--json]',
+    'files save-code <local.py> (--to <path> | --file <file-id>) [--input <name>=<ref>]... [--params-schema <schema.json>] [--project <id|slug>] [--org <id>] [--json]',
     "Save a Python script as a code File, or a new version of one, that runs in Teler's sandbox and reads the named inputs: a table by its ref (in --project) or a json, dataset or model File (file:<file-id>)."
   ),
   command(

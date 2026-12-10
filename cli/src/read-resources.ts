@@ -3,6 +3,7 @@ import type { TelerApiClient } from './api'
 import { resolveCliOrganizationId, type Output } from './chats'
 import { UsageError } from './errors'
 import { widgetRefreshStateSchema } from './dashboard-refresh-contract'
+import { resolveProjectReference } from './project-reference'
 
 export const resourceIdSchema = (resource: 'post' | 'dashboard') =>
   z.string().regex(new RegExp(`^${resource === 'post' ? 'post' : 'dash'}_[0-9a-hjkmnp-tv-z]{26}$`))
@@ -79,9 +80,11 @@ async function list(
   options: ResourceOptions
 ) {
   if (options.offset) throw new UsageError('--offset is replaced by --cursor')
-  let path = await resourcePath(client, resource, options.organizationId)
+  const organizationId = await resolveCliOrganizationId(client, options.organizationId)
+  const projectId = await resolveProjectReference(client, options.projectId, organizationId)
+  let path = await resourcePath(client, resource, organizationId)
   const query = new URLSearchParams({ limit: String(options.limit) })
-  if (options.projectId) query.set('projectIds', options.projectId)
+  if (projectId) query.set('projectIds', projectId)
   for (const key of [
     'cursor',
     'ownership',
