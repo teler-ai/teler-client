@@ -96,11 +96,15 @@ including which `preset` it is (or `custom`). `teler agent-access set --preset
 <preset> --json` sets one of the presets the app offers: `standard` (reads data,
 asks before web access and changes), `ask` (asks before everything),
 `read-only` (reads, never changes) or `allow-everything` (never asks; needs
-`--yes`). Chat overrides are kept. The CLI can only narrow your Agent Access, for
-example from `standard` to `ask`: Teler refuses a change that loosens it with
-`TELER_CLI_POLICY_CHANGE_DENIED` (older servers may allow it). Loosen it under
-Agent access in the Teler app; owners and admins change the organization's policy
-in Agent controls, under Guardrails.
+`--yes`). Chat overrides are kept. The CLI narrows your Agent Access at once, for
+example from `standard` to `ask`. A change that loosens it is not applied: Teler
+records it as a request that you approve in the Teler app, and the command prints
+the link and the deadline (`--json`: `status` `pending_approval` with
+`approvalUrl`). Add `--wait` to wait for the decision (with `--json`, that pending
+record comes first and the result second): it ends with the new policy once approved, or fails with `AGENT_ACCESS_REQUEST_DECLINED`, `_EXPIRED` or
+`_REFUSED` (Agent Access changed since you asked) and changes nothing. The CLI never
+approves it. Servers without approval requests refuse the change with
+`TELER_CLI_POLICY_CHANGE_DENIED`; then loosen it under Agent access in the Teler app.
 
 ## Coding agents
 
