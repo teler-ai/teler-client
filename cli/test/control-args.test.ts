@@ -41,9 +41,9 @@ describe('parseControlInput', () => {
   })
 
   it('maps the common fields and never repeats the rejected value', () => {
-    const message = messageOf({ projectId: 'business-logic-secret-value' }, 'run options')
+    const message = messageOf({ projectId: 'sales-reports-secret-value' }, 'run options')
     expect(message).toStartWith('Invalid run options: --project: ')
-    expect(message).not.toContain('business-logic-secret-value')
+    expect(message).not.toContain('sales-reports-secret-value')
   })
 
   it('names a field without a flag by its field name, nested ones by their path', () => {

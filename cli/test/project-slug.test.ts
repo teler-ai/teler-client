@@ -12,14 +12,14 @@ const agentId = `agent_${suffix}`
 const scheduleId = `sched_${suffix}`
 const fileId = `doc_${suffix}`
 const key = 'key-0123456789-abcdef'
-const slug = 'business-logic'
+const slug = 'sales-reports'
 const env = { TELER_URL: 'https://app.teler.example', TELER_TOKEN: 'private-token' }
 const now = '2026-10-02T12:00:00.000Z'
 
 const project = (id: string, projectSlug: string) => ({
   id,
   slug: projectSlug,
-  name: 'Business logic',
+  name: 'Sales reports',
   description: null,
   scope: 'organization',
   isDefault: false,
