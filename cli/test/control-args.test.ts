@@ -102,4 +102,16 @@ describe('parseControlInput', () => {
       'Invalid --slot: Too small: expected string to have >=3 characters'
     )
   })
+
+  it('names a user-supplied key as given, not an inherited property', () => {
+    const params = z.record(z.string(), z.number())
+    let message = ''
+    try {
+      parseControlInput(params, { constructor: 'x' }, 'parameters')
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error)
+    }
+    expect(message).toStartWith('Invalid parameters: constructor: ')
+    expect(message).not.toContain('function')
+  })
 })

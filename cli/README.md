@@ -172,8 +172,8 @@ this exact-message filter.
 `--metadata-only` omits content and never fetches the final message.
 `send --new` starts the chat in the organization's default project, or in the project
 `--project <project-id-or-slug>` names (`teler project list --json` shows the IDs and slugs; Teler
-refuses a project you cannot see with `PROJECT_NOT_FOUND`). Every `--project` takes a project's ID
-or its slug; a slug is looked up among the organization's projects (`--org`, or the active one), and
+refuses a project you cannot see with `PROJECT_NOT_FOUND`). Every `--project` that names a project (all
+but `agent setup --project <dir>`, which takes a folder) takes the project's ID or its slug; a slug is looked up among the organization's projects (`--org`, or the active one), and
 an ID is used as given.
 
 Human output appends missing text. When the final answer replaces the streamed

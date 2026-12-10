@@ -40,7 +40,9 @@ export function parseControlInput<T>(
     const name =
       field === undefined
         ? undefined
-        : (names[field] ?? [field, ...rest.map((part) => String(part))].join('.'))
+        : Object.hasOwn(names, field)
+          ? names[field]
+          : [field, ...rest.map((part) => String(part))].join('.')
     // Zod words a missing value as "received undefined"; the person just needs to give it.
     const missing = /, received undefined$/.test(issue.message)
     // One reason per option: the first is the one a person can act on.
