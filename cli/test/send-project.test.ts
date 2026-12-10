@@ -51,10 +51,10 @@ describe('teler send --new --project', () => {
     expect(result.requests[0]?.body).toEqual({ organizationId, mindsetName: 'default' })
   })
 
-  it('takes --project only with --new, and only a project ID', async () => {
+  it('takes --project only with --new, and only a project ID or slug', async () => {
     for (const args of [
       ['--chat', chatId, '--project', projectId],
-      ['--new', '--org', organizationId, '--project', 'sales'],
+      ['--new', '--org', organizationId, '--project', 'Not A Slug'],
     ]) {
       const result = await send(args)
       expect(result.exitCode).toBe(2)

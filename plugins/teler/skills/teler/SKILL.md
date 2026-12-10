@@ -21,8 +21,8 @@ Analyze data inside Teler (a run, or Teler's analyst) rather than copying it out
 
 1. `teler auth status --json`. If it fails, ask the person to sign in
    ([auth and access](references/auth-and-access.md)).
-2. Find the data: `teler project list --json`, then `teler data list --project <id> --json`
-   and `teler data describe <table-ref> --project <id> --json`.
+2. Find the data: `teler project list --json`, then `teler data list --project <id|slug> --json`
+   and `teler data describe <table-ref> --project <id|slug> --json`.
 3. Answer: ask Teler's analyst (`teler send --new --wait --json "<question>"`), or run your own
    SQL or Python (`teler data query`, `teler run python`).
 4. Share: pin charts to a dashboard, or write a post.

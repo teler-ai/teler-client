@@ -16,6 +16,15 @@ import {
 import { UsageError } from './errors'
 import { escapeHumanCell } from './human-cell'
 import { createProject, listProjects } from './project-command'
+import { lazy, resolveProjectReference } from './project-reference'
+
+const LIST_FLAGS = {
+  query: '--query',
+  limit: '--limit',
+  offset: '--offset',
+  sourceType: '--source-type',
+  all: '--all',
+}
 
 function parseOffset(raw: string | undefined): number {
   if (raw === undefined) return 0
@@ -41,7 +50,7 @@ async function listDataTables(
   output: Output
 ): Promise<void> {
   const organizationOption = takeOption(args, '--org')
-  const projectId = takeOption(args, '--project')
+  const projectReference = takeOption(args, '--project')
   const query = takeOption(args, '--query')
   const rawLimit = takeOption(args, '--limit')
   const rawOffset = takeOption(args, '--offset')
@@ -50,11 +59,13 @@ async function listDataTables(
   assertNoFlags(args)
   if (args.length !== 0) {
     throw new UsageError(
-      'Usage: teler data list --project <id> [--query <text>] [--source-type document|connector] [--limit <count>] [--offset <count> | --all] [--org <id>]'
+      'Usage: teler data list --project <id|slug> [--query <text>] [--source-type document|connector] [--limit <count>] [--offset <count> | --all] [--org <id>]'
     )
   }
   if (all && rawOffset !== undefined) throw new UsageError('Use --all or --offset, not both')
 
+  const organization = lazy(() => resolveCliOrganizationId(client, organizationOption))
+  const projectId = await resolveProjectReference(client, projectReference, organization)
   const input = parseControlInput(
     listDataTablesInputSchema,
     {
@@ -66,11 +77,15 @@ async function listDataTables(
       sourceType,
       all,
     },
-    'data table list options; --source-type is document (uploaded Files) or connector (synced)'
+    'data table list options',
+    {
+      flags: LIST_FLAGS,
+      hints: { sourceType: 'document means uploaded Files, connector means synced data' },
+    }
   )
   const organizationId = parseControlInput(
     dataOrganizationIdSchema,
-    await resolveCliOrganizationId(client, input.organizationId),
+    await organization(),
     'organization ID'
   )
   const tables: z.infer<typeof dataTableSchema>[] = []
@@ -131,16 +146,18 @@ async function describeDataTable(
   output: Output
 ): Promise<void> {
   const organizationOption = takeOption(args, '--org')
-  const projectId = takeOption(args, '--project')
+  const projectReference = takeOption(args, '--project')
   const rawLimit = takeOption(args, '--limit')
   const rawOffset = takeOption(args, '--offset')
   assertNoFlags(args)
   if (args.length !== 1) {
     throw new UsageError(
-      'Usage: teler data describe <ref> --project <id> [--limit <count>] [--offset <count>] [--org <id>]'
+      'Usage: teler data describe <ref> --project <id|slug> [--limit <count>] [--offset <count>] [--org <id>]'
     )
   }
 
+  const organization = lazy(() => resolveCliOrganizationId(client, organizationOption))
+  const projectId = await resolveProjectReference(client, projectReference, organization)
   const input = parseControlInput(
     describeDataTableInputSchema,
     {
@@ -150,11 +167,12 @@ async function describeDataTable(
       limit: parseLimit(rawLimit, 100, 500),
       offset: parseOffset(rawOffset),
     },
-    'data table describe options'
+    'data table describe options',
+    { flags: { ...LIST_FLAGS, ref: '<ref>' } }
   )
   const organizationId = parseControlInput(
     dataOrganizationIdSchema,
-    await resolveCliOrganizationId(client, input.organizationId),
+    await organization(),
     'organization ID'
   )
   const search = new URLSearchParams({

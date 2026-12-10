@@ -127,10 +127,10 @@ test('sync --project registers the folder into that project', async () => {
   store.close()
 })
 
-test('sync rejects a malformed project id before contacting Teler', async () => {
+test('sync rejects a malformed project reference before contacting Teler', async () => {
   const root = await temporary()
   let errors = ''
-  const code = await main(['sync', root, '--to', '/personal/reports', '--project', 'reports'], {
+  const code = await main(['sync', root, '--to', '/personal/reports', '--project', 'Not A Slug'], {
     env: { XDG_STATE_HOME: root, TELER_TOKEN: 'test-token' },
     fetch: async () => {
       throw new Error('Must stay offline')

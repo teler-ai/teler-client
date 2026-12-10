@@ -9,6 +9,7 @@ import { assertNoFlags, takeFlag, takeOption } from './command-args'
 import { parseControlInput } from './control-args'
 import { dataOrganizationIdSchema } from './data-contract'
 import { ApiError, UsageError } from './errors'
+import { lazy, resolveProjectReference } from './project-reference'
 import {
   creditNano,
   runPreflightResponseSchema,
@@ -32,6 +33,21 @@ import {
 
 const MAX_FILE_BYTES = 256 * 1024
 const watchTimeoutSchema = z.number().finite().positive().max(7200)
+/** The flags the run commands' input fields come from. */
+const RUN_FLAGS = {
+  file: '--file',
+  chatId: '--chat',
+  maximumCredits: '--max-credits',
+  idempotencyKey: '--idempotency-key',
+  timeoutSeconds: '--execution-timeout',
+  rowLimit: '--row-limit',
+  watchTimeout: '--timeout',
+  capabilities: '--capabilities',
+}
+const RUN_HINTS = {
+  maximumCredits: 'use an amount above 0 and at most 100, such as 0.5',
+  idempotencyKey: 'use 16 to 128 letters, digits, ".", "_", ":" or "-"',
+}
 const optionsSchema = runSubmitInputSchema.omit({ task: true }).extend({
   file: z.string().min(1),
   rowLimit: z.number().int().min(1).max(1000).default(100),
@@ -82,7 +98,7 @@ async function submitRun(
   dependencies: RunWatchDependencies
 ) {
   const file = takeOption(args, '--file')
-  const projectId = takeOption(args, '--project')
+  const projectReference = takeOption(args, '--project')
   const organizationId = takeOption(args, '--org')
   const chatId = takeOption(args, '--chat')
   const maximumCredits = takeOption(args, '--max-credits')
@@ -95,6 +111,8 @@ async function submitRun(
   assertNoFlags(args)
   if (args.length || (!wait && watchTimeout !== undefined))
     throw new UsageError('Unexpected run argument; --timeout requires --wait')
+  const organization = lazy(() => resolveCliOrganizationId(client, organizationId))
+  const projectId = await resolveProjectReference(client, projectReference, organization)
   const options = parseControlInput(
     optionsSchema,
     {
@@ -108,7 +126,8 @@ async function submitRun(
       rowLimit: rowLimit === undefined ? undefined : Number(rowLimit),
       watchTimeout: watchTimeout === undefined ? undefined : Number(watchTimeout),
     },
-    'run options'
+    'run options',
+    { flags: RUN_FLAGS, hints: RUN_HINTS }
   )
   const source = await readTaskFile(options.file)
   let artifact: unknown
@@ -137,15 +156,12 @@ async function submitRun(
       task,
       ...(capabilities ? { capabilities } : {}),
     },
-    'run task'
+    'run task',
+    { flags: { ...RUN_FLAGS, task: '--file' }, hints: RUN_HINTS }
   )
   if (Buffer.byteLength(JSON.stringify(input.task), 'utf8') > MAX_FILE_BYTES)
     throw new UsageError('Run task exceeds 256 KiB')
-  const org = parseControlInput(
-    dataOrganizationIdSchema,
-    await resolveCliOrganizationId(client, input.organizationId),
-    'organization ID'
-  )
+  const org = parseControlInput(dataOrganizationIdSchema, await organization(), 'organization ID')
   const { organizationId: _organizationId, ...intent } = input
   const query = new URLSearchParams({ organizationId: org })
   const preflight = await withRunCapabilityGuidance(() =>
@@ -239,7 +255,8 @@ export async function runAnalysisCommand(
   const selection = parseControlInput(
     runSelectionInputSchema,
     { id: args[0], organizationId },
-    'run selection'
+    'run selection',
+    { flags: { id: '<run-id>' } }
   )
   const timeoutSeconds = parseControlInput(
     watchTimeoutSchema,

@@ -4,6 +4,7 @@ import type { TelerApiClient } from './api'
 import type { Output } from './chats'
 import { emitJson, resolveOrganizationId } from './command-output'
 import { contentTypeFor } from './file-mime'
+import { resolveProjectReference } from './project-reference'
 import {
   uploadCompleteSchema,
   uploadListSchema,
@@ -90,6 +91,7 @@ export async function uploadLocalFile(
   options: UploadLocalFileOptions
 ): Promise<void> {
   const organizationId = await resolveOrganizationId(client, options.organizationId, options.signal)
+  const projectId = await resolveProjectReference(client, options.projectId, organizationId)
   const file = Bun.file(options.filePath)
   if (!(await file.exists())) throw new Error('Local upload file was not found')
   if (file.size < 1) throw new Error('Local upload file is empty')
@@ -98,7 +100,7 @@ export async function uploadLocalFile(
   const requestBody = {
     clientRequestId: `cli_${randomUUID()}`,
     organizationId,
-    ...(options.projectId ? { projectId: options.projectId } : {}),
+    ...(projectId ? { projectId } : {}),
     filename,
     sizeBytes: file.size,
     destinationPath,

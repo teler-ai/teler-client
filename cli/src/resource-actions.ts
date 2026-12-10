@@ -1,8 +1,9 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { takeFlag, takeOption, assertNoFlags } from './command-args'
 import type { TelerApiClient } from './api'
-import type { Output } from './chats'
+import { resolveCliOrganizationId, type Output } from './chats'
 import { UsageError } from './errors'
+import { lazy, resolveProjectReference } from './project-reference'
 import { emitResource, resourceIdSchema, resourcePath } from './read-resources'
 
 interface ResourceAction {
@@ -79,13 +80,11 @@ export async function runResourceAction(
       if (value !== undefined) params.set(key, value)
     }
   }
-  for (const key of ['limit', 'cursor', 'chatId', 'projectId']) {
-    const value = takeOption(
-      args,
-      `--${key === 'chatId' ? 'chat' : key === 'projectId' ? 'project' : key}`
-    )
+  for (const key of ['limit', 'cursor', 'chatId']) {
+    const value = takeOption(args, `--${key === 'chatId' ? 'chat' : key}`)
     if (value) params.set(key, value)
   }
+  const projectReference = takeOption(args, '--project')
   assertNoFlags(args)
   const expected = (definition.collection ? 0 : 1) + (definition.childId ? 1 : 0)
   if (args.length !== expected) throw new UsageError(`Invalid arguments for ${group} ${action}`)
@@ -121,7 +120,10 @@ export async function runResourceAction(
     params.set('emoji', parsed.emoji)
     body = undefined
   }
-  const path = await resourcePath(client, resource, organizationId)
+  const organization = lazy(() => resolveCliOrganizationId(client, organizationId))
+  const projectId = await resolveProjectReference(client, projectReference, organization)
+  if (projectId) params.set('projectId', projectId)
+  const path = await resourcePath(client, resource, await organization())
   if (action === 'from-template' && body) {
     const organization = new URL(path, client.baseUrl).searchParams.get('organizationId')
     body = JSON.stringify({ ...JSON.parse(body), organizationId: organization })

@@ -3,16 +3,9 @@ import type { TelerApiClient } from './api'
 import { escapeHumanCell } from './human-cell'
 import { ApiError } from './errors'
 import { resolveCliOrganizationId, type Output } from './chats'
+import { resolveProjectReference } from './project-reference'
 import type { ResourceCommand, ResourceKind } from './resource-options'
-import {
-  confirmSaved,
-  getSkill,
-  listSkills,
-  PROJECT_ID,
-  resolveProject,
-  skillPath,
-  skillSchema,
-} from './skill-project'
+import { confirmSaved, getSkill, listSkills, skillPath, skillSchema } from './skill-project'
 
 const typeIdSuffix = '[0-9a-hjkmnp-tv-z]{26}'
 const idSchemas = {
@@ -87,9 +80,7 @@ async function projectOf(
   client: TelerApiClient,
   command: ResourceCommand
 ): Promise<string | undefined> {
-  const reference = command.projectRef
-  if (!reference || PROJECT_ID.test(reference)) return reference
-  return (await resolveProject(client, await organizationId(client, command), reference)).id
+  return resolveProjectReference(client, command.projectRef, () => organizationId(client, command))
 }
 
 async function runSkill(client: TelerApiClient, output: Output, command: ResourceCommand) {

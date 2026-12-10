@@ -60,7 +60,8 @@ describe('dashboard refresh settings', () => {
         const result = await run([...argv, '--refresh-interval', setting], echo)
         expect(result.exitCode).toBe(2)
         expect(result.bodies).toEqual([])
-        expect(result.stderr).toContain('manual|on_change|15m|30m|1h|4h|5h|1d')
+        expect(result.stderr).toContain('Invalid --refresh-interval')
+        expect(result.stderr).toContain('"manual"|"on_change"|"15m"|"30m"|"1h"|"4h"|"5h"|"1d"')
       }
     }
   })

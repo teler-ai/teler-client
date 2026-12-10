@@ -16,7 +16,11 @@ import {
   type FileSchedule,
   type SpendQuote,
 } from './code-file-contract'
-import { declarationFor, takeDeclarationFlags } from './code-file-declaration'
+import {
+  declarationFor,
+  resolveDeclarationProject,
+  takeDeclarationFlags,
+} from './code-file-declaration'
 import { showLatest } from './file-schedule-latest'
 import { parseControlInput } from './control-args'
 import { CommandError, UsageError } from './errors'
@@ -116,9 +120,13 @@ async function create(client: TelerApiClient, output: Output, args: string[]) {
       dayOfWeek: dayOfWeek === undefined ? undefined : Number(dayOfWeek),
       dayOfMonth: dayOfMonth === undefined ? undefined : Number(dayOfMonth),
     },
-    'schedule cadence; use daily, weekly with --day-of-week, or monthly with --day-of-month'
+    'schedule cadence',
+    {
+      flags: { frequency: '--frequency', dayOfWeek: '--day-of-week', dayOfMonth: '--day-of-month' },
+      hint: 'use daily, weekly with --day-of-week, or monthly with --day-of-month',
+    }
   )
-  const flags = takeDeclarationFlags(args)
+  const named = takeDeclarationFlags(args)
   assertNoFlags(args)
   if (
     args.length !== 1 ||
@@ -135,6 +143,7 @@ async function create(client: TelerApiClient, output: Output, args: string[]) {
       ? { timeUtc: parseControlInput(timeSchema, timeUtc, '--time-utc') }
       : { time: parseControlInput(timeSchema, time, '--time'), timezone }
   const organizationId = await resolveCliOrganizationId(client, organizationOption)
+  const flags = await resolveDeclarationProject(client, organizationId, named)
   const query = new URLSearchParams({ organizationId })
   const descriptor = await client.json(
     `/api/files/${fileId}/content-descriptor?${query}`,

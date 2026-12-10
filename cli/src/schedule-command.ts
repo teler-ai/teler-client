@@ -6,6 +6,7 @@ import { emitJson, resolveOrganizationId } from './command-output'
 import { parseControlInput } from './control-args'
 import { takeApprovedCapabilities, withApprovalGuidance } from './capability-approval'
 import { UsageError } from './errors'
+import { lazy, resolveProjectReference } from './project-reference'
 import { runFileScheduleCommand } from './file-schedule-command'
 import {
   createScheduleSchema,
@@ -59,6 +60,19 @@ const SCHEDULE_APPROVAL = {
   denied: ['SCHEDULE_CAPABILITY_DENIED', 'Your Agent Access settings deny what this Agent needs'],
 } as const
 
+const DEFINITION_FLAGS = {
+  agentId: '--agent',
+  frequency: '--frequency',
+  timeUtc: '--time-utc',
+  time: '--time',
+  timezone: '--timezone',
+  dayOfWeek: '--day-of-week',
+  dayOfMonth: '--day-of-month',
+  prompt: '--prompt',
+  deliveryMethod: '--delivery',
+  approvedCapabilities: '--approve',
+}
+
 function definitionOptions(args: string[]) {
   const dayOfWeek = takeOption(args, '--day-of-week')
   const dayOfMonth = takeOption(args, '--day-of-month')
@@ -66,7 +80,7 @@ function definitionOptions(args: string[]) {
   const clearPrompt = takeFlag(args, '--clear-prompt')
   if (prompt !== undefined && clearPrompt) throw new UsageError('Use --prompt or --clear-prompt')
   return {
-    projectId: takeOption(args, '--project'),
+    project: takeOption(args, '--project'),
     frequency: takeOption(args, '--frequency'),
     timeUtc: takeOption(args, '--time-utc'),
     time: takeOption(args, '--time'),
@@ -78,6 +92,22 @@ function definitionOptions(args: string[]) {
   }
 }
 
+async function updateInput(client: TelerApiClient, args: string[]) {
+  const { project, ...definition } = definitionOptions(args)
+  const projectId = await resolveProjectReference(client, project, () =>
+    resolveOrganizationId(client)
+  )
+  return parseControlInput(
+    updateScheduleSchema,
+    { ...definition, projectId },
+    'schedule update options',
+    {
+      flags: DEFINITION_FLAGS,
+      hint: '--time-utc replaces --time and --timezone',
+    }
+  )
+}
+
 export async function runScheduleCommand(
   client: TelerApiClient,
   output: Output,
@@ -86,22 +116,30 @@ export async function runScheduleCommand(
 ): Promise<void> {
   if (action === 'file') return await runFileScheduleCommand(client, output, args.shift(), args)
   if (action === 'create') {
+    const { project, ...definition } = definitionOptions(args)
+    const organizationOption = takeOption(args, '--org')
+    const organization = lazy(() => resolveOrganizationId(client, organizationOption))
     const input = parseControlInput(
       createScheduleSchema,
       {
-        ...definitionOptions(args),
+        ...definition,
+        projectId: await resolveProjectReference(client, project, organization),
         agentId: takeOption(args, '--agent'),
-        organizationId: takeOption(args, '--org'),
+        organizationId: organizationOption,
         approvedCapabilities: takeApprovedCapabilities(args),
       },
-      'schedule create options; use daily, weekly with --day-of-week, or monthly with --day-of-month, at --time-utc <HH:MM> or --time <HH:MM> --timezone <zone>'
+      'schedule create options',
+      {
+        flags: DEFINITION_FLAGS,
+        hint: 'use daily, weekly with --day-of-week, or monthly with --day-of-month, at --time-utc <HH:MM> or --time <HH:MM> --timezone <zone>',
+      }
     )
     assertNoFlags(args)
     if (args.length)
       throw new UsageError(
         'Usage: teler schedule create --agent <id> --frequency <cadence> (--time-utc <HH:MM> | --time <HH:MM> --timezone <zone>) [options]'
       )
-    const organizationId = await resolveOrganizationId(client, input.organizationId)
+    const organizationId = await organization()
     const result = await withApprovalGuidance(
       { ...SCHEDULE_APPROVAL, command: 'teler schedule create' },
       () =>
@@ -146,14 +184,9 @@ export async function runScheduleCommand(
     return
   }
   if (action === 'update' || action === 'pause' || action === 'resume') {
+    // An update names no organization: a slug is looked up among the active organization's projects.
     const input =
-      action === 'update'
-        ? parseControlInput(
-            updateScheduleSchema,
-            definitionOptions(args),
-            'schedule update options; --time-utc replaces --time and --timezone'
-          )
-        : { isPaused: action === 'pause' }
+      action === 'update' ? await updateInput(client, args) : { isPaused: action === 'pause' }
     assertNoFlags(args)
     if (args.length !== 1) throw new UsageError(`Usage: teler schedule ${action} <id> [options]`)
     const id = parseControlInput(scheduleIdSchema, args[0], 'schedule ID')

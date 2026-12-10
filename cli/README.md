@@ -171,8 +171,10 @@ older tasks beyond the chat's latest message page requires a server supporting
 this exact-message filter.
 `--metadata-only` omits content and never fetches the final message.
 `send --new` starts the chat in the organization's default project, or in the project
-`--project <project-id>` names (`teler project list` shows the IDs; Teler refuses a project you
-cannot see with `PROJECT_NOT_FOUND`).
+`--project <project-id-or-slug>` names (`teler project list --json` shows the IDs and slugs; Teler
+refuses a project you cannot see with `PROJECT_NOT_FOUND`). Every `--project` takes a project's ID
+or its slug; a slug is looked up among the organization's projects (`--org`, or the active one), and
+an ID is used as given.
 
 Human output appends missing text. When the final answer replaces the streamed
 text, a terminal erases the streamed text if it is still all on screen; otherwise,
@@ -286,7 +288,7 @@ teler agent apply-skipped <run-id> <n> --json
 `agent run` starts an Agent now, as Run now in the app does, and costs credits
 the same way. It needs `--idempotency-key <key>` (16 to 128 characters): the
 same key sent again starts nothing new, so retry a lost answer with the same
-key. It takes `--project <id>`, the project the run works in (without it, the
+key. It takes `--project <id|slug>`, the project the run works in (without it, the
 run sees no project's tables), and `--approve <capability,...>` for what the
 Agent asks for. After it reads data, a run started this way skips anything that
 would need someone's approval, saving a File or table included, because what it
@@ -832,6 +834,9 @@ teler sync confirm-deletes <registration-id> [--count <n>]
 teler sync remove <registration-id>
 teler sync stop
 ```
+
+`--project` takes a project's ID or slug; the registration keeps the ID. A `--dry-run` preview
+signs in to nothing, so it needs the ID.
 
 The first registration starts one detached daemon for your OS user; subsequent
 folders share it. Synced files belong to the organization's default project, or

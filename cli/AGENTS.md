@@ -96,6 +96,11 @@ setup`'s copies; it never replaces or removes a folder it did not write, even wi
   authenticated member's preset through the normal revision-checked API and
   preserves chat overrides. Teler refuses a CLI change that loosens it (403
   `TELER_CLI_POLICY_CHANGE_DENIED`); the CLI prints its own message and hint for it.
+- Project references: every `--project` takes a project ID or slug through
+  `resolveProjectReference` (`src/project-reference.ts`): an ID passes through without a request, a
+  slug is looked up with `resolveProject` in the organization's projects (the active one for a
+  command with no `--org`). Option errors come from `parseControlInput` (`src/control-args.ts`),
+  which names the failing option, passed a field-to-flag map, and never the rejected value.
 - Errors: `--json` failures are `{"error":{"code","message",...,"hint"}}`. The CLI's
   own hint for a code, reason or status wins; a refusal's plain-text `hint` fills in
   or replaces the generic plan hint (`src/errors.ts`, `src/api.ts`).

@@ -21,7 +21,7 @@ const RUN_FLAGS = {
   capabilities: '--capabilities',
 }
 const SUBMIT =
-  '--project <id> --max-credits <amount> --idempotency-key <key> [--chat <id>] [--org <id>] [--execution-timeout <seconds>] [--capabilities <capability,...>] [--wait [--timeout <seconds>]] [--json]'
+  '--project <id|slug> --max-credits <amount> --idempotency-key <key> [--chat <id>] [--org <id>] [--execution-timeout <seconds>] [--capabilities <capability,...>] [--wait [--timeout <seconds>]] [--json]'
 const RUN_SELECTION = {
   inputSchema: runSelectionInputJsonSchema,
   flags: { id: '<run-id>', organizationId: '--org' },
@@ -94,7 +94,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'data.list',
-    'data list --project <id> [--query <text>] [--source-type document|connector] [--limit <n>] [--offset <n> | --all] [--org <id>] [--json]',
+    'data list --project <id|slug> [--query <text>] [--source-type document|connector] [--limit <n>] [--offset <n> | --all] [--org <id>] [--json]',
     "List a project's tables with queryability and source metadata; page with --offset or read every page with --all. --source-type keeps uploaded (document) or synced (connector) tables.",
     {
       inputSchema: listDataTablesInputJsonSchema,
@@ -103,7 +103,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'data.describe',
-    'data describe <ref> --project <id> [--limit <n>] [--offset <n>] [--org <id>] [--json]',
+    'data describe <ref> --project <id|slug> [--limit <n>] [--offset <n>] [--org <id>] [--json]',
     'List the columns of one queryable table.',
     { inputSchema: describeDataTableInputJsonSchema, flags: { ...DATA_PAGE, ref: '<ref>' } }
   ),
@@ -200,7 +200,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'send',
-    'send (--chat <chat-id-or-url> | --new [--project <id>]) [--org <id>] [--model-set lite|pro] [--title <title>] [--wait] [--timeout <seconds>] [--json] [--metadata-only] "message"',
+    'send (--chat <chat-id-or-url> | --new [--project <id|slug>]) [--org <id>] [--model-set lite|pro] [--title <title>] [--wait] [--timeout <seconds>] [--json] [--metadata-only] "message"',
     "Ask Teler's analyst agent in a new or existing chat; with --wait, stream the turn and its final answer as NDJSON."
   ),
   command(
@@ -283,7 +283,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'upload',
-    'upload <local-file> [--org <id>] [--to <path>] [--scope personal|organization] [--project <id>] [--wait] [--timeout <seconds>] [--json]',
+    'upload <local-file> [--org <id>] [--to <path>] [--scope personal|organization] [--project <id|slug>] [--wait] [--timeout <seconds>] [--json]',
     'Upload a local file for Teler to process into tables or documents; --wait waits for processing.'
   ),
   command(
@@ -298,7 +298,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'sync',
-    'sync <folder> --to <remote-path> [--org <id>] [--project <id>] [--mirror|--no-mirror] [--once] [--dry-run] [--json]',
+    'sync <folder> --to <remote-path> [--org <id>] [--project <id|slug>] [--mirror|--no-mirror] [--once] [--dry-run] [--json]',
     'Keep uploading a local folder to a Teler Files path, in the background or once; --mirror also trashes the Files of deleted local files.'
   ),
   command('sync.list', 'sync list [--json]', 'List the folders registered for sync.'),

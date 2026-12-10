@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { lstat, realpath, unlink } from 'node:fs/promises'
 import { join, posix } from 'node:path'
-import type { FetchLike } from './api'
+import { TelerApiClient, type FetchLike } from './api'
 import { authStatus } from './auth'
 import { assertNoFlags, takeFlag, takeOption } from './command-args'
 import type { Output } from './chats'
@@ -11,6 +11,8 @@ import {
   type CredentialStore,
 } from './credentials'
 import { UsageError } from './errors'
+import { assertProjectReference, resolveProjectReference } from './project-reference'
+import { PROJECT_ID } from './skill-project'
 import { runSyncWorker, startSyncDaemon, syncDirectory } from './sync-daemon'
 import {
   assertSyncTrash,
@@ -24,9 +26,6 @@ import { scanFolder } from './sync-scan'
 import { protectedSyncPaths } from './sync-paths'
 import { SyncStore } from './sync-store'
 import { resolveTelerUrl } from './url'
-
-/** A Teler project TypeID; the server checks that the account can see it. */
-const PROJECT_ID = /^prj_[0-9a-hjkmnp-tv-z]{26}$/
 
 interface SyncCommandDeps {
   env: NodeJS.ProcessEnv
@@ -152,7 +151,7 @@ export async function runSyncCommand(
   }
   const destinationRaw = takeOption(args, '--to')
   const organizationOption = takeOption(args, '--org')
-  const projectId = takeOption(args, '--project')
+  const projectReference = takeOption(args, '--project')
   const timeoutRaw = takeOption(args, '--timeout')
   const timeoutMs = timeoutRaw ? Number(timeoutRaw) * 1_000 : 120_000
   if (!Number.isFinite(timeoutMs) || timeoutMs < 1_000 || timeoutMs > 3_600_000)
@@ -164,12 +163,11 @@ export async function runSyncCommand(
   assertNoFlags(args)
   if (!action || args.length || !destinationRaw || (mirrorOn && mirrorOff))
     throw new UsageError(
-      'Usage: teler sync <folder> --to </personal/path|/organization/path> [--org <id>] [--project <id>] [--mirror|--no-mirror] [--once] [--dry-run]'
+      'Usage: teler sync <folder> --to </personal/path|/organization/path> [--org <id>] [--project <id|slug>] [--mirror|--no-mirror] [--once] [--dry-run]'
     )
   // Absent: a rerun keeps the folder's stored setting.
   const mirror = mirrorOn ? true : mirrorOff ? false : undefined
-  if (projectId !== undefined && !PROJECT_ID.test(projectId))
-    throw new UsageError('--project must be a Teler project id (prj_…)')
+  assertProjectReference(projectReference)
   const destination = posix.normalize(destinationRaw).replace(/\/$/, '')
   if (
     !/^\/(personal|organization)(\/|$)/.test(destination) ||
@@ -181,6 +179,12 @@ export async function runSyncCommand(
     throw new UsageError('Sync folder must be a local directory, not a symlink')
   const localPath = await realpath(action)
   if (dryRun) {
+    // A preview signs in to nothing, so it cannot look a slug up.
+    if (projectReference !== undefined && !PROJECT_ID.test(projectReference))
+      throw new UsageError(
+        '--dry-run needs the project ID (prj_…); a slug is looked up when signed in'
+      )
+    const projectId = projectReference
     const scan = await scanFolder(localPath, 0, protectedSyncPaths(deps.env))
     // Reads the folder's existing registrations, without signing in or writing.
     const match = {
@@ -242,21 +246,21 @@ export async function runSyncCommand(
     deps.env
   )
   if (!credential) throw new UsageError('Not authenticated. Run `teler auth login`.')
-  const identity = await authStatus(baseUrl, credential.token, (input, init) =>
+  const timedFetch: FetchLike = (input, init) =>
     (deps.fetch ?? fetch)(input, {
       ...init,
       signal: AbortSignal.any([requestSignal, ...(init?.signal ? [init.signal] : [])]),
     })
-  )
+  const identity = await authStatus(baseUrl, credential.token, timedFetch)
   const organizationId = organizationOption ?? identity.activeOrganizationId
   if (!organizationId) throw new UsageError('No active organization; pass --org <id>')
-  if (mirror)
-    await assertSyncTrash(baseUrl, (input, init) =>
-      (deps.fetch ?? fetch)(input, {
-        ...init,
-        signal: AbortSignal.any([requestSignal, ...(init?.signal ? [init.signal] : [])]),
-      })
-    )
+  // The registration stores the project's ID; only the reference is resolved here.
+  const projectId = await resolveProjectReference(
+    new TelerApiClient(baseUrl, credential.token, timedFetch),
+    projectReference,
+    organizationId
+  )
+  if (mirror) await assertSyncTrash(baseUrl, timedFetch)
   const store = new SyncStore(join(directory, 'sync.db'))
   const registration = store.register({
     localPath,

@@ -6,12 +6,12 @@ import {
   codeFileIdSchema,
   declarationSchema,
   jobNameSchema,
-  projectIdSchema,
   runDeclarationSchema,
   type Declaration,
 } from './code-file-contract'
 import { parseControlInput, parseControlJson } from './control-args'
 import { ApiError, CommandError, UsageError } from './errors'
+import { assertProjectReference, resolveProjectReference } from './project-reference'
 
 type InputSpec =
   { kind: 'table'; name: string; ref: string } | { kind: 'file'; name: string; fileId: string }
@@ -24,6 +24,7 @@ export interface DeclarationFlags {
   inputs: InputSpec[]
   outputs: string[]
   parameters?: Declaration['parameters']
+  /** The project as named: an ID or a slug, until `resolveDeclarationProject` makes it an ID. */
   projectId?: string
   alertRule?: string
 }
@@ -54,31 +55,38 @@ export function takeDeclarationFlags(args: string[]): DeclarationFlags {
   const rawParameters = takeOption(args, '--params')
   const projectId = takeOption(args, '--project')
   const alertRule = takeOption(args, '--alert-rule')
+  assertProjectReference(projectId)
   const parameters =
     rawParameters === undefined
       ? undefined
       : parseControlInput(
           parametersSchema,
           parseControlJson(rawParameters, '--params'),
-          '--params; it must be a JSON object'
+          '--params',
+          { hint: 'it must be a JSON object' }
         )
   return {
     inputs,
     outputs,
     parameters,
-    projectId:
-      projectId === undefined
-        ? undefined
-        : parseControlInput(projectIdSchema, projectId, 'project ID'),
+    projectId,
     alertRule:
       alertRule === undefined
         ? undefined
-        : parseControlInput(
-            alertRuleSchema,
-            alertRule,
-            '--alert-rule; use one line of up to 280 characters'
-          ),
+        : parseControlInput(alertRuleSchema, alertRule, '--alert-rule', {
+            hint: 'use one line of up to 280 characters',
+          }),
   }
+}
+
+/** The flags with `--project` as an ID; a slug is looked up in the organization's projects. */
+export async function resolveDeclarationProject(
+  client: TelerApiClient,
+  organizationId: string,
+  flags: DeclarationFlags
+): Promise<DeclarationFlags> {
+  const projectId = await resolveProjectReference(client, flags.projectId, organizationId)
+  return projectId === flags.projectId ? flags : { ...flags, projectId }
 }
 
 /** Resolves inputs to the bindings a File's contract, a run and a schedule name, in order. */
