@@ -41,8 +41,9 @@ preset they name; `allow-everything` lets agents act without asking, so confirm 
 The CLI narrows it at once (for example `standard` to `ask`). A change that loosens it only asks:
 the result is `pending_approval` with an `approvalUrl`, and nothing changes until the person
 approves it there. Give them the link; `--wait` waits for their decision (with `--json`, the
-`pending_approval` line comes first, then the result). Never try to approve it another way. An older server refuses it with `TELER_CLI_POLICY_CHANGE_DENIED`: tell the person to
-change it in the Teler app.
+`pending_approval` line comes first, then the result). Never try to approve it another way.
+An older server refuses it with `TELER_CLI_POLICY_CHANGE_DENIED`: tell the person to change it
+in the Teler app.
 
 ## Approvals that reach you
 
