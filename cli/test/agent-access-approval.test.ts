@@ -56,6 +56,7 @@ function status(value: string) {
 /** Teler answers a loosening change with HTTP 202: a person approves it in the app. */
 async function run(argv: string[], answers: { patch?: unknown; decision?: string } = {}) {
   const calls: string[] = []
+  const prefer: (string | null)[] = []
   let stdout = ''
   let stderr = ''
   let applied = false
@@ -71,7 +72,10 @@ async function run(argv: string[], answers: { patch?: unknown; decision?: string
       const method = init?.method ?? 'GET'
       const path = new URL(url).pathname
       calls.push(`${method} ${path}`)
-      if (method === 'PATCH') return Response.json(answers.patch ?? pending(), { status: 202 })
+      if (method === 'PATCH') {
+        prefer.push(new Headers(init?.headers).get('Prefer'))
+        return Response.json(answers.patch ?? pending(), { status: 202 })
+      }
       if (path === requestPath) {
         const decision = answers.decision ?? 'pending'
         applied = decision === 'applied'
@@ -80,7 +84,7 @@ async function run(argv: string[], answers: { patch?: unknown; decision?: string
       return Response.json(policyResponse(applied ? 'allow' : 'ask'))
     },
   })
-  return { exitCode, calls, stdout, stderr }
+  return { exitCode, calls, prefer, stdout, stderr }
 }
 
 const loosen = ['agent-access', 'set', '--org', organizationId, '--preset', 'allow-everything']
@@ -94,6 +98,11 @@ describe('a CLI change that waits for approval in the app', () => {
     expect(result.stdout).toBe(
       `Agent Access change is waiting for approval in the Teler app; nothing has changed yet.\nApprove it at ${approvalUrl} before ${expiresAt}.\n`
     )
+  })
+
+  it('tells Teler it can wait for approval, so an older CLI is refused instead', async () => {
+    const result = await run([...loosen, '--yes'])
+    expect(result.prefer).toEqual(['respond-async'])
   })
 
   it('gives automation the request, its deadline and the link', async () => {
@@ -119,6 +128,17 @@ describe('a CLI change that waits for approval in the app', () => {
     ])
     expect(result.stdout).toContain('waiting for approval in the Teler app')
     expect(result.stdout).toContain('allow-everything')
+  })
+
+  it('with --wait --json, gives the link first, then the result', async () => {
+    const result = await run([...loosen, '--yes', '--wait', '--json'], { decision: 'applied' })
+    expect(result.exitCode).toBe(0)
+    const [first, last] = result.stdout
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+    expect(first).toMatchObject({ status: 'pending_approval', requestId, approvalUrl })
+    expect(last.memberPolicy.preset).toBe('allow-everything')
   })
 
   it('with --wait, fails with a code when the request is declined, expired or refused', async () => {
@@ -174,7 +194,59 @@ describe('waiting for a decision', () => {
     })
     expect(decided.status).toBe('declined')
     expect(reads).toEqual([requestPath, requestPath, requestPath])
-    expect(sleeps).toEqual([3_000, 3_000])
+    expect(sleeps).toEqual([3_000, 4_500])
+  })
+
+  it('backs off between reads, up to 15 seconds', async () => {
+    const { api } = client(['pending', 'pending', 'pending', 'pending', 'pending', 'declined'])
+    const sleeps: number[] = []
+    await waitForAgentAccessRequest(api, organizationId, requestId, {
+      intervalMs: 3_000,
+      now: () => new Date(expiresAt).getTime() - 600_000,
+      sleep: async (milliseconds) => {
+        sleeps.push(milliseconds)
+      },
+    })
+    expect(sleeps).toEqual([3_000, 4_500, 6_750, 10_125, 15_000])
+  })
+
+  it('waits through a few transient failures, honouring Retry-After', async () => {
+    const answers: Response[] = [
+      new Response('', { status: 503 }),
+      new Response('', { status: 429, headers: { 'Retry-After': '7' } }),
+      Response.json(status('applied')),
+    ]
+    const api = new TelerApiClient(new URL('https://app.teler.example'), undefined, async () =>
+      answers.shift()!
+    )
+    const sleeps: number[] = []
+    const decided = await waitForAgentAccessRequest(api, organizationId, requestId, {
+      intervalMs: 3_000,
+      sleep: async (milliseconds) => {
+        sleeps.push(milliseconds)
+      },
+    })
+    expect(decided.status).toBe('applied')
+    expect(sleeps).toEqual([6_000, 7_000])
+  })
+
+  it('gives up after repeated transient failures, and at once on any other', async () => {
+    let reads = 0
+    const failing = (status: number) =>
+      new TelerApiClient(new URL('https://app.teler.example'), undefined, async () => {
+        reads += 1
+        return new Response('', { status })
+      })
+    const sleep = async () => {}
+    await expect(
+      waitForAgentAccessRequest(failing(503), organizationId, requestId, { sleep })
+    ).rejects.toMatchObject({ status: 503 })
+    expect(reads).toBe(6)
+    reads = 0
+    await expect(
+      waitForAgentAccessRequest(failing(404), organizationId, requestId, { sleep })
+    ).rejects.toMatchObject({ status: 404 })
+    expect(reads).toBe(1)
   })
 
   it('stops once the deadline is well past, even if Teler still says pending', async () => {

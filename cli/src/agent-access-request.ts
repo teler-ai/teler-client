@@ -66,9 +66,19 @@ export interface WaitOptions {
   now?: () => number
 }
 
+const MAX_INTERVAL_MS = 15_000
+const MAX_TRANSIENT_FAILURES = 5
+// A busy or briefly unreachable Teler; the request is still live, so the wait goes on.
+const TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504])
+
+function transient(failure: unknown): failure is ApiError {
+  return failure instanceof ApiError && TRANSIENT_STATUSES.has(failure.status)
+}
+
 /**
- * Reads the request until a person decides it in the app or its deadline passes. The status is
- * redacted: it says what happened, never the policy.
+ * Reads the request until a person decides it in the app or its deadline passes, backing off
+ * between reads and through a few transient failures. The status is redacted: it says what
+ * happened, never the policy.
  */
 export async function waitForAgentAccessRequest(
   client: TelerApiClient,
@@ -76,15 +86,26 @@ export async function waitForAgentAccessRequest(
   requestId: string,
   options: WaitOptions = {}
 ): Promise<AgentAccessRequestStatus> {
-  const intervalMs = options.intervalMs ?? 3_000
+  let intervalMs = options.intervalMs ?? 3_000
   const sleep = options.sleep ?? ((milliseconds) => Bun.sleep(milliseconds))
   const now = options.now ?? Date.now
+  let failures = 0
   for (;;) {
-    const current = await readAgentAccessRequest(client, organizationId, requestId)
+    let current: AgentAccessRequestStatus
+    try {
+      current = await readAgentAccessRequest(client, organizationId, requestId)
+      failures = 0
+    } catch (failure) {
+      failures += 1
+      if (!transient(failure) || failures > MAX_TRANSIENT_FAILURES) throw failure
+      await sleep(Math.min(MAX_INTERVAL_MS, failure.retryAfterMs ?? intervalMs * 2 ** failures))
+      continue
+    }
     if (current.status !== 'pending') return current
     // One more read after the deadline lets Teler say it expired; a clock far off stops here.
     const left = new Date(current.expiresAt).getTime() - now()
     if (left < -60_000) return current
     await sleep(Math.max(0, Math.min(intervalMs, left + 1_000)))
+    intervalMs = Math.min(MAX_INTERVAL_MS, Math.round(intervalMs * 1.5))
   }
 }

@@ -131,6 +131,8 @@ export async function runAgentAccessCommand(
     const membershipId = result.data.membershipId
     const changed = await client.json(endpoint, z.union([responseSchema, pendingApprovalSchema]), {
       method: 'PATCH',
+      // This CLI can wait for a person's approval (HTTP 202); an older one is refused instead.
+      headers: { Prefer: 'respond-async' },
       body: JSON.stringify({
         scope: 'member',
         expectedRevision: result.data.member.revision,
@@ -142,19 +144,17 @@ export async function runAgentAccessCommand(
       // Teler asks a person to approve it in the app; the CLI never decides it.
       const pending = changed.data.pendingApproval
       const url = approvalUrl(client, pending.approvalPath)
-      if (!wait) {
-        if (output.json)
-          emitJson(output, {
-            status: 'pending_approval',
-            requestId: pending.requestId,
-            scope: pending.scope,
-            expiresAt: pending.expiresAt,
-            approvalUrl: url,
-          })
-        else output.write(pendingLine(pending, url))
-        return
-      }
-      if (!output.json) output.write(pendingLine(pending, url))
+      // Printed before any wait, so the person gets the link while the CLI waits.
+      if (output.json)
+        emitJson(output, {
+          status: 'pending_approval',
+          requestId: pending.requestId,
+          scope: pending.scope,
+          expiresAt: pending.expiresAt,
+          approvalUrl: url,
+        })
+      else output.write(pendingLine(pending, url))
+      if (!wait) return
       const decided = await waitForAgentAccessRequest(client, organizationId, pending.requestId)
       if (decided.status === 'pending')
         throw new CommandError(
