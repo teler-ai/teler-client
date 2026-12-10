@@ -95,10 +95,17 @@ setup`'s copies; it never replaces or removes a folder it did not write, even wi
   optional `--org <id>`. `show` emits policy metadata; `set` changes only the
   authenticated member's preset through the normal revision-checked API and
   preserves chat overrides. Teler answers a change that loosens it with HTTP 202 and a
-  pending approval (`src/agent-access-request.ts`): the CLI prints the app link and exits 0, or
-  with `--wait` reads the redacted request status until a person decides it in the app. The CLI
-  never approves or declines it. Older servers refuse it (403 `TELER_CLI_POLICY_CHANGE_DENIED`);
-  the CLI prints its own message and hint for that.
+  pending approval (`src/agent-access-request.ts`) when the request says `Prefer: respond-async`:
+  the CLI prints the app link and exits 0, or with `--wait` reads the redacted request status
+  until a person decides it in the app. The CLI never approves or declines it. Older servers
+  refuse it (403 `TELER_CLI_POLICY_CHANGE_DENIED`); the CLI prints its own message and hint for
+  that.
+- Project references: every `--project` that names a project (not `agent setup --project <dir>`)
+  takes a project ID or slug through
+  `resolveProjectReference` (`src/project-reference.ts`): an ID passes through without a request, a
+  slug is looked up with `resolveProject` in the organization's projects (the active one for a
+  command with no `--org`). Option errors come from `parseControlInput` (`src/control-args.ts`),
+  which names the failing option, passed a field-to-flag map, and never the rejected value.
 - Errors: `--json` failures are `{"error":{"code","message",...,"hint"}}`. The CLI's
   own hint for a code, reason or status wins; a refusal's plain-text `hint` fills in
   or replaces the generic plan hint (`src/errors.ts`, `src/api.ts`).

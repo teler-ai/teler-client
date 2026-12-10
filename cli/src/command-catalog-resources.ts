@@ -9,7 +9,7 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
   ...(['post', 'dashboard'] as const).flatMap((kind) => [
     command(
       `${kind}.list`,
-      `${kind} list [--org <id>] [--project <id>] [--limit <count>] [--cursor <cursor>] [--json]`,
+      `${kind} list [--org <id>] [--project <id|slug>] [--limit <count>] [--cursor <cursor>] [--json]`,
       `List ${kind}s you can see.`
     ),
     command(
@@ -116,7 +116,7 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'dashboard.create',
-    'dashboard create (--name <name> [--description <text>] [--project <id>] [--visibility private|organization] [--refresh-interval <setting>] | --file <json-file>) [--org <id>] [--json]',
+    'dashboard create (--name <name> [--description <text>] [--project <id|slug>] [--visibility private|organization] [--refresh-interval <setting>] | --file <json-file>) [--org <id>] [--json]',
     'Create a dashboard by name, or from a JSON file.',
     {
       inputSchema: createDashboardInputJsonSchema,
@@ -188,7 +188,7 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'dashboard.templates',
-    'dashboard templates [--project <id>] [--org <id>] [--json]',
+    'dashboard templates [--project <id|slug>] [--org <id>] [--json]',
     'List dashboard templates.'
   ),
   command(
@@ -203,7 +203,7 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'schedule.create',
-    'schedule create --agent <id> --frequency daily|weekly|monthly (--time-utc <HH:MM> | --time <HH:MM> --timezone <zone>) [--day-of-week <0-6>] [--day-of-month <1-31>] [--org <id>] [--project <id>] [--approve <capability,...>] [--json]',
+    'schedule create --agent <id> --frequency daily|weekly|monthly (--time-utc <HH:MM> | --time <HH:MM> --timezone <zone>) [--day-of-week <0-6>] [--day-of-month <1-31>] [--org <id>] [--project <id|slug>] [--approve <capability,...>] [--json]',
     'Schedule a Teler Agent to run daily, weekly or monthly at a UTC time, or at a local time in an IANA time zone such as Europe/Madrid.'
   ),
   command(
@@ -218,7 +218,7 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'schedule.update',
-    'schedule update <id> [--project <id>] [--frequency <cadence>] [--time-utc <HH:MM> | --time <HH:MM> | --timezone <zone>] [--json]',
+    'schedule update <id> [--project <id|slug>] [--frequency <cadence>] [--time-utc <HH:MM> | --time <HH:MM> | --timezone <zone>] [--json]',
     'Change only the given fields of a schedule.'
   ),
   command('schedule.pause', 'schedule pause <id> [--json]', 'Pause a schedule.'),
@@ -273,7 +273,7 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'agent.run',
-    'agent run <agent-id> --idempotency-key <key> [--prompt <text>] [--project <id>] [--approve <capability,...>] [--json]',
+    'agent run <agent-id> --idempotency-key <key> [--prompt <text>] [--project <id|slug>] [--approve <capability,...>] [--json]',
     "Run a Teler Agent now; --approve approves what it asks for, and --project picks the project it runs in (without it, it sees no project's tables). After reading data, a run started now skips what would need someone's approval, saving included; only its scheduled runs may still create or update Files and tables then. Costs credits, as in the app; the same key again starts nothing new."
   ),
   command(

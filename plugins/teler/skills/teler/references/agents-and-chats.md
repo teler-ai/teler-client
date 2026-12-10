@@ -14,7 +14,7 @@ teler send --chat <chat-id> --wait --json "Break that down by product."
 - `--wait --json` streams NDJSON. `task.update` events carry partial text; the `task.result`
   event holds the final answer, which replaces the streamed text (do not append it).
 - `--model-set lite|pro` picks a lighter or stronger model set; `--title` names a new chat, and
-  `--project <project-id>` starts it in that project (the default project otherwise).
+  `--project <project-id-or-slug>` starts it in that project (the default project otherwise).
 - `teler steer <chat-id> "<guidance>"` adds guidance to a turn that is still running.
 - `teler task watch <chat-id> <task-id> --json` follows a turn you started earlier.
 
@@ -85,7 +85,7 @@ act for the person: do them when they ask. A spend cap lets the Agent approve sp
 it also needs the amount: tell them the monthly credits and add `--yes` only after they say yes to
 it in the conversation.
 
-`agent run` sees no project's tables without `--project <project-id>`. After it reads
+`agent run` sees no project's tables without `--project <project-id-or-slug>`. After it reads
 data, a run started this way skips what would need someone's approval, saving included
 (`skippedActions` reason `untrusted`), because what it read could steer it. After a read, only the
 Agent's scheduled runs may still create or update Files and tables, as approved for the schedule;

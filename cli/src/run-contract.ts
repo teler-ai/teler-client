@@ -75,7 +75,12 @@ export const runSubmitInputSchema = z.strictObject({
     .describe('One of your chats in the same project to hold the run; otherwise a new chat.'),
   task: runTaskSchema,
   maximumCredits: credits
-    .refine((value) => creditNano(value) > 0n && creditNano(value) <= 100_000_000_000n)
+    .refine(
+      (value) =>
+        credits.safeParse(value).success &&
+        creditNano(value) > 0n &&
+        creditNano(value) <= 100_000_000_000n
+    )
     .describe('Maximum approved credits, greater than zero and at most 100.'),
   idempotencyKey: z
     .string()

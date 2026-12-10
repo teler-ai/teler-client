@@ -5,7 +5,7 @@ import { ApiError, CommandError, UsageError } from './errors'
 
 const typeIdSuffix = '[0-9a-hjkmnp-tv-z]{26}'
 export const PROJECT_ID = new RegExp(`^prj_${typeIdSuffix}$`)
-const PROJECT_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const PROJECT_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const skillId = z.string().regex(new RegExp(`^skll_${typeIdSuffix}$`))
 const person = z.object({ name: z.string() }).passthrough().nullable().optional()
 

@@ -18,6 +18,7 @@ import {
 } from './code-file-contract'
 import {
   declarationFor,
+  resolveDeclarationProject,
   declaresRun,
   resolveBindings,
   takeDeclarationFlags,
@@ -79,9 +80,9 @@ async function saveCode(client: TelerApiClient, output: Output, args: string[]) 
   const fileOption = takeOption(args, '--file')
   const schemaPath = takeOption(args, '--params-schema')
   const organizationOption = takeOption(args, '--org')
-  const flags = takeDeclarationFlags(args)
+  const named = takeDeclarationFlags(args)
   assertNoFlags(args)
-  if (args.length !== 1 || Boolean(to) === Boolean(fileOption) || declaresRun(flags))
+  if (args.length !== 1 || Boolean(to) === Boolean(fileOption) || declaresRun(named))
     throw new UsageError(
       'Usage: teler files save-code <local.py> (--to <path> | --file <file-id>) [--input <name>=<ref>]... [--params-schema <schema.json>]'
     )
@@ -91,6 +92,7 @@ async function saveCode(client: TelerApiClient, output: Output, args: string[]) 
       ? { type: 'object' }
       : parseControlJson(await readTaskFile(schemaPath, '--params-schema'), '--params-schema')
   const organizationId = await organizationOf(client, organizationOption)
+  const flags = await resolveDeclarationProject(client, organizationId, named)
   const fileId = fileOption && parseControlInput(codeFileIdSchema, fileOption, 'File ID')
   const bindings = await resolveBindings(client, organizationId, flags)
   const current = fileId ? await describe(client, organizationId, fileId) : null
@@ -217,7 +219,7 @@ async function runNow(client: TelerApiClient, output: Output, args: string[]) {
   const maximumCredits = takeOption(args, '--max-credits')
   const key = takeOption(args, '--idempotency-key')
   const waitSeconds = takeWait(args)
-  const flags = takeDeclarationFlags(args)
+  const named = takeDeclarationFlags(args)
   assertNoFlags(args)
   if (args.length !== 1)
     throw new UsageError(
@@ -227,6 +229,7 @@ async function runNow(client: TelerApiClient, output: Output, args: string[]) {
   const credits = parseControlInput(creditsSchema, maximumCredits, '--max-credits')
   const idempotencyKey = parseControlInput(keySchema, key, '--idempotency-key')
   const organizationId = await organizationOf(client, organizationOption)
+  const flags = await resolveDeclarationProject(client, organizationId, named)
   const query = new URLSearchParams({ organizationId })
   const { revisionId } = await describe(client, organizationId, fileId)
   const declaration = await declarationFor(client, organizationId, fileId, flags, 'runNow')

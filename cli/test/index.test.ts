@@ -19,7 +19,7 @@ describe('teler command parser', () => {
         '--org',
         'org_01m2mgs69ge8nvmkdg6924cgg9',
         '--project',
-        'proj_01m2mgs69ge8nvmkdg6924cgg9',
+        'prj_01m2mgs69ge8nvmkdg6924cgg9',
         '--limit',
         '5',
         '--cursor',
@@ -43,7 +43,7 @@ describe('teler command parser', () => {
     expect(url.pathname).toBe('/api/post')
     expect(Object.fromEntries(url.searchParams)).toEqual({
       organizationId: 'org_01m2mgs69ge8nvmkdg6924cgg9',
-      projectIds: 'proj_01m2mgs69ge8nvmkdg6924cgg9',
+      projectIds: 'prj_01m2mgs69ge8nvmkdg6924cgg9',
       limit: '5',
       cursor: 'page-token',
     })

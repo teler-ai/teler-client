@@ -19,15 +19,17 @@ import {
 } from './dashboard-contract'
 import { takeApprovedCapabilities } from './capability-approval'
 import { UsageError } from './errors'
+import { lazy, resolveProjectReference } from './project-reference'
 
 const REFRESH_USAGE = `--refresh-interval ${REFRESH_CHOICES.join('|')}`
+const KEY_FLAGS = { idempotencyKey: '--idempotency-key' }
 const FOLLOW_USAGE =
   'dashboard add-widget <id> --schedule <id> --slot <slot> --chart line|bar|scatter|pie|table|number [--x <column>] [--y <column>] [--color <column>] [--title <title>] [--idempotency-key <key>] [--org <id>] [--json]'
 
 function takeRefreshSetting(args: string[]) {
   const value = takeOption(args, '--refresh-interval')
   if (value === undefined) return undefined
-  return parseControlInput(refreshIntervalSchema, value, `refresh setting; use ${REFRESH_USAGE}`)
+  return parseControlInput(refreshIntervalSchema, value, '--refresh-interval')
 }
 
 /** When a dashboard refreshes, in words. */
@@ -45,21 +47,36 @@ export async function runDashboardCommand(
 ): Promise<void> {
   if (action === 'create') {
     const refreshInterval = takeRefreshSetting(args)
+    const organizationOption = takeOption(args, '--org')
+    const organization = lazy(() => resolveOrganizationId(client, organizationOption))
+    const projectId = await resolveProjectReference(
+      client,
+      takeOption(args, '--project'),
+      organization
+    )
     const input = parseControlInput(
       createDashboardSchema,
       {
-        organizationId: takeOption(args, '--org'),
-        projectId: takeOption(args, '--project'),
+        organizationId: organizationOption,
+        projectId,
         name: takeOption(args, '--name'),
         description: takeOption(args, '--description'),
         visibility: takeOption(args, '--visibility'),
         refreshInterval,
       },
-      'dashboard create options'
+      'dashboard create options',
+      {
+        flags: {
+          name: '--name',
+          description: '--description',
+          visibility: '--visibility',
+          refreshInterval: '--refresh-interval',
+        },
+      }
     )
     assertNoFlags(args)
     if (args.length) throw new UsageError('Usage: teler dashboard create --name <name> [options]')
-    const organizationId = await resolveOrganizationId(client, input.organizationId)
+    const organizationId = await organization()
     const result = await client.json('/api/dashboard', dashboardMutationResponseSchema, {
       method: 'POST',
       body: JSON.stringify({ ...input, organizationId }),
@@ -81,7 +98,19 @@ export async function runDashboardCommand(
         title: takeOption(args, '--title'),
         idempotencyKey: takeOption(args, '--idempotency-key'),
       },
-      'dashboard follow options'
+      'dashboard follow options',
+      {
+        flags: {
+          ...KEY_FLAGS,
+          scheduleId: '--schedule',
+          slot: '--slot',
+          chart: '--chart',
+          x: '--x',
+          y: '--y',
+          color: '--color',
+          title: '--title',
+        },
+      }
     )
     const problem = followFieldsProblem(input)
     if (problem) throw new UsageError(problem)
@@ -115,7 +144,8 @@ export async function runDashboardCommand(
         position: parseControlJson(takeOption(args, '--position'), '--position'),
         idempotencyKey: takeOption(args, '--idempotency-key'),
       },
-      'dashboard widget options'
+      'dashboard widget options',
+      { flags: { ...KEY_FLAGS, artifactId: '--artifact', position: '--position' } }
     )
     assertNoFlags(args)
     if (args.length !== 1) throw new UsageError('Usage: teler dashboard add-widget <id> [options]')

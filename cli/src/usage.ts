@@ -17,16 +17,16 @@ Usage:
   teler schema [command] [--json]
   teler project list [--org <id>] [--json]
   teler project create <name> [--description <text>] [--personal] [--if-missing] [--org <id>] [--json]
-  teler data list --project <id> [--query <text>] [--source-type document|connector] [--limit <n>]
+  teler data list --project <id|slug> [--query <text>] [--source-type document|connector] [--limit <n>]
              [--offset <n> | --all] [--org <id>] [--json]
-  teler data describe <ref> --project <id> [--limit <n>] [--offset <n>] [--org <id>] [--json]
-  teler run python --file <code.py> --project <id> --max-credits <amount> --idempotency-key <key>
+  teler data describe <ref> --project <id|slug> [--limit <n>] [--offset <n>] [--org <id>] [--json]
+  teler run python --file <code.py> --project <id|slug> --max-credits <amount> --idempotency-key <key>
              [--chat <id>] [--org <id>] [--execution-timeout <seconds>] [--capabilities <capability,...>]
              [--wait --timeout <seconds>] [--json]
-  teler data query --file <query.sql> --project <id> --max-credits <amount> --idempotency-key <key>
+  teler data query --file <query.sql> --project <id|slug> --max-credits <amount> --idempotency-key <key>
              [--row-limit <n>] [--chat <id>] [--org <id>] [--execution-timeout <seconds>]
              [--capabilities <capability,...>] [--wait --timeout <seconds>] [--json]
-  teler artifact create --file <chart.json> --project <id> --max-credits <amount> --idempotency-key <key>
+  teler artifact create --file <chart.json> --project <id|slug> --max-credits <amount> --idempotency-key <key>
              [--chat <id>] [--org <id>] [--execution-timeout <seconds>] [--capabilities <capability,...>]
              [--wait --timeout <seconds>] [--json]
   teler run get|cancel <run-id> [--org <id>] [--json]
@@ -55,7 +55,7 @@ Usage:
   teler chat archive <chat-id-or-url> [--json]
   teler chat delete <chat-id-or-url> --yes [--json]
   chat delete is permanent and cannot be undone; chat archive hides a chat and keeps it.
-  teler sync <folder> --to <remote-path> [--org <id>] [--project <id>] [--mirror|--no-mirror] [--once] [--dry-run] [--json]
+  teler sync <folder> --to <remote-path> [--org <id>] [--project <id|slug>] [--mirror|--no-mirror] [--once] [--dry-run] [--json]
   teler sync list|status|pause|resume|retry|confirm-deletes|remove|stop|daemon [id] [--json]
   teler link pair <code> [--name <name>] [--json]
   teler link [start]
@@ -68,7 +68,7 @@ Usage:
   from Teler (Agent controls › Teler Link), then keep \`teler link\` running, or install it as a
   background service for your user. Teler's tools still run in Teler.
   teler upload <local-file> [--org <id>] [--to <path>] [--scope personal|organization]
-             [--project <id>] [--wait] [--timeout <seconds>] [--json]
+             [--project <id|slug>] [--wait] [--timeout <seconds>] [--json]
   teler upload list [--org <id>] [--status <status>] [--limit <count>] [--json]
   teler upload status <job-id> [--wait] [--timeout <seconds>] [--json]
   teler files list [--path <path>] [--query <text>] [--kind <kind>] [--scope <scope>]
@@ -84,9 +84,9 @@ Usage:
   teler files restore <file-id> [--json]
   teler files trash [--limit <count>] [--offset <count>] [--org <id>] [--json]
   teler files save-code <local.py> (--to <path> | --file <file-id>) [--input <name>=<ref>]...
-             [--params-schema <schema.json>] [--project <id>] [--org <id>] [--json]
+             [--params-schema <schema.json>] [--project <id|slug>] [--org <id>] [--json]
   teler files run <file-id> --max-credits <amount> --idempotency-key <key> [--output <slot>]...
-             [--input <name>=<ref>]... [--params <json>] [--alert-rule <rule>] [--project <id>] [--org <id>]
+             [--input <name>=<ref>]... [--params <json>] [--alert-rule <rule>] [--project <id|slug>] [--org <id>]
              [--wait [--timeout <seconds>]] [--json]
   teler files result <run-id> [--org <id>] [--wait [--timeout <seconds>]] [--json]
   teler files runs [--limit <n>] [--cursor <cursor>] [--org <id>] [--json]
@@ -94,9 +94,9 @@ Usage:
   A code File is a Python script run in Teler's sandbox (paid plans). It reads teler.job.context()['parameters'] and
   teler.job.load_input_bytes(<name>), and writes teler.job.save_json(<slot>, value). --input <name>=<table-ref>
   reads a table in --project; <name>=file:<file-id> reads a json, dataset or model File.
-  teler post list [--org <id>] [--project <id>] [--limit <count>] [--cursor <cursor>] [--json]
+  teler post list [--org <id>] [--project <id|slug>] [--limit <count>] [--cursor <cursor>] [--json]
   teler post get <post-id> [--include metadata|data|both] [--org <id>] [--json]
-  teler dashboard list [--org <id>] [--project <id>] [--limit <count>] [--cursor <cursor>] [--json]
+  teler dashboard list [--org <id>] [--project <id|slug>] [--limit <count>] [--cursor <cursor>] [--json]
   teler dashboard get <dashboard-id> [--include metadata|data|both] [--widget-ids <csv>] [--org <id>] [--json]
   teler post|dashboard create --file <json-file> [--org <id>] [--json]
   teler post|dashboard update <id> --file <json-file> [--org <id>] [--json]
@@ -114,13 +114,13 @@ Usage:
   teler post|dashboard visibility <id> --file <json-file> [--org <id>] [--json]
   teler dashboard shares|share|unshare|public-links|create-public-link|revoke-public-link <id> [options]
   teler dashboard activity|create-post <id> [options]
-  teler dashboard templates [--project <id>] [--org <id>] [--json]
+  teler dashboard templates [--project <id|slug>] [--org <id>] [--json]
   teler dashboard from-template --file <json-file> [--org <id>] [--json]
   teler dashboard template-progress --chat <chat-id> [--org <id>] [--json]
   Template creation queues jobs; poll progress, then add the completed charts and tables with add-widget.
   Resource writes accept --file <json-file>; deletions/revocations require --yes.
   PDF export requires --file <html-request.json> --output <file.pdf>.
-  teler dashboard create --name <name> [--description <text>] [--project <id>] [--visibility private|organization]
+  teler dashboard create --name <name> [--description <text>] [--project <id|slug>] [--visibility private|organization]
              [--refresh-interval <setting>] [--org <id>] [--json]
   teler dashboard add-widget <id> --artifact <id> --position <json> [--idempotency-key <key>] [--json]
   teler dashboard add-widget <id> --schedule <id> --slot <slot> --chart line|bar|scatter|pie|table|number [--x <column>] [--y <column>] [--color <column>] [--title <title>] [--idempotency-key <key>] [--org <id>] [--json]
@@ -133,17 +133,17 @@ Usage:
   teler dashboard approve-refresh <id> [--approve <capability,...>] [--json]
   teler dashboard archive <id> --yes [--json]
   teler schedule create --agent <id> --frequency daily|weekly|monthly (--time-utc <HH:MM> | --time <HH:MM> --timezone <zone>)
-             [--day-of-week <0-6>] [--day-of-month <1-31>] [--org <id>] [--project <id>] [--approve <capability,...>] [--json]
+             [--day-of-week <0-6>] [--day-of-month <1-31>] [--org <id>] [--project <id|slug>] [--approve <capability,...>] [--json]
   teler schedule approve <id> [--approve <capability,...>] [--json]
   teler schedule list [--org <id>] [--json]
   Lists time schedules, event starts (a table update, an Agent finishing, an alert opening) and File schedules.
-  teler schedule update <id> [--project <id>] [--frequency <cadence>] [--time-utc <HH:MM> | --time <HH:MM> | --timezone <zone>] [--json]
+  teler schedule update <id> [--project <id|slug>] [--frequency <cadence>] [--time-utc <HH:MM> | --time <HH:MM> | --timezone <zone>] [--json]
   --time is a wall-clock time in --timezone (an IANA zone such as Europe/Madrid); --time-utc is the same in UTC.
   teler schedule pause|resume|history <id> [--json]
   teler schedule delete <id> --yes [--json]
   teler schedule file create <file-id> --frequency daily|weekly|monthly (--time-utc <HH:MM> | --time <HH:MM> --timezone <zone>)
              --idempotency-key <key> [--day-of-week <0-6>] [--day-of-month <1-31>] [--output <slot>]...
-             [--input <name>=<ref>]... [--params <json>] [--alert-rule <rule>] [--project <id>] [--org <id>] [--json]
+             [--input <name>=<ref>]... [--params <json>] [--alert-rule <rule>] [--project <id|slug>] [--org <id>] [--json]
   teler schedule file quote <id> [--max-run-minutes <minutes>] [--json]
   teler schedule file approve <id> --revision <n> --monthly-credits <amount> --yes [--max-run-minutes <minutes>] [--json]
   teler schedule file show|runs|pause|resume|re-pin <id> [--json]
@@ -154,12 +154,12 @@ Usage:
   teler memory list|get|create|update|delete [options] [--json]
   teler agent  list|get|create|update|delete [options] [--json]
   teler agent  runs [--org <id>] [--agent <id>] [--active] [--limit <count>] [--json]
-  teler agent  run <agent-id> --idempotency-key <key> [--prompt <text>] [--project <id>]
+  teler agent  run <agent-id> --idempotency-key <key> [--prompt <text>] [--project <id|slug>]
              [--approve <capability,...>] [--json]
   teler agent  spend-cap <agent-id> [--monthly-credits <1-1000000> --yes | --none] [--json]
   teler agent  allow-and-rerun <run-id> [--capabilities <capability,...>] [--json]
   teler agent  apply-skipped <run-id> <n> [--json]
-  teler send (--chat <chat-id-or-url> | --new [--project <id>]) [--org <id>] [--model-set lite|pro]
+  teler send (--chat <chat-id-or-url> | --new [--project <id|slug>]) [--org <id>] [--model-set lite|pro]
              [--title <title>] [--wait] [--timeout <seconds>] [--json]
              [--metadata-only] "message"
   teler steer <chat-id-or-url> [--timeout <seconds>] [--json] "message"
