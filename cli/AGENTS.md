@@ -67,6 +67,8 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
 - Uploads and sync: `upload <file>`, `upload list|status`, `sync <folder>` (`--mirror` also
   trashes the Files of deleted local files), `sync list|status|pause|resume|retry|remove|stop|daemon`
   and `sync confirm-deletes <id> [--count <n>]` (approves mirror deletes held for review).
+  `sync retry <id> --conflicts` resets conflicts itself in one immediate write transaction under
+  the worker's lease (`SyncStore.resetConflicts`), and is refused while a worker holds it.
 - Chats: `send`, `steer`, `task watch`, `approval respond`,
   `chat list|show|artifacts|seen|delete`.
 - Attention: `status`, `watch` (events as NDJSON with `--json`), `chat seen`,

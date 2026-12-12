@@ -1,0 +1,352 @@
+import { Database } from 'bun:sqlite'
+import { afterEach, expect, test } from 'bun:test'
+import { createHash } from 'node:crypto'
+import { access, mkdir, mkdtemp, realpath, rm, utimes, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { main } from '../src/index'
+import { syncDirectory } from '../src/sync-paths'
+import { emptySyncFile } from '../src/sync-engine'
+import { SyncStore } from '../src/sync-store'
+import type { SyncFile } from '../src/sync-types'
+
+const ORIGIN = 'https://app.teler.example'
+const roots: string[] = []
+afterEach(async () => {
+  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
+})
+
+/** A canonical temp folder (macOS's /var is a symlink, and sync registers real paths). */
+async function tempRoot() {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'sync-retry-conflicts-')))
+  roots.push(root)
+  return root
+}
+
+function register(store: SyncStore, localPath: string) {
+  return store.register({
+    localPath,
+    origin: ORIGIN,
+    accountId: 'user',
+    organizationId: 'org',
+    destination: '/personal/reports',
+  }).id
+}
+
+/** The CLI's environment; Teler Desktop's setting keeps a successful retry from starting a daemon. */
+function environment(root: string) {
+  return {
+    XDG_STATE_HOME: root,
+    TELER_TOKEN: 'test-token',
+    TELER_URL: ORIGIN,
+    TELER_SYNC_DAEMON: 'managed',
+  }
+}
+
+/**
+ * A Teler where a File at the path rejects the old revision (its table schema changed) until it
+ * is trashed; with no File there, an upload expecting none is accepted. `onStart` runs at each
+ * upload start, before the answer.
+ */
+function server(onStart: (relativePath: string) => void = () => undefined) {
+  const state = { trashed: false, sent: [] as Array<[string, string | null]> }
+  let starts = 0
+  const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input)
+    if (url.pathname === '/api/teler-cli/me')
+      return Response.json({ user: { id: 'user', name: null }, activeOrganizationId: 'org' })
+    if (url.pathname === '/api/uploads/sync') {
+      const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+        relativePath?: string
+        expectedRevision?: string | null
+      }
+      if (!body.relativePath || body.expectedRevision === undefined)
+        throw new Error('The sync start did not say which file and revision it expects')
+      state.sent.push([body.relativePath, body.expectedRevision])
+      onStart(body.relativePath)
+      const fits = body.expectedRevision === null ? state.trashed : !state.trashed
+      if (!fits || body.expectedRevision === 'old-revision')
+        return Response.json({ error: 'conflict', code: 'SYNC_TARGET_CONFLICT' }, { status: 409 })
+      return Response.json({ jobId: `job-${++starts}`, status: 'processing' })
+    }
+    if (/^\/api\/uploads\/job-\d+$/.test(url.pathname))
+      return Response.json({ status: 'completed' })
+    if (/^\/api\/uploads\/sync\/job-\d+\/commit$/.test(url.pathname))
+      return Response.json({ revision: 'new-revision', documentIds: ['document'] })
+    throw new Error(`Unexpected request ${url.pathname}`)
+  }
+  return { fetch, state }
+}
+
+async function writeSynced(folder: string, name: string, content: string) {
+  await writeFile(join(folder, name), content)
+  await utimes(join(folder, name), new Date(0), new Date(0))
+}
+
+function exists(path: string) {
+  return access(path).then(
+    () => true,
+    () => false
+  )
+}
+
+/** A file synced before whose File in Teler no longer fits it. */
+function conflict(id: string, relativePath: string, patch: Partial<SyncFile> = {}): SyncFile {
+  return {
+    ...emptySyncFile(id, relativePath),
+    hash: 'old-hash',
+    revision: 'old-revision',
+    pendingHash: 'new-hash',
+    status: 'conflict',
+    error: 'SYNC_INCOMPATIBLE_SCHEMA',
+    ...patch,
+  }
+}
+
+test('sync retry --conflicts uploads as a new File: a conflict again while a File is there, ready once it is trashed', async () => {
+  const root = await tempRoot()
+  const source = join(root, 'source')
+  await mkdir(source)
+  const content = 'a,b\n1,2\n'
+  await writeSynced(source, 'data.csv', content)
+  const env = environment(root)
+  const { fetch, state } = server()
+  const deps = { env, fetch, writeOut: () => undefined, writeErr: () => undefined }
+
+  // The file was synced before; its new columns no longer fit the File in Teler.
+  const store = new SyncStore(join(syncDirectory(env), 'sync.db'))
+  const id = register(store, source)
+  store.saveFile(
+    conflict(id, 'data.csv', { pendingHash: createHash('sha256').update(content).digest('hex') })
+  )
+  store.close()
+  const sync = ['sync', source, '--to', '/personal/reports', '--once', '--timeout', '20', '--json']
+
+  // A conflict is never uploaded again by itself, nor by --failed.
+  expect(await main(['sync', 'retry', id, '--failed', '--json'], deps)).toBe(0)
+  expect(await main(sync, deps)).not.toBe(0)
+  expect(state.sent).toEqual([])
+
+  // While the File is still there, --conflicts never replaces it: the file stays a conflict.
+  expect(await main(['sync', 'retry', id, '--conflicts', '--json'], deps)).toBe(0)
+  expect(await main(sync, deps)).not.toBe(0)
+  expect(state.sent).toEqual([['data.csv', null]])
+  const between = new SyncStore(join(syncDirectory(env), 'sync.db'))
+  expect(between.files(id)).toMatchObject([
+    { relativePath: 'data.csv', status: 'conflict', revision: null },
+  ])
+  between.close()
+
+  state.trashed = true
+  expect(await main(['sync', 'retry', id, '--conflicts', '--json'], deps)).toBe(0)
+  expect(await main(sync, deps)).toBe(0)
+  expect(state.sent).toEqual([
+    ['data.csv', null],
+    ['data.csv', null],
+  ])
+  const after = new SyncStore(join(syncDirectory(env), 'sync.db'))
+  expect(after.files(id)).toMatchObject([
+    { relativePath: 'data.csv', status: 'ready', revision: 'new-revision', error: null },
+  ])
+  after.close()
+})
+
+test('sync retry --conflicts is refused while a sync worker holds the lease, and changes nothing', async () => {
+  const root = await tempRoot()
+  const env = environment(root)
+  const database = join(syncDirectory(env), 'sync.db')
+  const snapshot = join(root, 'old-snapshot')
+  await writeFile(snapshot, 'a,b\n1,2\n')
+  const store = new SyncStore(database)
+  const id = register(store, join(root, 'source'))
+  const conflicted = conflict(id, 'data.csv', { snapshotPath: snapshot })
+  const waiting = { ...emptySyncFile(id, 'later.csv'), status: 'retrying', retryAt: 1e15 }
+  store.saveFile(conflicted)
+  store.saveFile(waiting)
+  // The daemon, `sync --once` or Teler Desktop's worker.
+  expect(store.acquire('worker')).toBe(true)
+  let out = ''
+  let err = ''
+  const deps = {
+    env,
+    fetch: async () => Response.json({}),
+    writeOut: (text: string) => void (out += text),
+    writeErr: (text: string) => void (err += text),
+  }
+
+  expect(await main(['sync', 'retry', id, '--conflicts', '--json'], deps)).not.toBe(0)
+  expect(JSON.parse(out || err)).toMatchObject({
+    error: { code: 'SYNC_WORKER_RUNNING', hint: expect.stringContaining('teler sync stop') },
+  })
+  out = ''
+  err = ''
+  expect(await main(['sync', 'retry', id, '--conflicts'], deps)).not.toBe(0)
+  expect(err).toContain('A sync worker is running')
+  expect(store.files(id)).toEqual([conflicted, waiting])
+  expect(await exists(snapshot)).toBe(true)
+  expect(store.owns('worker')).toBe(true)
+
+  // Once the worker stops, the reset applies and frees the old snapshot.
+  store.release('worker')
+  expect(await main(['sync', 'retry', id, '--conflicts', '--json'], deps)).toBe(0)
+  expect(store.files(id)).toMatchObject([
+    { relativePath: 'data.csv', status: 'pending', revision: null, snapshotPath: null },
+    { relativePath: 'later.csv', status: 'retrying', retryAt: 0 },
+  ])
+  expect(await exists(snapshot)).toBe(false)
+  expect(store.running()).toBe(false)
+  store.close()
+})
+
+test('a pass in flight refuses the reset, so it never resets under a running pass', async () => {
+  const root = await tempRoot()
+  const source = join(root, 'source')
+  await mkdir(source)
+  // Changed locally since it conflicted, so the pass uploads it again with its old revision.
+  await writeSynced(source, 'data.csv', 'a,b\n1,2\n')
+  const env = environment(root)
+  const database = join(syncDirectory(env), 'sync.db')
+  const store = new SyncStore(database)
+  const id = register(store, source)
+  store.saveFile(conflict(id, 'data.csv', { pendingHash: 'an-older-local-hash' }))
+  store.close()
+  const refusals: Array<string[] | null> = []
+  const { fetch, state } = server(() => {
+    // `teler sync retry --conflicts` from another terminal while the pass uploads.
+    const other = new SyncStore(database)
+    refusals.push(other.resetConflicts(id))
+    other.close()
+  })
+  const deps = { env, fetch, writeOut: () => undefined, writeErr: () => undefined }
+  const sync = ['sync', source, '--to', '/personal/reports', '--once', '--timeout', '20', '--json']
+
+  await main(sync, deps)
+
+  expect(refusals).toEqual([null])
+  expect(state.sent).toEqual([['data.csv', 'old-revision']])
+  const after = new SyncStore(database)
+  // The pass's own outcome stands; nothing was reset underneath it.
+  expect(after.files(id)).toMatchObject([
+    { relativePath: 'data.csv', status: 'conflict', revision: 'old-revision', hash: 'old-hash' },
+  ])
+  expect(after.running()).toBe(false)
+  after.close()
+
+  // After the pass, the same request resets it and the next pass uploads it as new.
+  state.trashed = true
+  expect(await main(['sync', 'retry', id, '--conflicts', '--json'], deps)).toBe(0)
+  expect(await main(sync, deps)).toBe(0)
+  expect(state.sent.at(-1)).toEqual(['data.csv', null])
+})
+
+test('the reset is one immediate write transaction: no other connection sees or writes half of it', async () => {
+  const root = await tempRoot()
+  const database = join(root, 'sync.db')
+  const store = new SyncStore(database)
+  const id = register(store, join(root, 'source'))
+  store.saveFile(conflict(id, 'a.csv'))
+  store.saveFile(conflict(id, 'b.csv'))
+  // A worker's connection, which gives up at once instead of waiting for the lock.
+  const worker = new Database(database)
+  worker.exec('PRAGMA busy_timeout=0')
+  const statuses = () =>
+    worker
+      .query<{ value: string }, []>('SELECT value FROM files ORDER BY path')
+      .all()
+      .map((row) => (JSON.parse(row.value) as SyncFile).status)
+  const seen: Array<{ statuses: string[]; lease: unknown; write: boolean }> = []
+  const save = store.saveFile.bind(store)
+  store.saveFile = (file) => {
+    save(file)
+    let write = true
+    try {
+      worker.exec('BEGIN IMMEDIATE')
+      worker.exec('ROLLBACK')
+    } catch {
+      write = false
+    }
+    seen.push({
+      statuses: statuses(),
+      lease: worker.query('SELECT owner FROM lease').get(),
+      write,
+    })
+  }
+
+  expect(store.resetConflicts(id)).toEqual([])
+
+  // Midway, the other connection still reads both conflicts and cannot start a write.
+  expect(seen).toEqual([
+    { statuses: ['conflict', 'conflict'], lease: null, write: false },
+    { statuses: ['conflict', 'conflict'], lease: null, write: false },
+  ])
+  expect(statuses()).toEqual(['pending', 'pending'])
+  expect(worker.query('SELECT owner FROM lease').get()).toBeNull()
+  worker.close()
+  store.close()
+})
+
+test('a reset that fails partway changes nothing and leaves the lease free', async () => {
+  const root = await tempRoot()
+  const database = join(root, 'sync.db')
+  const store = new SyncStore(database)
+  const id = register(store, join(root, 'source'))
+  const first = conflict(id, 'a.csv')
+  const second = conflict(id, 'b.csv')
+  store.saveFile(first)
+  store.saveFile(second)
+  const raw = new Database(database)
+  raw.exec(`CREATE TRIGGER refuse_b BEFORE INSERT ON files WHEN NEW.path='b.csv'
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END`)
+  raw.close()
+
+  expect(() => store.resetConflicts(id)).toThrow('disk full')
+
+  expect(store.files(id)).toEqual([first, second])
+  expect(store.running()).toBe(false)
+  expect(store.acquire('worker')).toBe(true)
+  store.close()
+})
+
+test('the reset forgets only conflicts and their old revision, and returns their snapshots', async () => {
+  const root = await tempRoot()
+  const store = new SyncStore(join(root, 'sync.db'))
+  const id = register(store, join(root, 'source'))
+  const conflicted = conflict(id, 'edited.csv', {
+    requestId: 'request',
+    jobId: 'job',
+    snapshotPath: join(root, 'old-snapshot'),
+    attempts: 3,
+  })
+  const failed = { ...emptySyncFile(id, 'report.csv'), pendingHash: 'hash', status: 'failed' }
+  const ready = {
+    ...emptySyncFile(id, 'kept.csv'),
+    hash: 'hash',
+    revision: 'revision',
+    status: 'ready',
+  }
+  store.saveFile(conflicted)
+  store.saveFile(failed)
+  store.saveFile(ready)
+
+  expect(store.resetConflicts(id)).toEqual([join(root, 'old-snapshot')])
+
+  const files = new Map(store.files(id).map((file) => [file.relativePath, file]))
+  expect(files.get('edited.csv')).toEqual({
+    ...conflicted,
+    hash: null,
+    revision: null,
+    pendingHash: null,
+    requestId: null,
+    jobId: null,
+    snapshotPath: null,
+    status: 'pending',
+    attempts: 0,
+    retryAt: 0,
+    error: null,
+  })
+  expect(files.get('report.csv')).toEqual(failed)
+  expect(files.get('kept.csv')).toEqual(ready)
+  // Nothing is left over for a later pass to apply.
+  expect(store.get(id)).not.toHaveProperty('resetConflicts')
+  store.close()
+})

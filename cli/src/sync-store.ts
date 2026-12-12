@@ -198,6 +198,44 @@ export class SyncStore {
       }
     })()
   }
+  /**
+   * `sync retry --conflicts`: each conflicted file forgets its synced hash and revision, so the
+   * next pass uploads it expecting no File at its path: a new File once the old one is out of the
+   * way, and a conflict again while a File is still there. Nothing is ever replaced.
+   *
+   * It runs in one immediate write transaction that takes the worker's lease, so no pass runs
+   * during the reset and no other connection sees half of it. Returns the snapshots the reset
+   * files no longer use, for the caller to delete, or `null` without changing anything while a
+   * worker (the daemon, `sync --once` or Teler Desktop's) holds the lease.
+   */
+  resetConflicts(id: string): string[] | null {
+    const owner = `retry:${randomUUID()}`
+    return this.db
+      .transaction(() => {
+        if (!this.acquire(owner)) return null
+        const released: string[] = []
+        for (const file of this.files(id)) {
+          if (file.status !== 'conflict') continue
+          if (file.snapshotPath) released.push(file.snapshotPath)
+          this.saveFile({
+            ...file,
+            hash: null,
+            revision: null,
+            pendingHash: null,
+            requestId: null,
+            jobId: null,
+            snapshotPath: null,
+            status: 'pending',
+            attempts: 0,
+            retryAt: 0,
+            error: null,
+          })
+        }
+        this.release(owner)
+        return released
+      })
+      .immediate()
+  }
   /** A newly started worker may hold a renewed credential: retry authentication failures now. */
   clearAuthenticationBackoff() {
     for (const registration of this.list())
