@@ -67,8 +67,10 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
 - Uploads and sync: `upload <file>`, `upload list|status`, `sync <folder>` (`--mirror` also
   trashes the Files of deleted local files), `sync list|status|pause|resume|retry|remove|stop|daemon`
   and `sync confirm-deletes <id> [--count <n>]` (approves mirror deletes held for review).
-  `sync retry <id> --conflicts` resets conflicts itself in one immediate write transaction under
-  the worker's lease (`SyncStore.resetConflicts`), and is refused while a worker holds it.
+  `sync retry <id> --conflicts` (folders the CLI syncs, not Teler Desktop's own sync state) resets
+  conflicts and the rest of the retry in one immediate write transaction under the worker's lease
+  (`SyncStore.resetConflicts`), and is refused while a worker holds it. A connection that holds
+  the lease writes only while it still holds it (`SyncLeaseLost`), checked in each write.
 - Chats: `send`, `steer`, `task watch`, `approval respond`,
   `chat list|show|artifacts|seen|delete`.
 - Attention: `status`, `watch` (events as NDJSON with `--json`), `chat seen`,

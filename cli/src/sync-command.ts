@@ -89,8 +89,8 @@ export async function runSyncCommand(
         const id = args[0] ?? ''
         if (!store.get(id)) throw new UsageError('Sync registration not found')
         if (action === 'retry') {
-          if (conflicts) await resetConflicts(store, id)
-          store.retryNow(id, { failed })
+          if (conflicts) await resetConflicts(store, id, failed)
+          else store.retryNow(id, { failed })
         } else if (action === 'confirm-deletes') confirmed = confirmHeldDeletes(store, id, count)
         else if (action === 'remove') {
           const files = store.files(id)
@@ -300,18 +300,18 @@ export async function runSyncCommand(
 }
 
 /**
- * `sync retry --conflicts` resets conflicts itself, under the worker's lease (`resetConflicts`),
- * so it is refused while a worker runs rather than racing a pass. The worker is started again
- * afterwards, like `sync resume`.
+ * `sync retry --conflicts`, for folders the CLI syncs: resets conflicts and the rest of the retry
+ * in one transaction under the worker's lease (`resetConflicts`), so it is refused while a worker
+ * runs rather than racing a pass. The worker is started again afterwards, like `sync resume`.
  */
-async function resetConflicts(store: SyncStore, id: string) {
-  const released = store.resetConflicts(id)
+async function resetConflicts(store: SyncStore, id: string, failed: boolean) {
+  const released = store.resetConflicts(id, { failed })
   if (!released)
     throw new CommandError(
       'SYNC_WORKER_RUNNING',
       'A sync worker is running; conflicts were not reset.',
-      `Stop it with \`teler sync stop\` (or quit Teler Desktop), then run \`teler sync retry ${id} --conflicts\` again.`
+      `Stop it with \`teler sync stop\`, then run \`teler sync retry ${id} --conflicts\` again.`
     )
-  // The reset rows no longer name these snapshots, so a pass that starts now never reads them.
+  // Only after the commit: the reset rows no longer name these snapshots.
   for (const snapshot of released) await unlink(snapshot).catch(() => undefined)
 }

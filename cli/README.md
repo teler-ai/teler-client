@@ -860,9 +860,11 @@ File. After you move the File in Teler out of the way (trash, rename or move it)
 `sync retry <id> --conflicts` uploads the local file as a new File at its path;
 while a File is still there it stays a conflict. The reset file no longer belongs
 to its old File, so `--mirror` never trashes that File for it. The command resets
-the conflicts itself, so it is refused (`SYNC_WORKER_RUNNING`) while a sync worker
-runs: stop it with `teler sync stop` (or quit Teler Desktop) first; the command
-starts the daemon again afterwards. When
+the conflicts itself, so it is refused (`SYNC_WORKER_RUNNING`) while the CLI's sync
+worker (its daemon or a `sync --once` run) is running: stop it with `teler sync stop`
+first; the command starts the daemon again afterwards. It covers only folders the
+CLI syncs: Teler Desktop keeps its folders in its own sync state, which this command
+does not see. When
 Teler rate-limits uploads (HTTP 429), sync sends no further upload request, not even the
 commit of an upload that already started, until its `Retry-After` has passed
 (`throttledUntil`), because refused requests count against the limit. Credentials stay in the configured credential store;

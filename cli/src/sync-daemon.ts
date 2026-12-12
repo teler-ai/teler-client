@@ -10,7 +10,7 @@ export { syncDirectory } from './sync-paths'
 import { createSyncRemote, type SyncRemoteDeps } from './sync-remote'
 import { UsageError } from './errors'
 import { isCompiledModule } from './runtime'
-import { SyncStore } from './sync-store'
+import { SyncLeaseLost, SyncStore } from './sync-store'
 
 export function syncDaemonCommand(execPath = process.execPath, moduleUrl = import.meta.url) {
   if (isCompiledModule(moduleUrl)) return [execPath, 'sync', 'daemon']
@@ -122,7 +122,8 @@ export async function runSyncWorker(deps: SyncRemoteDeps, onceId?: string, timeo
     } while (!stopped)
     return true
   } catch (error) {
-    if (stopped) return true
+    // Another worker or `sync retry --conflicts` took the lease: stop, as when the check sees it.
+    if (stopped || error instanceof SyncLeaseLost) return true
     if (signal.aborted)
       throw new UsageError('Sync timed out; pending work is retained. Inspect teler sync status.')
     throw error

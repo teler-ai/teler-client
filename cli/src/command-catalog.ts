@@ -312,7 +312,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   command(
     'sync.retry',
     'sync retry <id> [--failed] [--conflicts] [--json]',
-    "Retry a folder's waiting files on the next pass; --failed also uploads failed files again, and --conflicts (with the sync worker stopped) uploads conflicted files as new Files where their File in Teler is gone."
+    "Retry a folder's waiting files on the next pass; --failed also uploads failed files again, and --conflicts uploads conflicted files as new Files where their File in Teler is gone (folders the CLI syncs, not Teler Desktop's, with the CLI's sync worker stopped)."
   ),
   command(
     'sync.confirm-deletes',
