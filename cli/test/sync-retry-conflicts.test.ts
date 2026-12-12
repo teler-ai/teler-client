@@ -445,10 +445,20 @@ test('a sync worker that loses its lease mid-pass writes nothing more', async ()
     before = other.files(id)[0]
     other.close()
   })
-  const deps = { env, fetch, writeOut: () => undefined, writeErr: () => undefined }
+  let out = ''
+  const deps = {
+    env,
+    fetch,
+    writeOut: (text: string) => void (out += text),
+    writeErr: (text: string) => void (out += text),
+  }
+  const sync = ['sync', source, '--to', '/personal/reports', '--once', '--timeout', '20', '--json']
 
-  await main(['sync', source, '--to', '/personal/reports', '--once', '--timeout', '20'], deps)
-
+  // The run did not finish: it fails instead of reporting the folder's stale status.
+  expect(await main(sync, deps)).not.toBe(0)
+  expect(JSON.parse(out)).toMatchObject({
+    error: { code: 'SYNC_WORKER_TOOK_OVER', hint: expect.stringContaining('teler sync status') },
+  })
   expect(state.sent).toEqual([['data.csv', 'old-revision']])
   const after = new SyncStore(database)
   // The refused upload's outcome is not written: the row is as the lease ran out.
@@ -494,4 +504,104 @@ test('sync retry --conflicts --failed makes both changes in one transaction, or 
   ])
   expect(await exists(snapshot)).toBe(false)
   store.close()
+})
+
+test('a rate limit that answers after the lease ran out still holds back every upload', async () => {
+  const root = await tempRoot()
+  const source = join(root, 'source')
+  await mkdir(source)
+  await writeSynced(source, 'new.csv', 'n\n1\n')
+  const env = environment(root)
+  const database = join(syncDirectory(env), 'sync.db')
+  const fetch = async (input: string | URL | Request) => {
+    const url = new URL(input instanceof Request ? input.url : input)
+    if (url.pathname === '/api/teler-cli/me')
+      return Response.json({ user: { id: 'user', name: null }, activeOrganizationId: 'org' })
+    if (url.pathname === '/api/uploads/sync') {
+      // The worker stalls past its lease while the start is answered; another takes over.
+      expireLease(database)
+      const other = new SyncStore(database)
+      other.acquire('other')
+      other.close()
+      return Response.json(
+        { error: 'rate limited', code: 'RATE_LIMITED' },
+        { status: 429, headers: { 'Retry-After': '300' } }
+      )
+    }
+    throw new Error(`Unexpected request ${url.pathname}`)
+  }
+  const deps = { env, fetch, writeOut: () => undefined, writeErr: () => undefined }
+
+  await main(['sync', source, '--to', '/personal/reports', '--once', '--timeout', '20'], deps)
+
+  // The refusal counts against the server's window, so the next worker waits it out too.
+  const after = new SyncStore(database)
+  expect(after.throttledUntil()).toBeGreaterThan(Date.now() + 200_000)
+  after.close()
+})
+
+test('a File trashed just as the lease ran out still counts toward the hourly hold', async () => {
+  const root = await tempRoot()
+  const source = join(root, 'source')
+  await mkdir(source)
+  const kept = 'k\n1\n'
+  await writeSynced(source, 'keep.csv', kept)
+  const database = join(root, 'sync.db')
+  const setup = new SyncStore(database)
+  const id = register(setup, source)
+  setup.setMirror(id, true, 0)
+  setup.saveFile({
+    ...emptySyncFile(id, 'keep.csv'),
+    hash: createHash('sha256').update(kept).digest('hex'),
+    revision: 'kept-revision',
+    status: 'ready',
+    seenAt: 1,
+  })
+  // Deleted locally long enough ago for mirror to trash its File in this pass.
+  const gone = {
+    ...emptySyncFile(id, 'gone.csv'),
+    hash: 'hash',
+    revision: 'gone-revision',
+    status: 'trash-pending',
+    seenAt: 1,
+    missingSince: 0,
+  }
+  setup.saveFile(gone)
+  setup.close()
+  const worker = new SyncStore(database)
+  expect(worker.acquire('worker')).toBe(true)
+  const remote: SyncRemote = {
+    accountId: async () => 'user',
+    transfer: async () => {
+      throw new Error('Nothing should upload')
+    },
+    // Teler trashes the File; the worker stalls past its lease before it notes that.
+    trash: async () => {
+      expireLease(database)
+      const other = new SyncStore(database)
+      other.acquire('other')
+      other.close()
+      return { result: 'trashed' }
+    },
+  }
+
+  await expect(
+    reconcile(
+      worker,
+      id,
+      remote,
+      join(root, 'snapshots'),
+      1_000,
+      undefined,
+      undefined,
+      () => 200_000
+    )
+  ).rejects.toThrow('Sync lease lost')
+
+  worker.close()
+  const after = new SyncStore(database)
+  expect(after.get(id)?.trashedAt).toEqual([200_000])
+  // Its row is the next worker's to settle: it checks the File again before forgetting it.
+  expect(after.files(id).map((file) => file.relativePath)).toEqual(['gone.csv', 'keep.csv'])
+  after.close()
 })

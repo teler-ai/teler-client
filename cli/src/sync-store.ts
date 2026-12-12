@@ -93,10 +93,13 @@ export class SyncStore {
   private write<T>(change: () => T): T {
     return this.db
       .transaction(() => {
-        if (this.leaseOwner && !this.owns(this.leaseOwner)) throw new SyncLeaseLost()
+        if (this.leaseLost()) throw new SyncLeaseLost()
         return change()
       })
       .immediate()
+  }
+  private leaseLost() {
+    return Boolean(this.leaseOwner && !this.owns(this.leaseOwner))
   }
   update(id: string, patch: Partial<Pick<SyncRegistration, 'paused' | 'status' | 'checkedAt'>>) {
     this.write(() => {
@@ -121,16 +124,28 @@ export class SyncStore {
         .run(JSON.stringify({ ...current, mirror, mirrorSince }), id)
     })()
   }
-  /** Notes a File trashed at `at`, keeping only the last hour for the mass-delete hold. */
-  recordTrash(id: string, at: number) {
-    this.write(() => {
-      const current = this.get(id)
-      if (!current) return
-      const trashedAt = [...(current.trashedAt ?? []).filter((time) => at - time < 3_600_000), at]
-      this.db
-        .query('UPDATE registrations SET value=? WHERE id=?')
-        .run(JSON.stringify({ ...current, trashedAt }), id)
-    })
+  /**
+   * After Teler trashed a deleted file's File at `at`: counts it for the mass-delete hold (keeping
+   * only the last hour) and forgets the file's row, in one transaction. The count records what
+   * Teler already did, so it is kept even when this connection's lease is gone; the row is then
+   * left for the lease's holder, whose next trash finds the File already gone. A count twice is
+   * stricter, never looser. Throws `SyncLeaseLost` after committing the count in that case.
+   */
+  recordTrashed(id: string, relativePath: string, at: number) {
+    const forgotten = this.db
+      .transaction(() => {
+        const current = this.get(id)
+        if (!current) return true
+        const trashedAt = [...(current.trashedAt ?? []).filter((time) => at - time < 3_600_000), at]
+        this.db
+          .query('UPDATE registrations SET value=? WHERE id=?')
+          .run(JSON.stringify({ ...current, trashedAt }), id)
+        if (this.leaseLost()) return false
+        this.db.query('DELETE FROM files WHERE registration=? AND path=?').run(id, relativePath)
+        return true
+      })
+      .immediate()
+    if (!forgotten) throw new SyncLeaseLost()
   }
   /**
    * Approves the deletes held right now, unless `expected` is given and differs from how
@@ -146,11 +161,6 @@ export class SyncStore {
       }
       return { held: held.map((file) => file.relativePath), approved }
     })()
-  }
-  removeFile(id: string, relativePath: string) {
-    this.write(() =>
-      this.db.query('DELETE FROM files WHERE registration=? AND path=?').run(id, relativePath)
-    )
   }
   remove(id: string) {
     this.db.transaction(() => {
@@ -177,14 +187,18 @@ export class SyncStore {
   }
   /** Teler limits upload starts per account: no file starts before this time. */
   throttle(until: number) {
-    // Keep the later end: a shorter Retry-After must not shorten an existing limit.
-    this.write(() =>
-      this.db
-        .query(
-          'INSERT INTO throttle VALUES (1,?) ON CONFLICT(id) DO UPDATE SET until=max(until, excluded.until)'
-        )
-        .run(until)
-    )
+    // Keep the later end: a shorter Retry-After must not shorten an existing limit. Not fenced
+    // by the lease: a 429 answered after the lease ran out still binds the next worker, since
+    // refused requests count against the server's window, and the limit only ever grows.
+    this.db
+      .transaction(() =>
+        this.db
+          .query(
+            'INSERT INTO throttle VALUES (1,?) ON CONFLICT(id) DO UPDATE SET until=max(until, excluded.until)'
+          )
+          .run(until)
+      )
+      .immediate()
   }
   /** When uploads may start again; 0 when they are not limited. */
   throttledUntil(): number {

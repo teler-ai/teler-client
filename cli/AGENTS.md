@@ -70,7 +70,9 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   `sync retry <id> --conflicts` (folders the CLI syncs, not Teler Desktop's own sync state) resets
   conflicts and the rest of the retry in one immediate write transaction under the worker's lease
   (`SyncStore.resetConflicts`), and is refused while a worker holds it. A connection that holds
-  the lease writes only while it still holds it (`SyncLeaseLost`), checked in each write.
+  the lease writes only while it still holds it (`SyncLeaseLost`), checked in each write; what Teler
+  already did stays recorded (the rate limit, a trash's count toward the hourly hold), and a
+  `sync --once` run that loses the lease fails with `SYNC_WORKER_TOOK_OVER`.
 - Chats: `send`, `steer`, `task watch`, `approval respond`,
   `chat list|show|artifacts|seen|delete`.
 - Attention: `status`, `watch` (events as NDJSON with `--json`), `chat seen`,

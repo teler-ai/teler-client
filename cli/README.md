@@ -880,6 +880,9 @@ reingesting unchanged content. Transient
 failures retry with bounded backoff. Pending jobs survive daemon restarts.
 `status --json` includes `daemonRunning`, registration status, and per-file state.
 A stopped daemon's lease can take up to 30 seconds to expire after a crash.
+A worker that loses its lease (for example after stalling for longer than that) writes
+nothing more and stops; a `sync --once` run then fails with `SYNC_WORKER_TOOK_OVER`,
+and its pending work is kept for the worker that holds the lease.
 
 Login services are not installed automatically. After logout/reboot, run any
 normal registration command or `sync resume <id>` to start the daemon again.

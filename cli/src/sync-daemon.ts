@@ -8,7 +8,7 @@ import { nextProgressAt, onceCanWait } from './sync-once'
 import { protectedSyncPaths, syncDirectory } from './sync-paths'
 export { syncDirectory } from './sync-paths'
 import { createSyncRemote, type SyncRemoteDeps } from './sync-remote'
-import { UsageError } from './errors'
+import { CommandError, UsageError } from './errors'
 import { isCompiledModule } from './runtime'
 import { SyncLeaseLost, SyncStore } from './sync-store'
 
@@ -22,6 +22,13 @@ export function startSyncDaemon(env: NodeJS.ProcessEnv) {
   const [command = process.execPath, ...args] = syncDaemonCommand()
   const child = spawn(command, args, { detached: true, stdio: 'ignore', env, windowsHide: true })
   child.unref()
+}
+function tookOver() {
+  return new CommandError(
+    'SYNC_WORKER_TOOK_OVER',
+    'This sync run lost its lease before it finished; another worker may have taken over.',
+    'Pending work is kept and that worker continues it; inspect `teler sync status`.'
+  )
 }
 export async function runSyncWorker(deps: SyncRemoteDeps, onceId?: string, timeoutMs = 120_000) {
   const directory = syncDirectory(deps.env)
@@ -120,10 +127,14 @@ export async function runSyncWorker(deps: SyncRemoteDeps, onceId?: string, timeo
         wake = done
       })
     } while (!stopped)
+    if (onceId && !store.owns(owner)) throw tookOver()
     return true
   } catch (error) {
-    // Another worker or `sync retry --conflicts` took the lease: stop, as when the check sees it.
-    if (stopped || error instanceof SyncLeaseLost) return true
+    // Another worker or `sync retry --conflicts` took the lease. The daemon stops, as when its
+    // check sees that; a `sync --once` run did not finish, so it must not report success.
+    const lost = error instanceof SyncLeaseLost || !store.owns(owner)
+    if (onceId && lost) throw tookOver()
+    if (stopped || lost) return true
     if (signal.aborted)
       throw new UsageError('Sync timed out; pending work is retained. Inspect teler sync status.')
     throw error

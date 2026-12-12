@@ -198,8 +198,7 @@ export async function trashDeleted(
     if (await exists(join(current.localPath, file.relativePath))) continue
     try {
       await remote.trash(current, file)
-      store.removeFile(id, file.relativePath)
-      store.recordTrash(id, now)
+      store.recordTrashed(id, file.relativePath, now)
       if (file.snapshotPath) await unlink(file.snapshotPath).catch(() => undefined)
     } catch (error) {
       signal?.throwIfAborted()
