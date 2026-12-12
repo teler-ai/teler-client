@@ -10,7 +10,7 @@ import {
   resolveCredential,
   type CredentialStore,
 } from './credentials'
-import { UsageError } from './errors'
+import { CommandError, UsageError } from './errors'
 import { assertProjectReference, resolveProjectReference } from './project-reference'
 import { PROJECT_ID } from './skill-project'
 import { runSyncWorker, startSyncDaemon, syncDirectory } from './sync-daemon'
@@ -73,13 +73,14 @@ export async function runSyncCommand(
     )
   ) {
     const failed = action === 'retry' && takeFlag(args, '--failed')
+    const conflicts = action === 'retry' && takeFlag(args, '--conflicts')
     const count =
       action === 'confirm-deletes' ? deleteCount(takeOption(args, '--count')) : undefined
     assertNoFlags(args)
     const management = action !== 'list' && action !== 'status'
     if (args.length !== (management ? 1 : 0))
       throw new UsageError(
-        `Usage: teler sync ${action}${management ? ' <id>' : ''}${action === 'retry' ? ' [--failed]' : ''}${action === 'confirm-deletes' ? ' [--count <n>]' : ''}`
+        `Usage: teler sync ${action}${management ? ' <id>' : ''}${action === 'retry' ? ' [--failed] [--conflicts]' : ''}${action === 'confirm-deletes' ? ' [--count <n>]' : ''}`
       )
     const store = new SyncStore(join(directory, 'sync.db'))
     let confirmed: string[] | undefined
@@ -87,8 +88,10 @@ export async function runSyncCommand(
       if (management) {
         const id = args[0] ?? ''
         if (!store.get(id)) throw new UsageError('Sync registration not found')
-        if (action === 'retry') store.retryNow(id, { failed })
-        else if (action === 'confirm-deletes') confirmed = confirmHeldDeletes(store, id, count)
+        if (action === 'retry') {
+          if (conflicts) await resetConflicts(store, id, failed)
+          else store.retryNow(id, { failed })
+        } else if (action === 'confirm-deletes') confirmed = confirmHeldDeletes(store, id, count)
         else if (action === 'remove') {
           const files = store.files(id)
           store.remove(id)
@@ -99,7 +102,8 @@ export async function runSyncCommand(
             paused: action === 'pause',
             status: action === 'pause' ? 'paused' : 'pending',
           })
-        if (action === 'resume' || action === 'confirm-deletes') startSyncDaemon(deps.env)
+        if (action === 'resume' || action === 'confirm-deletes' || conflicts)
+          startSyncDaemon(deps.env)
       }
       const registrations = store.list().map((registration) => {
         const held = heldDeletes(store.files(registration.id))
@@ -293,4 +297,21 @@ export async function runSyncCommand(
       ? `${JSON.stringify(latest)}\n`
       : `Tracking ${localPath} (${registration.id}). Use teler sync status to inspect processing.\n`
   )
+}
+
+/**
+ * `sync retry --conflicts`, for folders the CLI syncs: resets conflicts and the rest of the retry
+ * in one transaction under the worker's lease (`resetConflicts`), so it is refused while a worker
+ * runs rather than racing a pass. The worker is started again afterwards, like `sync resume`.
+ */
+async function resetConflicts(store: SyncStore, id: string, failed: boolean) {
+  const released = store.resetConflicts(id, { failed })
+  if (!released)
+    throw new CommandError(
+      'SYNC_WORKER_RUNNING',
+      'A sync worker is running; conflicts were not reset.',
+      `Stop it with \`teler sync stop\`, then run \`teler sync retry ${id} --conflicts\` again.`
+    )
+  // Only after the commit: the reset rows no longer name these snapshots.
+  for (const snapshot of released) await unlink(snapshot).catch(() => undefined)
 }

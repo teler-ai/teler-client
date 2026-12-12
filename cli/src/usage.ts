@@ -57,6 +57,8 @@ Usage:
   chat delete is permanent and cannot be undone; chat archive hides a chat and keeps it.
   teler sync <folder> --to <remote-path> [--org <id>] [--project <id|slug>] [--mirror|--no-mirror] [--once] [--dry-run] [--json]
   teler sync list|status|pause|resume|retry|confirm-deletes|remove|stop|daemon [id] [--json]
+  teler sync retry <id> [--failed] [--conflicts] [--json]
+  sync retry --conflicts covers folders the CLI syncs (not Teler Desktop's) and needs its sync worker stopped.
   teler link pair <code> [--name <name>] [--json]
   teler link [start]
   teler link status|unpair [--json]

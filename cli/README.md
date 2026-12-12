@@ -832,7 +832,7 @@ teler sync list
 teler sync status --json
 teler sync pause <registration-id>
 teler sync resume <registration-id>
-teler sync retry <registration-id> [--failed]
+teler sync retry <registration-id> [--failed] [--conflicts]
 teler sync ./reports --to /personal/reports --mirror
 teler sync confirm-deletes <registration-id> [--count <n>]
 teler sync remove <registration-id>
@@ -853,7 +853,18 @@ backoff (up to about four minutes); `sync status --json` shows each waiting
 file's `retryAt` and `error` code, and `sync retry <id>` tries them on the next
 pass (after any rate limit). A file that failed for good (for example an upload that
 was interrupted, or processing that failed) stays failed while its content is
-unchanged; `sync retry <id> --failed` uploads such files again. When
+unchanged; `sync retry <id> --failed` uploads such files again. A conflict (the
+File in Teler changed since it was synced, or no longer fits the file, such as a
+CSV whose columns changed: `SYNC_INCOMPATIBLE_SCHEMA`) is never uploaded over that
+File. After you move the File in Teler out of the way (trash, rename or move it),
+`sync retry <id> --conflicts` uploads the local file as a new File at its path;
+while a File is still there it stays a conflict. The reset file no longer belongs
+to its old File, so `--mirror` never trashes that File for it. The command resets
+the conflicts itself, so it is refused (`SYNC_WORKER_RUNNING`) while the CLI's sync
+worker (its daemon or a `sync --once` run) is running: stop it with `teler sync stop`
+first; the command starts the daemon again afterwards. It covers only folders the
+CLI syncs: Teler Desktop keeps its folders in its own sync state, which this command
+does not see. When
 Teler rate-limits uploads (HTTP 429), sync sends no further upload request, not even the
 commit of an upload that already started, until its `Retry-After` has passed
 (`throttledUntil`), because refused requests count against the limit. Credentials stay in the configured credential store;
@@ -869,6 +880,9 @@ reingesting unchanged content. Transient
 failures retry with bounded backoff. Pending jobs survive daemon restarts.
 `status --json` includes `daemonRunning`, registration status, and per-file state.
 A stopped daemon's lease can take up to 30 seconds to expire after a crash.
+A worker that loses its lease (for example after stalling for longer than that) writes
+nothing more and stops; a `sync --once` run then fails with `SYNC_WORKER_TOOK_OVER`,
+and its pending work is kept for the worker that holds the lease.
 
 Login services are not installed automatically. After logout/reboot, run any
 normal registration command or `sync resume <id>` to start the daemon again.

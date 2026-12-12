@@ -17,28 +17,33 @@ const WAITING = new Set(['retrying', 'trash-retrying'])
  * the run reports them once nothing else can finish.
  */
 export function onceCanWait(store: SyncStore, id: string, deadline: number) {
-  const status = store.get(id)?.status
-  if (status === 'pending') return true
-  if (status !== 'attention-required') return false
-  return store
-    .files(id)
-    .some((file) =>
-      WAITING.has(file.status) ? file.retryAt < deadline : IN_PROGRESS.has(file.status)
-    )
+  const registration = store.get(id)
+  if (registration?.status === 'pending') return true
+  if (registration?.status !== 'attention-required') return false
+  // A trash's rate limit holds every trash in the folder, whatever its own backoff says.
+  const trashWait = registration.trashWaitUntil ?? 0
+  return store.files(id).some((file) => {
+    if (file.status.startsWith('trash-') && trashWait >= deadline) return false
+    return WAITING.has(file.status) ? file.retryAt < deadline : IN_PROGRESS.has(file.status)
+  })
 }
 
 /** When `sync --once` can next make progress, so a long wait does not rescan every second. */
 export function nextProgressAt(store: SyncStore, id: string) {
   // The rate limit holds every upload, including the commit of one that already started.
   const throttle = store.throttledUntil()
+  // A trash's rate limit holds every trash in the folder.
+  const trashWait = store.get(id)?.trashWaitUntil ?? 0
   let next = Number.POSITIVE_INFINITY
   for (const file of store.files(id)) {
     if (file.status === 'retrying') next = Math.min(next, Math.max(file.retryAt, throttle))
-    else if (file.status === 'trash-retrying') next = Math.min(next, file.retryAt)
+    else if (file.status === 'trash-retrying')
+      next = Math.min(next, Math.max(file.retryAt, trashWait))
     // Mirror trashes a deleted file once a later scan confirms it is still gone.
     else if (file.status === 'trash-pending')
-      next = Math.min(next, (file.missingSince ?? 0) + MIRROR_CONFIRM_MS)
-    else if (file.status === 'trash-approved') return Date.now()
+      next = Math.min(next, Math.max((file.missingSince ?? 0) + MIRROR_CONFIRM_MS, trashWait))
+    else if (file.status === 'trash-approved')
+      next = Math.min(next, Math.max(Date.now(), trashWait))
     else if (IN_PROGRESS.has(file.status)) next = Math.min(next, throttle)
   }
   return Number.isFinite(next) ? next : Date.now()
