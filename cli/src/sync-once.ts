@@ -31,14 +31,18 @@ export function onceCanWait(store: SyncStore, id: string, deadline: number) {
 export function nextProgressAt(store: SyncStore, id: string) {
   // The rate limit holds every upload, including the commit of one that already started.
   const throttle = store.throttledUntil()
+  // A trash's rate limit holds every trash in the folder.
+  const trashWait = store.get(id)?.trashWaitUntil ?? 0
   let next = Number.POSITIVE_INFINITY
   for (const file of store.files(id)) {
     if (file.status === 'retrying') next = Math.min(next, Math.max(file.retryAt, throttle))
-    else if (file.status === 'trash-retrying') next = Math.min(next, file.retryAt)
+    else if (file.status === 'trash-retrying')
+      next = Math.min(next, Math.max(file.retryAt, trashWait))
     // Mirror trashes a deleted file once a later scan confirms it is still gone.
     else if (file.status === 'trash-pending')
-      next = Math.min(next, (file.missingSince ?? 0) + MIRROR_CONFIRM_MS)
-    else if (file.status === 'trash-approved') return Date.now()
+      next = Math.min(next, Math.max((file.missingSince ?? 0) + MIRROR_CONFIRM_MS, trashWait))
+    else if (file.status === 'trash-approved')
+      next = Math.min(next, Math.max(Date.now(), trashWait))
     else if (IN_PROGRESS.has(file.status)) next = Math.min(next, throttle)
   }
   return Number.isFinite(next) ? next : Date.now()

@@ -126,26 +126,45 @@ export class SyncStore {
   }
   /**
    * After Teler trashed a deleted file's File at `at`: counts it for the mass-delete hold (keeping
-   * only the last hour) and forgets the file's row, in one transaction. The count records what
-   * Teler already did, so it is kept even when this connection's lease is gone; the row is then
-   * left for the lease's holder, whose next trash finds the File already gone. A count twice is
-   * stricter, never looser. Throws `SyncLeaseLost` after committing the count in that case.
+   * only the last hour) and forgets the file's row, in one transaction. Both record what Teler
+   * already did, so they are written even when this connection's lease is gone: a row kept for a
+   * trashed File would be counted again by the next worker and could hold deletes within the
+   * limit. Throws `SyncLeaseLost` after committing in that case.
    */
   recordTrashed(id: string, relativePath: string, at: number) {
-    const forgotten = this.db
+    const lost = this.db
       .transaction(() => {
         const current = this.get(id)
-        if (!current) return true
-        const trashedAt = [...(current.trashedAt ?? []).filter((time) => at - time < 3_600_000), at]
-        this.db
-          .query('UPDATE registrations SET value=? WHERE id=?')
-          .run(JSON.stringify({ ...current, trashedAt }), id)
-        if (this.leaseLost()) return false
-        this.db.query('DELETE FROM files WHERE registration=? AND path=?').run(id, relativePath)
-        return true
+        if (current) {
+          const trashedAt = [
+            ...(current.trashedAt ?? []).filter((time) => at - time < 3_600_000),
+            at,
+          ]
+          this.db
+            .query('UPDATE registrations SET value=? WHERE id=?')
+            .run(JSON.stringify({ ...current, trashedAt }), id)
+          this.db.query('DELETE FROM files WHERE registration=? AND path=?').run(id, relativePath)
+        }
+        return this.leaseLost()
       })
       .immediate()
-    if (!forgotten) throw new SyncLeaseLost()
+    if (lost) throw new SyncLeaseLost()
+  }
+  /**
+   * Teler rate-limited a trash: mirror trashes nothing in this folder before `until`. Not fenced
+   * by the lease, like `throttle`: the refusal binds the next worker too, and the wait only grows.
+   */
+  waitToTrash(id: string, until: number) {
+    this.db
+      .transaction(() => {
+        const current = this.get(id)
+        if (!current) return
+        const trashWaitUntil = Math.max(current.trashWaitUntil ?? 0, until)
+        this.db
+          .query('UPDATE registrations SET value=? WHERE id=?')
+          .run(JSON.stringify({ ...current, trashWaitUntil }), id)
+      })
+      .immediate()
   }
   /**
    * Approves the deletes held right now, unless `expected` is given and differs from how

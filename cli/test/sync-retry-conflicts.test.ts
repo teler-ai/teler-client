@@ -6,7 +6,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { main } from '../src/index'
 import { syncDirectory } from '../src/sync-paths'
+import { ApiError } from '../src/errors'
 import { emptySyncFile, reconcile } from '../src/sync-engine'
+import { planTrash, trashDeleted } from '../src/sync-mirror'
+import { nextProgressAt } from '../src/sync-once'
 import { SyncStore } from '../src/sync-store'
 import type { SyncFile, SyncRemote } from '../src/sync-types'
 
@@ -540,47 +543,62 @@ test('a rate limit that answers after the lease ran out still holds back every u
   after.close()
 })
 
-test('a File trashed just as the lease ran out still counts toward the hourly hold', async () => {
+/** A mirrored folder with two synced files kept and `a.csv`, `b.csv` deleted long enough ago. */
+async function mirroredDeletes() {
   const root = await tempRoot()
   const source = join(root, 'source')
   await mkdir(source)
-  const kept = 'k\n1\n'
-  await writeSynced(source, 'keep.csv', kept)
   const database = join(root, 'sync.db')
   const setup = new SyncStore(database)
   const id = register(setup, source)
   setup.setMirror(id, true, 0)
-  setup.saveFile({
-    ...emptySyncFile(id, 'keep.csv'),
-    hash: createHash('sha256').update(kept).digest('hex'),
-    revision: 'kept-revision',
-    status: 'ready',
-    seenAt: 1,
-  })
-  // Deleted locally long enough ago for mirror to trash its File in this pass.
-  const gone = {
-    ...emptySyncFile(id, 'gone.csv'),
-    hash: 'hash',
-    revision: 'gone-revision',
-    status: 'trash-pending',
-    seenAt: 1,
-    missingSince: 0,
+  for (const name of ['keep.csv', 'other.csv']) {
+    const content = `${name}\n`
+    await writeSynced(source, name, content)
+    setup.saveFile({
+      ...emptySyncFile(id, name),
+      hash: createHash('sha256').update(content).digest('hex'),
+      revision: `${name}-revision`,
+      status: 'ready',
+      seenAt: 1,
+    })
   }
-  setup.saveFile(gone)
+  for (const name of ['a.csv', 'b.csv'])
+    setup.saveFile({
+      ...emptySyncFile(id, name),
+      hash: 'hash',
+      revision: `${name}-revision`,
+      status: 'trash-pending',
+      seenAt: 1,
+      missingSince: 0,
+    })
   setup.close()
+  return { root, database, id }
+}
+
+/** The worker stalls past its lease while Teler answers a trash; another worker takes over. */
+function takeOver(database: string) {
+  expireLease(database)
+  const other = new SyncStore(database)
+  other.acquire('other')
+  other.close()
+}
+
+function noUploads(): never {
+  throw new Error('Nothing should upload')
+}
+
+test('a File trashed just as the lease ran out is counted once and forgotten', async () => {
+  const { root, database, id } = await mirroredDeletes()
   const worker = new SyncStore(database)
   expect(worker.acquire('worker')).toBe(true)
+  const trashed: string[] = []
   const remote: SyncRemote = {
     accountId: async () => 'user',
-    transfer: async () => {
-      throw new Error('Nothing should upload')
-    },
-    // Teler trashes the File; the worker stalls past its lease before it notes that.
-    trash: async () => {
-      expireLease(database)
-      const other = new SyncStore(database)
-      other.acquire('other')
-      other.close()
+    transfer: async () => noUploads(),
+    trash: async (_registration, file) => {
+      trashed.push(file.relativePath)
+      takeOver(database)
       return { result: 'trashed' }
     },
   }
@@ -599,9 +617,67 @@ test('a File trashed just as the lease ran out still counts toward the hourly ho
   ).rejects.toThrow('Sync lease lost')
 
   worker.close()
+  expect(trashed).toEqual(['a.csv'])
   const after = new SyncStore(database)
-  expect(after.get(id)?.trashedAt).toEqual([200_000])
-  // Its row is the next worker's to settle: it checks the File again before forgetting it.
-  expect(after.files(id).map((file) => file.relativePath)).toEqual(['gone.csv', 'keep.csv'])
+  const registration = after.get(id)
+  expect(registration?.trashedAt).toEqual([200_000])
+  // Teler already trashed its File, so no worker keeps a row (or a hash) for it.
+  expect(after.files(id).map((file) => file.relativePath)).toEqual([
+    'b.csv',
+    'keep.csv',
+    'other.csv',
+  ])
+  // The next worker counts that trash once: b.csv stays within the hour's limit of two.
+  if (!registration) throw new Error('Registration missing')
+  const plan = planTrash(registration, after.files(id), 200_000)
+  expect(plan.hold).toEqual([])
+  expect(plan.trash.map((file) => file.relativePath)).toEqual(['b.csv'])
+  after.close()
+})
+
+test("a trash's Retry-After answered just as the lease ran out still binds the next worker", async () => {
+  const { root, database, id } = await mirroredDeletes()
+  const worker = new SyncStore(database)
+  expect(worker.acquire('worker')).toBe(true)
+  const remote: SyncRemote = {
+    accountId: async () => 'user',
+    transfer: async () => noUploads(),
+    trash: async () => {
+      takeOver(database)
+      throw new ApiError('rate limited', 429, 'RATE_LIMITED', 300_000)
+    },
+  }
+
+  await expect(
+    reconcile(
+      worker,
+      id,
+      remote,
+      join(root, 'snapshots'),
+      1_000,
+      undefined,
+      undefined,
+      () => 200_000
+    )
+  ).rejects.toThrow('Sync lease lost')
+
+  worker.close()
+  const after = new SyncStore(database)
+  expect(after.get(id)?.trashWaitUntil).toBe(500_000)
+  // Within the server's wait the next worker trashes nothing; after it, it trashes again.
+  const calls: string[] = []
+  const successor: SyncRemote = {
+    accountId: async () => 'user',
+    transfer: async () => noUploads(),
+    trash: async (_registration, file) => {
+      calls.push(file.relativePath)
+      return { result: 'trashed' }
+    },
+  }
+  await trashDeleted(after, id, successor, 400_000)
+  expect(calls).toEqual([])
+  expect(nextProgressAt(after, id)).toBe(500_000)
+  await trashDeleted(after, id, successor, 500_000)
+  expect(calls).toEqual(['a.csv', 'b.csv'])
   after.close()
 })

@@ -19,6 +19,8 @@ export interface SyncRegistration extends SyncIdentity {
   mirrorSince?: number | null
   /** When this folder's Files were trashed in the last hour, for the mass-delete hold. */
   trashedAt?: number[]
+  /** Teler rate-limited a trash: mirror trashes nothing in this folder before this time. */
+  trashWaitUntil?: number
 }
 export interface SyncFile {
   registrationId: string

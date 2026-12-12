@@ -188,6 +188,7 @@ export async function trashDeleted(
   if (!registration?.mirror || registration.paused || !remote.trash) return
   const { trash, hold } = planTrash(registration, store.files(id), now)
   for (const file of hold) store.saveFile({ ...file, status: 'trash-held' })
+  if ((registration.trashWaitUntil ?? 0) > now) return
   for (const [index, file] of trash.entries()) {
     signal?.throwIfAborted()
     const current = store.get(id)
@@ -205,6 +206,7 @@ export async function trashDeleted(
       if (error instanceof ApiError && error.status === 429) {
         // Rate limited: the rest of this pass waits for Retry-After too.
         const retryAt = now + (error.retryAfterMs ?? DEFAULT_THROTTLE_MS)
+        store.waitToTrash(id, retryAt)
         for (const waiting of trash.slice(index))
           store.saveFile({ ...waiting, status: 'trash-retrying', retryAt, error: 'RATE_LIMITED' })
         return
