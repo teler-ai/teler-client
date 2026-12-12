@@ -125,16 +125,22 @@ export class SyncStore {
     })()
   }
   /**
-   * After Teler trashed a deleted file's File at `at`: counts it for the mass-delete hold (keeping
-   * only the last hour) and forgets the file's row, in one transaction. Both record what Teler
-   * already did, so they are written even when this connection's lease is gone: a row kept for a
-   * trashed File would be counted again by the next worker and could hold deletes within the
-   * limit. Throws `SyncLeaseLost` after committing in that case.
+   * After Teler trashed `trashed`'s File at `at`: counts it for the mass-delete hold (keeping only
+   * the last hour) and forgets its row, in one transaction. Both record what Teler already did, so
+   * they are written even when this connection's lease is gone: a row kept for a trashed File
+   * would be counted again by the next worker. The row is forgotten only while it still holds the
+   * trashed revision; one the next worker wrote since (a restored file uploaded again) stays.
+   * Returns the forgotten row's snapshot, for the caller to remove, and whether the lease was lost.
    */
-  recordTrashed(id: string, relativePath: string, at: number) {
-    const lost = this.db
+  recordTrashed(
+    id: string,
+    trashed: Pick<SyncFile, 'relativePath' | 'revision'>,
+    at: number
+  ): { snapshotPath: string | null; leaseLost: boolean } {
+    return this.db
       .transaction(() => {
         const current = this.get(id)
+        let snapshotPath: string | null = null
         if (current) {
           const trashedAt = [
             ...(current.trashedAt ?? []).filter((time) => at - time < 3_600_000),
@@ -143,12 +149,17 @@ export class SyncStore {
           this.db
             .query('UPDATE registrations SET value=? WHERE id=?')
             .run(JSON.stringify({ ...current, trashedAt }), id)
-          this.db.query('DELETE FROM files WHERE registration=? AND path=?').run(id, relativePath)
+          const row = this.files(id).find((file) => file.relativePath === trashed.relativePath)
+          if (row && row.revision === trashed.revision) {
+            snapshotPath = row.snapshotPath
+            this.db
+              .query('DELETE FROM files WHERE registration=? AND path=?')
+              .run(id, trashed.relativePath)
+          }
         }
-        return this.leaseLost()
+        return { snapshotPath, leaseLost: this.leaseLost() }
       })
       .immediate()
-    if (lost) throw new SyncLeaseLost()
   }
   /**
    * Teler rate-limited a trash: mirror trashes nothing in this folder before `until`. Not fenced

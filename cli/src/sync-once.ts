@@ -17,14 +17,15 @@ const WAITING = new Set(['retrying', 'trash-retrying'])
  * the run reports them once nothing else can finish.
  */
 export function onceCanWait(store: SyncStore, id: string, deadline: number) {
-  const status = store.get(id)?.status
-  if (status === 'pending') return true
-  if (status !== 'attention-required') return false
-  return store
-    .files(id)
-    .some((file) =>
-      WAITING.has(file.status) ? file.retryAt < deadline : IN_PROGRESS.has(file.status)
-    )
+  const registration = store.get(id)
+  if (registration?.status === 'pending') return true
+  if (registration?.status !== 'attention-required') return false
+  // A trash's rate limit holds every trash in the folder, whatever its own backoff says.
+  const trashWait = registration.trashWaitUntil ?? 0
+  return store.files(id).some((file) => {
+    if (file.status.startsWith('trash-') && trashWait >= deadline) return false
+    return WAITING.has(file.status) ? file.retryAt < deadline : IN_PROGRESS.has(file.status)
+  })
 }
 
 /** When `sync --once` can next make progress, so a long wait does not rescan every second. */

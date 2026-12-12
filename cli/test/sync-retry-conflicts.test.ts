@@ -9,7 +9,7 @@ import { syncDirectory } from '../src/sync-paths'
 import { ApiError } from '../src/errors'
 import { emptySyncFile, reconcile } from '../src/sync-engine'
 import { planTrash, trashDeleted } from '../src/sync-mirror'
-import { nextProgressAt } from '../src/sync-once'
+import { nextProgressAt, onceCanWait } from '../src/sync-once'
 import { SyncStore } from '../src/sync-store'
 import type { SyncFile, SyncRemote } from '../src/sync-types'
 
@@ -590,6 +590,14 @@ function noUploads(): never {
 
 test('a File trashed just as the lease ran out is counted once and forgotten', async () => {
   const { root, database, id } = await mirroredDeletes()
+  // A.csv still has the snapshot of an update staged before it was deleted.
+  const snapshot = join(root, 'a.snapshot')
+  await writeFile(snapshot, 'staged')
+  const setup = new SyncStore(database)
+  const tracked = setup.files(id).find((file) => file.relativePath === 'a.csv')
+  if (!tracked) throw new Error('a.csv missing')
+  setup.saveFile({ ...tracked, snapshotPath: snapshot })
+  setup.close()
   const worker = new SyncStore(database)
   expect(worker.acquire('worker')).toBe(true)
   const trashed: string[] = []
@@ -633,6 +641,8 @@ test('a File trashed just as the lease ran out is counted once and forgotten', a
   expect(plan.hold).toEqual([])
   expect(plan.trash.map((file) => file.relativePath)).toEqual(['b.csv'])
   after.close()
+  // Its snapshot goes with the row, even though the lease was lost.
+  await expect(access(snapshot)).rejects.toThrow()
 })
 
 test("a trash's Retry-After answered just as the lease ran out still binds the next worker", async () => {
@@ -680,4 +690,125 @@ test("a trash's Retry-After answered just as the lease ran out still binds the n
   await trashDeleted(after, id, successor, 500_000)
   expect(calls).toEqual(['a.csv', 'b.csv'])
   after.close()
+})
+
+test('a trash reported after a takeover never forgets the File the next worker uploaded since', async () => {
+  const { root, database, id } = await mirroredDeletes()
+  const worker = new SyncStore(database)
+  expect(worker.acquire('worker')).toBe(true)
+  const remote: SyncRemote = {
+    accountId: async () => 'user',
+    transfer: async () => noUploads(),
+    trash: async () => {
+      takeOver(database)
+      // Meanwhile the next worker found the File gone and uploaded the restored file again.
+      const successor = new SyncStore(database)
+      successor.saveFile({
+        ...emptySyncFile(id, 'a.csv'),
+        hash: 'restored',
+        revision: 'a.csv-revision-2',
+        status: 'ready',
+        seenAt: 2,
+      })
+      successor.close()
+      return { result: 'trashed' }
+    },
+  }
+
+  await expect(
+    reconcile(
+      worker,
+      id,
+      remote,
+      join(root, 'snapshots'),
+      1_000,
+      undefined,
+      undefined,
+      () => 200_000
+    )
+  ).rejects.toThrow('Sync lease lost')
+
+  worker.close()
+  const after = new SyncStore(database)
+  expect(after.files(id).find((file) => file.relativePath === 'a.csv')?.revision).toBe(
+    'a.csv-revision-2'
+  )
+  expect(after.get(id)?.trashedAt).toEqual([200_000])
+  after.close()
+})
+
+test("a trash's Retry-After counts from the answer, and is kept even when the run is stopped", async () => {
+  const { root, database, id } = await mirroredDeletes()
+  const worker = new SyncStore(database)
+  expect(worker.acquire('worker')).toBe(true)
+  let time = 200_000
+  const stop = new AbortController()
+  const remote: SyncRemote = {
+    accountId: async () => 'user',
+    transfer: async () => noUploads(),
+    trash: async () => {
+      // The answer comes 60 s into the pass, as the run is being stopped.
+      time = 260_000
+      stop.abort()
+      throw new ApiError('rate limited', 429, 'RATE_LIMITED', 10_000)
+    },
+  }
+
+  await expect(
+    reconcile(
+      worker,
+      id,
+      remote,
+      join(root, 'snapshots'),
+      1_000,
+      undefined,
+      stop.signal,
+      () => time
+    )
+  ).rejects.toThrow()
+
+  expect(worker.get(id)?.trashWaitUntil).toBe(270_000)
+  worker.close()
+})
+
+test('a trash wait saved by another worker mid-pass stops the rest of the pass', async () => {
+  const { database, id } = await mirroredDeletes()
+  const store = new SyncStore(database)
+  const calls: string[] = []
+  const remote: SyncRemote = {
+    accountId: async () => 'user',
+    transfer: async () => noUploads(),
+    trash: async (_registration, file) => {
+      calls.push(file.relativePath)
+      // A worker that lost its lease saves the 429 it was answered meanwhile.
+      const other = new SyncStore(database)
+      other.waitToTrash(id, 900_000)
+      other.close()
+      return { result: 'trashed' }
+    },
+  }
+
+  await trashDeleted(store, id, remote, 200_000)
+
+  expect(calls).toEqual(['a.csv'])
+  store.close()
+})
+
+test('sync --once does not wait for trashes a folder-wide wait holds past its deadline', async () => {
+  const { database, id } = await mirroredDeletes()
+  const store = new SyncStore(database)
+  store.update(id, { status: 'attention-required' })
+  const deadline = Date.now() + 20_000
+  store.waitToTrash(id, deadline + 300_000)
+  const pending = store.files(id).filter((file) => file.relativePath.endsWith('.csv'))
+  for (const file of pending)
+    if (file.status === 'trash-pending')
+      store.saveFile({ ...file, missingSince: 0, status: 'trash-pending' })
+  expect(onceCanWait(store, id, deadline)).toBe(false)
+  // `sync retry` clears a waiting trash's own backoff, but the folder's wait still holds it.
+  const [first] = store.files(id).filter((file) => file.status === 'trash-pending')
+  if (!first) throw new Error('No pending trash')
+  store.saveFile({ ...first, status: 'trash-retrying', retryAt: 0 })
+  expect(onceCanWait(store, id, deadline)).toBe(false)
+  store.close()
 })
