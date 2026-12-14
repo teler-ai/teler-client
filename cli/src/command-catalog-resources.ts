@@ -288,13 +288,13 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'agent.restore',
-    'agent restore <agent-id> [--project <id|slug>] [--org <id>] [--json]',
-    'Restore a deleted Teler Agent. Its schedules stay paused; resume them in the app.'
+    'agent restore <agent-id> [--project <id|slug> [--org <id>]] [--json]',
+    'Restore a deleted Teler Agent. Its schedules stay paused; resume them in the app. --org only picks where a --project slug is looked up.'
   ),
   command(
     'agent.delete-permanently',
-    'agent delete-permanently <agent-id> [--confirm <fingerprint>] [--project <id|slug>] [--org <id>] [--json]',
-    'Delete a deleted Teler Agent for good. Without --confirm, only previews what goes, what is kept and what blocks it, with a fingerprint of that preview. With --confirm <fingerprint>, deletes it; it refuses if the Agent changed since the preview. Cannot be undone.'
+    'agent delete-permanently <agent-id> [--confirm <fingerprint>] [--project <id|slug> [--org <id>]] [--json]',
+    'Delete a deleted Teler Agent for good. Without --confirm, only previews what goes, what is kept and what blocks it, with a fingerprint of that preview. With --confirm <fingerprint>, deletes it; it refuses if the Agent changed since the preview. Cannot be undone. --org only picks where a --project slug is looked up.'
   ),
   command(
     'agent.allow-and-rerun',

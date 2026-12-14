@@ -45,6 +45,24 @@ async function cli(argv: string[], fetch: ReturnType<typeof server>['fetch']) {
   return { exitCode, stdout, stderr }
 }
 
+/** The `--json` error of a failed command: its code, message and hint. */
+function failure(result: { stdout: string; stderr: string }) {
+  const body: unknown = JSON.parse(result.stderr || result.stdout)
+  return (body as { error: { code: string; message: string; hint?: string } }).error
+}
+
+const projectSummary = {
+  id: projectId,
+  slug: 'sales',
+  name: 'Sales',
+  description: null,
+  scope: 'organization',
+  isDefault: false,
+  isArchived: false,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+}
+
 const archivedAgent = (over: Record<string, unknown> = {}) => ({
   id: agentId,
   label: 'Weekly sales',
@@ -103,21 +121,7 @@ describe('teler agent archived', () => {
     const api = server((sent) =>
       sent.path === '/api/agent/archived'
         ? Response.json({ agents: [] })
-        : Response.json({
-            projects: [
-              {
-                id: projectId,
-                slug: 'sales',
-                name: 'Sales',
-                description: null,
-                scope: 'organization',
-                isDefault: false,
-                isArchived: false,
-                createdAt: '2026-01-01T00:00:00.000Z',
-                updatedAt: '2026-01-01T00:00:00.000Z',
-              },
-            ],
-          })
+        : Response.json({ projects: [projectSummary] })
     )
     const result = await cli(['agent', 'archived', '--project', 'sales'], api.fetch)
     expect(result.exitCode).toBe(0)
@@ -135,12 +139,25 @@ describe('teler agent archived', () => {
     expect(api.sent).toEqual([])
   })
 
-  it('says what to do when the server does not allow it for CLI sign-ins', async () => {
-    const api = server(() => Response.json({ error: 'Forbidden' }, { status: 403 }))
+  it('prints a label without the escapes and newlines it holds', async () => {
+    const label = 'Sales\u001b]8;;x\u0007 report\nforged  line\u202e'
+    const api = server(() => Response.json({ agents: [archivedAgent({ label })] }))
     const result = await cli(['agent', 'archived'], api.fetch)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout.split('\n')).toHaveLength(2)
+    expect(result.stdout).toContain('Sales]8;;x reportforged  line')
+    // Only the line's own newline is left; no escape or direction-control character is.
+    expect(result.stdout.replace(/\n$/, '')).not.toMatch(/[\p{Cc}\p{Cf}]/u)
+    // --json is the response as it came.
+    const json = await cli(['agent', 'archived', '--json'], api.fetch)
+    expect(JSON.parse(json.stdout).agents[0].label).toBe(label)
+  })
+
+  it('says when the server does not allow it for CLI sign-ins', async () => {
+    const api = server(() => Response.json({ error: 'Forbidden' }, { status: 403 }))
+    const result = await cli(['agent', 'archived', '--json'], api.fetch)
     expect(result.exitCode).toBe(1)
-    expect(result.stderr).toContain('does not allow')
-    expect(result.stderr).toContain('Teler app')
+    expect(failure(result).code).toBe('CLI_NOT_ALLOWED')
   })
 })
 
@@ -184,6 +201,37 @@ describe('teler agent restore', () => {
     expect(api.sent[0]?.query).toEqual({ projectId })
   })
 
+  it('refuses --org without a project slug to look up, before any request', async () => {
+    const api = server(() => restored([]))
+    for (const extra of [[], ['--project', projectId]]) {
+      const result = await cli(
+        ['agent', 'restore', agentId, '--org', 'org_other', ...extra],
+        api.fetch
+      )
+      expect(result.exitCode).toBe(2)
+      expect(result.stderr).toContain('--org only picks where a --project slug is looked up')
+    }
+    expect(api.sent).toEqual([])
+  })
+
+  it('takes --org to look a project slug up', async () => {
+    const lookups: string[] = []
+    const api = server((sent) => {
+      if (sent.path === '/api/projects') {
+        lookups.push(sent.query.organizationId ?? '')
+        return Response.json({ projects: [projectSummary] })
+      }
+      return restored([])
+    })
+    const result = await cli(
+      ['agent', 'restore', agentId, '--project', 'sales', '--org', 'org_other'],
+      api.fetch
+    )
+    expect(result.exitCode).toBe(0)
+    expect(lookups).toEqual(['org_other'])
+    expect(api.sent.at(-1)?.query).toEqual({ projectId })
+  })
+
   it('needs one Agent ID', async () => {
     const api = server(() => restored([]))
     expect((await cli(['agent', 'restore'], api.fetch)).exitCode).toBe(2)
@@ -192,16 +240,29 @@ describe('teler agent restore', () => {
   })
 
   it.each([
-    [404, 'AGENT_NOT_FOUND', 'No deleted Agent'],
-    [403, 'ADMIN_REQUIRED', 'owner or admin'],
-    [409, 'AGENT_DELETING', 'being deleted permanently'],
-    [409, 'AGENT_EXISTS', 'already has this name'],
-  ])('explains %i %s', async (status, code, words) => {
+    [404, 'AGENT_NOT_FOUND'],
+    [403, 'ADMIN_REQUIRED'],
+    [409, 'AGENT_DELETING'],
+    [409, 'AGENT_EXISTS'],
+  ])('explains %i %s in its own words', async (status, code) => {
     const api = server(() => Response.json({ error: 'refused', code }, { status }))
-    const result = await cli(['agent', 'restore', agentId], api.fetch)
+    const result = await cli(['agent', 'restore', agentId, '--json'], api.fetch)
     expect(result.exitCode).toBe(1)
-    expect(result.stderr).toContain(words)
-    expect(result.stderr).not.toContain('Teler API request failed')
+    const error = failure(result)
+    expect(error.code).toBe(code)
+    expect(error.message).not.toContain('Teler API request failed')
+    expect(error.hint).toBeTruthy()
+  })
+
+  it('keeps the project in the next step it names', async () => {
+    const api = server(() =>
+      Response.json({ error: 'refused', code: 'AGENT_DELETING' }, { status: 409 })
+    )
+    const result = await cli(
+      ['agent', 'restore', agentId, '--project', projectId, '--json'],
+      api.fetch
+    )
+    expect(failure(result).hint).toContain(`teler agent archived --project ${projectId}`)
   })
 
   it('leaves a plan limit to the usual plan hint', async () => {
@@ -331,20 +392,85 @@ describe('teler agent delete-permanently', () => {
     expect(result.stderr).toContain('changed since the preview')
     expect(result.stderr).toContain(`teler agent delete-permanently ${agentId}`)
     expect(result.stderr).toContain('without --confirm')
+    expect(result.stderr).not.toContain('--project')
+  })
+
+  it('keeps the project in the preview command a changed Agent sends back to', async () => {
+    const api = server(() =>
+      Response.json({ error: 'changed', code: 'DATA_DELETION_CHANGED' }, { status: 409 })
+    )
+    const result = await cli(
+      [
+        'agent',
+        'delete-permanently',
+        agentId,
+        '--confirm',
+        fingerprint,
+        '--project',
+        projectId,
+        '--json',
+      ],
+      api.fetch
+    )
+    const error = failure(result)
+    expect(error.code).toBe('DATA_DELETION_CHANGED')
+    expect(error.hint).toContain(`teler agent delete-permanently ${agentId} --project ${projectId}`)
+  })
+
+  it('sends the project in the query and nothing extra in the body', async () => {
+    const api = server(() =>
+      Response.json({ operationId: 'op_1', status: 'deleting' }, { status: 202 })
+    )
+    await cli(
+      ['agent', 'delete-permanently', agentId, '--confirm', fingerprint, '--project', projectId],
+      api.fetch
+    )
+    expect(api.sent).toHaveLength(1)
+    expect(api.sent[0]?.query).toEqual({ projectId })
+    const body = api.sent[0]?.body as Record<string, unknown>
+    expect(Object.keys(body).sort()).toEqual(['fingerprint', 'requestKey'])
+    expect(body.fingerprint).toBe(fingerprint)
+  })
+
+  it('refuses --org without a project slug to look up, before any request', async () => {
+    const api = server(() => preview())
+    for (const extra of [[], ['--project', projectId]]) {
+      const result = await cli(
+        ['agent', 'delete-permanently', agentId, '--org', 'org_other', ...extra],
+        api.fetch
+      )
+      expect(result.exitCode).toBe(2)
+      expect(result.stderr).toContain('--org only picks where a --project slug is looked up')
+    }
+    expect(api.sent).toEqual([])
+  })
+
+  it('says when the server does not allow it for CLI sign-ins', async () => {
+    const api = server(() => Response.json({ error: 'Forbidden' }, { status: 403 }))
+    for (const extra of [[], ['--confirm', fingerprint]]) {
+      const result = await cli(
+        ['agent', 'delete-permanently', agentId, ...extra, '--json'],
+        api.fetch
+      )
+      expect(result.exitCode).toBe(1)
+      expect(failure(result).code).toBe('CLI_NOT_ALLOWED')
+    }
   })
 
   it.each([
-    [409, 'DATA_DELETION_BUSY', 'Another permanent deletion'],
-    [409, 'DATA_DELETION_REFUSED', 'refused'],
-    [409, 'AGENT_MUST_BE_ARCHIVED', 'deleted Agent'],
-    [403, 'ADMIN_REQUIRED', 'owner or admin'],
-    [404, 'AGENT_NOT_FOUND', 'No deleted Agent'],
-  ])('explains %i %s', async (status, code, words) => {
+    [409, 'DATA_DELETION_BUSY'],
+    [409, 'DATA_DELETION_REFUSED'],
+    [409, 'AGENT_MUST_BE_ARCHIVED'],
+    [403, 'ADMIN_REQUIRED'],
+    [404, 'AGENT_NOT_FOUND'],
+  ])('explains %i %s in its own words', async (status, code) => {
     const api = server(() => Response.json({ error: 'refused', code }, { status }))
-    const result = await cli(['agent', 'delete-permanently', agentId], api.fetch)
+    const result = await cli(['agent', 'delete-permanently', agentId, '--json'], api.fetch)
     expect(result.exitCode).toBe(1)
-    expect(result.stderr).toContain(words)
-    expect(result.stderr).not.toContain('Teler API request failed')
+    const error = failure(result)
+    expect(error.code).toBe(code)
+    expect(error.message).not.toContain('Teler API request failed')
+    expect(error.hint).toBeTruthy()
   })
 
   it('needs one Agent ID', async () => {

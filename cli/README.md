@@ -314,7 +314,8 @@ files, dashboards, schedules), what it keeps because it is used elsewhere, what
 blocks it, and a fingerprint of that preview. Run it again with `--confirm
 <fingerprint>` to delete the Agent for good; this cannot be undone, and it
 refuses if the Agent changed since the preview. All three take `--project
-<id|slug>` for an Agent in a managed project, and `--org <id>`. They need a server
+<id|slug>` for an Agent in a managed project; `archived` also takes `--org <id>`, and
+the others take it only to look up a `--project` slug (without one, it is refused). They need a server
 that allows these routes for CLI sign-ins; older servers answer 403 Forbidden.
 
 A scheduled run that needed something it asks for first, with nobody there,
