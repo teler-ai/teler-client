@@ -282,6 +282,21 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
     'Read or set how many credits a month of File schedule spend your personal Agent may approve for you.'
   ),
   command(
+    'agent.archived',
+    'agent archived [--project <id|slug>] [--org <id>] [--json]',
+    'List the deleted Teler Agents you can still restore, newest first, with when each can be restored until. --project names the managed project they belong to. Needs a server that allows these routes for CLI sign-ins; older servers answer 403 Forbidden.'
+  ),
+  command(
+    'agent.restore',
+    'agent restore <agent-id> [--project <id|slug>] [--org <id>] [--json]',
+    'Restore a deleted Teler Agent. Its schedules stay paused; resume them in the app.'
+  ),
+  command(
+    'agent.delete-permanently',
+    'agent delete-permanently <agent-id> [--confirm <fingerprint>] [--project <id|slug>] [--org <id>] [--json]',
+    'Delete a deleted Teler Agent for good. Without --confirm, only previews what goes, what is kept and what blocks it, with a fingerprint of that preview. With --confirm <fingerprint>, deletes it; it refuses if the Agent changed since the preview. Cannot be undone.'
+  ),
+  command(
     'agent.allow-and-rerun',
     'agent allow-and-rerun <run-id> [--capabilities <capability,...>] [--json]',
     "Allow what a scheduled run skipped because it asks first (all of it, or --capabilities), for that schedule's runs, and run it again now."

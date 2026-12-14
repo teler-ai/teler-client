@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { TelerApiClient } from './api'
 import type { Output } from './chats'
 import { runAgentAccessCommand } from './agent-access-command'
+import { runAgentArchiveCommand } from './agent-archive-command'
 import { takeApprovedCapabilities, withApprovalGuidance } from './capability-approval'
 import { assertNoFlags, takeFlag, takeOption } from './command-args'
 import { emitJson, resolveOrganizationId } from './command-output'
@@ -200,6 +201,6 @@ export async function runAgentOwnerCommand(
   else if (action === 'spend-cap') await spendCap(client, output, args)
   else if (action === 'allow-and-rerun') await allowAndRerun(client, output, args)
   else if (action === 'apply-skipped') await applySkipped(client, output, args)
-  else return false
+  else return await runAgentArchiveCommand(action, args, client, output)
   return true
 }

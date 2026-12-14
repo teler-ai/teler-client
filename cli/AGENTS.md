@@ -79,7 +79,10 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   plan minimums and explains refusals in a `hint`.
 - Teler Agents and schedules: `agent list|get|create|update|delete`, the owner's
   `agent run|spend-cap|allow-and-rerun|apply-skipped` (`src/agent-owner-command.ts`; `run` needs
-  `--idempotency-key`, raising a spend cap needs `--yes`),
+  `--idempotency-key`, raising a spend cap needs `--yes`), and the deleted-Agent commands
+  `agent archived|restore|delete-permanently` (`src/agent-archive-command.ts`; `delete-permanently`
+  only previews until `--confirm <fingerprint>`, which it sends as given and never re-reads, so
+  the deletion binds to the preview the person saw; each takes `--project <id|slug>`),
   `schedule create|approve|list|update|pause|resume|history|delete`. The list reads
   `alert_opened` starts and leaves out a start kind it does not know; `update|pause|resume|approve`
   report one instead of failing. A File that alerts keeps its rule: `--output` needs `--alert-rule`.
