@@ -12,11 +12,16 @@ import { inOwnWords, type RefusalWords } from './refusal-words'
 
 const REFUSALS: RefusalWords = {
   CHAT_NOT_FOUND: ['This chat was not found.', '`teler chat list` shows your chats.'],
-  ACCESS_DENIED: ['You may not change this chat; only its owner can.'],
+  ACCESS_DENIED: ['You do not have access to this chat or its organization.'],
   NOT_OWNER: ['Only the owner of a chat can share it or stop sharing it.'],
   USER_NOT_FOUND: [
-    "No member of the chat's organization has this email address.",
+    "No member of the chat's organization has this email address, or they have no role in the chat's project.",
     '`teler members list` shows who is in the organization.',
+  ],
+  SELF_SHARE: ['You cannot share a chat with yourself.'],
+  RECIPIENT_VIEW_ONLY: [
+    'This person can only view chats in this project.',
+    'Share it with --view.',
   ],
   ALREADY_SHARED: [
     'This chat is already shared with that person.',
@@ -30,12 +35,15 @@ const REFUSALS: RefusalWords = {
   JOB_CHAT_UNSUPPORTED: ['This is a background job chat; use its parent chat instead.'],
   CHAT_ORGANIZATION_REQUIRED: ['A chat outside an organization cannot be moved to a project.'],
   CHAT_OPERATION_IN_PROGRESS: ['This chat is busy with another change; try again in a moment.'],
-  PROJECT_NOT_FOUND: [
-    "This project was not found among those you can see in the chat's organization.",
-    '`teler project list` shows them.',
-  ],
+  PROJECT_NOT_FOUND: ['This project was not found among those you can see in that organization.'],
   TASK_NOT_FOUND: ['This reply was not found in the chat.'],
   CANCEL_FORBIDDEN: ['Only the person who asked can stop this reply.'],
+}
+
+/** Renaming, restoring and moving a chat are its owner's: there the same code means that. */
+const OWNER_REFUSALS: RefusalWords = {
+  ...REFUSALS,
+  ACCESS_DENIED: ['Only the owner of a chat can rename, restore or move it.'],
 }
 
 const userIdSchema = z.string().regex(/^user_[0-9a-hjkmnp-tv-z]{26}$/)
@@ -78,14 +86,15 @@ async function stop(client: TelerApiClient, output: Output, args: string[]) {
   let taskId = args[1] === undefined ? undefined : resolveTaskId(args[1])
   if (!taskId) {
     const attention = await readAttention(client)
-    taskId = attention.running.chats.find((chat) => chat.id === chatId)?.taskId
-    if (!taskId) {
+    const running = attention.running.chats.find((chat) => chat.id === chatId)?.taskId
+    if (!running) {
       throw new CommandError(
         'NOTHING_RUNNING',
-        'No reply of yours is running in this chat.',
-        '`teler status` shows what is running.'
+        'No reply of yours is running in this chat, if the chat is yours.',
+        '`teler status` shows what is running; in a chat shared with you, name the task ID.'
       )
     }
+    taskId = resolveTaskId(running)
   }
   const result = await inOwnWords(
     client.json(
@@ -109,7 +118,7 @@ async function update(
 ) {
   const chat = await inOwnWords(
     client.json(`/api/chat/${chatId}`, chatSchema, body('PATCH', change)),
-    REFUSALS
+    OWNER_REFUSALS
   )
   if (output.json) return emitJson(output, chat)
   output.write(
@@ -137,7 +146,7 @@ async function move(client: TelerApiClient, output: Output, args: string[]) {
       z.object({ changed: z.boolean() }).passthrough(),
       body('PATCH', { projectId })
     ),
-    REFUSALS
+    OWNER_REFUSALS
   )
   if (output.json) return emitJson(output, { chatId, projectId, changed: result.changed })
   output.write(
@@ -198,21 +207,27 @@ async function unshare(client: TelerApiClient, output: Output, args: string[]) {
   else output.write(`${userId.data} no longer has ${chatId} shared with them.\n`)
 }
 
-/** Finds the person's chats by title in one organization. */
+/** Finds the chats the person can see by title in one organization; archived ones are left out. */
 async function search(client: TelerApiClient, output: Output, args: string[]) {
   const reference = takeOption(args, '--project')
-  const limit = parseLimit(takeOption(args, '--limit'), 20, 100)
+  const limit = parseLimit(takeOption(args, '--limit'), 20, 50)
+  const offset = Number(takeOption(args, '--offset') ?? '0')
+  if (!Number.isInteger(offset) || offset < 0) {
+    throw new UsageError('--offset must be a whole number, 0 or more')
+  }
   const organizationOption = takeOption(args, '--org')
   assertNoFlags(args)
   const text = args[0]?.trim()
   if (args.length !== 1 || !text) {
     throw new UsageError(
-      'Usage: teler chat search <text> [--project <id|slug>] [--limit <count>] [--org <id>]'
+      'Usage: teler chat search <text> [--project <id|slug>] [--limit <count>] [--offset <count>] [--org <id>]'
     )
   }
+  if (text.length > 200) throw new UsageError('The search text has at most 200 characters')
   const organizationId = await resolveOrganizationId(client, organizationOption)
   const projectId = await resolveProjectReference(client, reference, organizationId)
   const query = new URLSearchParams({ q: text, organizationId, limit: String(limit) })
+  if (offset > 0) query.set('offset', String(offset))
   if (projectId) query.set('projectId', projectId)
   const result = await inOwnWords(client.json(`/api/chat/search?${query}`, searchSchema), REFUSALS)
   if (output.json) return emitJson(output, result)
@@ -220,7 +235,11 @@ async function search(client: TelerApiClient, output: Output, args: string[]) {
   for (const chat of result.chats) {
     output.write(`${chat.id}\t${chat.lastActivityAt ?? ''}\t${escapeHumanCell(chat.title ?? '')}\n`)
   }
-  if (result.hasMore) output.write('More chats match; narrow the text or raise --limit.\n')
+  if (result.hasMore) {
+    output.write(
+      `More chats match; --offset ${offset + result.chats.length} shows the next ones.\n`
+    )
+  }
 }
 
 /**

@@ -21,7 +21,7 @@ Usage:
   teler project archive <id|slug> [--org <id>] [--json]
   teler project restore <project-id> [--org <id>] [--json]
   teler project files <id|slug> [--limit <count>] [--org <id>] [--json]
-  teler project connectors <id|slug> [--org <id>] [--json]
+  teler project connectors <id|slug> [--limit <count>] [--org <id>] [--json]
   teler project add-file|remove-file <id|slug> <file-id> [--org <id>] [--json]
   teler project add-folder <id|slug> <folder-path> [--personal] [--org <id>] [--json]
   teler project add-connector|remove-connector <id|slug> <connector-id> [--org <id>] [--json]
@@ -89,7 +89,7 @@ Usage:
   teler chat shares <chat-id-or-url> [--json]
   teler chat share <chat-id-or-url> <email> [--view] [--json]
   teler chat unshare <chat-id-or-url> <user-id> [--json]
-  teler chat search <text> [--project <id|slug>] [--limit <count>] [--org <id>] [--json]
+  teler chat search <text> [--project <id|slug>] [--limit <count>] [--offset <count>] [--org <id>] [--json]
   teler chat delete <chat-id-or-url> --yes [--json]
   chat delete is permanent and cannot be undone; chat archive hides a chat and keeps it.
   teler sync <folder> --to <remote-path> [--org <id>] [--project <id|slug>] [--mirror|--no-mirror] [--once] [--dry-run] [--json]

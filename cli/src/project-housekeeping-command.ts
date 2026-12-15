@@ -11,8 +11,7 @@ import { PROJECT_ID, PROJECT_SLUG } from './skill-project'
 
 const REFUSALS: RefusalWords = {
   PROJECT_NOT_FOUND: [
-    'This project was not found among the projects in use that you can see.',
-    '`teler project list` shows them, and `teler project list --archived` the archived ones.',
+    'This project was not found among those you can see; an archived one must be restored first.',
   ],
   PROJECT_IMMUTABLE: ['The General project cannot be changed or archived.'],
   ADMIN_REQUIRED: [
@@ -35,6 +34,14 @@ const REFUSALS: RefusalWords = {
   ],
   PROJECT_CONNECTOR_REMOVE_FORBIDDEN: [
     'Only the owner of this connection, or an owner or admin, can take it out of the project.',
+  ],
+}
+
+/** Restoring looks among the archived projects the person manages, so the same code means that. */
+const RESTORE_REFUSALS: RefusalWords = {
+  ...REFUSALS,
+  PROJECT_NOT_FOUND: [
+    'No archived project you can restore has this ID; `teler project list --archived` shows them.',
   ],
 }
 
@@ -92,10 +99,10 @@ async function edit(client: TelerApiClient, output: Output, args: string[]) {
   const name = takeOption(args, '--name')
   const description = takeOption(args, '--description')
   const usage = 'edit <id|slug> [--name <name>] [--description <text>]'
-  const path = await target(client, args, 1, usage)
   if (name === undefined && description === undefined) {
     throw new UsageError(`Usage: teler project ${usage} [--org <id>]`)
   }
+  const path = await target(client, args, 1, usage)
   const result = await inOwnWords(
     client.json(path, projectSchema, {
       method: 'PATCH',
@@ -126,7 +133,7 @@ async function retire(client: TelerApiClient, output: Output, args: string[], ac
   )
   const result = await inOwnWords(
     client.json(`${path}/${action}`, projectSchema, { method: 'POST', body: '{}' }),
-    REFUSALS
+    action === 'restore' ? RESTORE_REFUSALS : REFUSALS
   )
   if (output.json) return emitJson(output, result)
   const id = result.project.id
@@ -157,9 +164,10 @@ async function files(client: TelerApiClient, output: Output, args: string[]) {
 }
 
 async function connectors(client: TelerApiClient, output: Output, args: string[]) {
-  const path = await target(client, args, 1, 'connectors <id|slug>')
+  const limit = parseLimit(takeOption(args, '--limit'), 50, 200)
+  const path = await target(client, args, 1, 'connectors <id|slug> [--limit <count>]')
   const result = await inOwnWords(
-    client.json(`${path}/connectors`, listed(connectorSchema)),
+    client.json(`${path}/connectors?limit=${limit}`, listed(connectorSchema)),
     REFUSALS
   )
   if (output.json) return emitJson(output, result)
@@ -168,6 +176,9 @@ async function connectors(client: TelerApiClient, output: Output, args: string[]
     output.write(
       `${item.id}\t${escapeHumanCell(item.type ?? '')}\t${escapeHumanCell(item.status ?? '')}\t${escapeHumanCell(item.name)}\n`
     )
+  }
+  if ((result.total ?? 0) > result.items.length) {
+    output.write(`${result.total} in all; raise --limit to see more.\n`)
   }
 }
 

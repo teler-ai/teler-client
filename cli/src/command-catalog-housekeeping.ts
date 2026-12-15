@@ -5,7 +5,7 @@ export const HOUSEKEEPING_COMMANDS: readonly CliCommand[] = [
   command(
     'chat.stop',
     'chat stop <chat-id-or-url> [<task-id>] [--json]',
-    'Stop the reply running in a chat, as Stop does in the app. Without a task ID it stops the reply of yours that teler status shows running there.'
+    'Stop the reply running in a chat, as Stop does in the app. Without a task ID it stops the reply of yours that teler status shows running in a chat of your own; name the task ID in a chat shared with you.'
   ),
   command(
     'chat.rename',
@@ -39,13 +39,13 @@ export const HOUSEKEEPING_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'chat.search',
-    'chat search <text> [--project <id|slug>] [--limit <count>] [--org <id>] [--json]',
-    'Find your chats, and those shared with you, whose title contains the text.'
+    'chat search <text> [--project <id|slug>] [--limit <count>] [--offset <count>] [--org <id>] [--json]',
+    'Find the chats you can see in an organization (yours, and those shared with you or with everyone) whose title contains the text, up to 50 at a time. Archived chats are left out.'
   ),
   command(
     'project.edit',
     'project edit <id|slug> [--name <name>] [--description <text>] [--org <id>] [--json]',
-    'Rename a project or change its description. A project shared with the organization needs an owner or admin.'
+    'Rename a project or change its description: your own project, or as an owner or admin one shared with the organization.'
   ),
   command(
     'project.archive',
@@ -64,7 +64,7 @@ export const HOUSEKEEPING_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'project.connectors',
-    'project connectors <id|slug> [--org <id>] [--json]',
+    'project connectors <id|slug> [--limit <count>] [--org <id>] [--json]',
     'List the data connections in a project: ID, type, status and name.'
   ),
   command(

@@ -447,7 +447,8 @@ teler run cancel <run-id> --json
 same name and scope when one exists instead of creating a duplicate; with `--json` the
 result is `{ "project": {...}, "created": false }` (`true` when it created one).
 
-A project's upkeep, for its owner or an owner or admin of the organization:
+A project's upkeep. Editing or archiving a project shared with the organization takes an
+owner or admin; any member who sees a project can list it and put in it what they can see:
 
 ```sh
 teler project edit <id|slug> --name "Finance" --description "Monthly close"

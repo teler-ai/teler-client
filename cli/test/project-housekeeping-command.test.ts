@@ -36,6 +36,7 @@ describe('teler project edit, archive and restore', () => {
   it('needs something to change and a project ID or slug', async () => {
     const teler = server(() => ({ project }))
     expect((await cli(['project', 'edit', projectId], teler.fetch)).exitCode).toBe(2)
+    expect((await cli(['project', 'edit', 'reports'], teler.fetch)).exitCode).toBe(2)
     const bad = await cli(['project', 'edit', 'Not A Slug', '--name', 'x'], teler.fetch)
     expect([bad.exitCode, bad.stderr]).toEqual([
       2,
@@ -48,7 +49,7 @@ describe('teler project edit, archive and restore', () => {
     for (const [code, words] of [
       ['ADMIN_REQUIRED', 'Only an owner or admin of the organization can change a project'],
       ['PROJECT_IMMUTABLE', 'The General project cannot be changed or archived.'],
-      ['PROJECT_NOT_FOUND', 'This project was not found among the projects in use'],
+      ['PROJECT_NOT_FOUND', 'an archived one must be restored first'],
     ] as const) {
       const teler = server(() => refusal(code === 'PROJECT_NOT_FOUND' ? 404 : 403, code))
       const result = await cli(['project', 'archive', projectId], teler.fetch)
@@ -88,6 +89,15 @@ describe('teler project edit, archive and restore', () => {
     ])
   })
 
+  it('says where to look when nothing archived has the ID to restore', async () => {
+    const teler = server(() => refusal(404, 'PROJECT_NOT_FOUND'))
+    const result = await cli(['project', 'restore', projectId], teler.fetch)
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain(
+      'No archived project you can restore has this ID; `teler project list --archived` shows them.'
+    )
+  })
+
   it('says when no project is archived', async () => {
     const teler = server(() => ({ projects: [] }))
     const result = await cli(['project', 'list', '--archived'], teler.fetch)
@@ -122,6 +132,13 @@ describe('teler project files and connectors', () => {
     }))
     const result = await cli(['project', 'connectors', projectId], teler.fetch)
     expect(result.stdout).toBe(`${connectorId}\tpostgres\tready\tWarehouse\n`)
+    expect(teler.sent[0]?.path).toBe(`${one}/connectors?limit=50`)
+    const more = server(() => ({
+      items: [{ id: connectorId, name: 'Warehouse', type: 'postgres', status: 'ready' }],
+      total: 3,
+    }))
+    const first = await cli(['project', 'connectors', projectId, '--limit', '1'], more.fetch)
+    expect(first.stdout).toContain('3 in all; raise --limit to see more.\n')
     const none = server(() => ({ items: [], total: 0 }))
     expect((await cli(['project', 'connectors', projectId], none.fetch)).stdout).toBe(
       'No connections in this project.\n'
