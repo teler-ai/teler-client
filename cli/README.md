@@ -16,12 +16,12 @@ for typed commands, its input schema.
 | Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                                                               | [Teler Files](#teler-files)                                                                                |
 | Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                                                                  | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
 | Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|search\|stop\|rename\|move\|share\|…`                                                                                                 | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
-| What runs and waits for you      | `status`, `watch`, `notifications`, `agent runs`                                                                                                                                                           | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
-| Dashboards                       | `dashboard list\|get\|create\|add-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                                                                                     | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
+| What runs and waits for you      | `status`, `watch`, `notifications [read\|read-all]`, `agent runs`                                                                                                                                          | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
+| Dashboards                       | `dashboard list\|get\|create\|duplicate\|add-widget\|update-widget\|remove-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                                            | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
 | Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                                                                   | [Posts and sharing](#posts-and-sharing)                                                                    |
 | Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|archived\|restore\|delete-permanently\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
 | Code Files and File schedules    | `files save-code\|run\|result\|runs\|output`, `schedule file create\|show\|quote\|approve\|pause\|resume\|re-pin\|runs\|latest\|delete`                                                                    | [Code Files and File schedules](#code-files-and-file-schedules)                                            |
-| Personal knowledge               | `skill list\|get\|create\|update\|delete\|pull`, `memory list\|get\|create\|update\|delete`                                                                                                                | [Personal Knowledge](#personal-knowledge)                                                                  |
+| Personal knowledge               | `skill list\|get\|create\|update\|delete\|submit\|disable\|enable\|pull`, `memory list\|get\|create\|update\|delete`                                                                                       | [Personal Knowledge](#personal-knowledge)                                                                  |
 | Agent Access                     | `agent-access show\|set`                                                                                                                                                                                   | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
 
 ## Install and update
@@ -226,6 +226,8 @@ teler watch --json --timeout 600            # NDJSON: a `status` record, then `c
 teler chat seen <chat-id>                   # the finished turn no longer waits for you
 teler agent runs --org <org-id> --active    # the member's Agent runs (`--agent <id>` filters)
 teler notifications --org <org-id> [--all]  # the unread notifications of one organization
+teler notifications read <notification-id>  # mark one read
+teler notifications read-all                # mark all of an organization's read
 ```
 
 `status` and `watch` read `GET /api/attention`, one cheap owner-scoped read. `watch` reads every
@@ -381,9 +383,12 @@ a server supporting the `organizationId` query on memory endpoints.
 
 The `skill` commands manage Knowledge entries: how to do a kind of task. `skill create`
 creates personal Knowledge entries (`--scope personal`). Organization Knowledge
-entries require a reviewed copy: create a personal entry, then submit it for
-review from Knowledge in the Teler app. Existing organization entries remain
-available to the read and update commands according to the member's permissions.
+entries require a reviewed copy: create a personal entry, then send it for review
+with `teler skill submit <skill-id>`; an owner or admin approves it in the Teler app.
+Existing organization entries remain available to the read and update commands
+according to the member's permissions. `teler skill disable <skill-id>` stops Teler
+from using an entry in your own work and `skill enable` brings it back; an owner or
+admin adds `--everyone --yes` to do the same for the whole organization.
 
 ### Project Knowledge
 
@@ -687,8 +692,14 @@ teler dashboard add-widget <dashboard-id> --schedule <schedule-id> --slot result
 teler dashboard update <dashboard-id> --refresh-interval on_change --json
 teler dashboard list --org <org-id> --limit 20 --json   # next page: --cursor <nextCursor>
 teler dashboard get <dashboard-id> --org <org-id> --json
+teler dashboard duplicate <dashboard-id> --name "Board review" --json   # a copy you own
+teler dashboard update-widget <dashboard-id> <widget-id> --file widget.json --json
+teler dashboard remove-widget <dashboard-id> <widget-id> --yes --json
 teler dashboard archive <dashboard-id> --yes --json
 ```
+
+`update-widget` reads a JSON object with the widget's `position`, its `config` or both, as
+`dashboard get` shows them. Removing a widget keeps the chart or table it showed.
 
 A widget added with `--schedule` follows a scheduled code File: each successful run of the
 schedule, or its owner's Run now, redraws its chart. Only the schedule's owner can add one, to

@@ -25,6 +25,9 @@ export const DASHBOARD_ACTIONS: Record<string, ResourceAction> = {
   'revoke-public-link': { method: 'DELETE', suffix: '/public-share', childId: true },
   activity: { method: 'GET', suffix: '/activity' },
   'create-post': { method: 'POST', suffix: '/post' },
+  duplicate: { method: 'POST', suffix: '/duplicate' },
+  'update-widget': { method: 'PATCH', suffix: '/widget', childId: true, body: true },
+  'remove-widget': { method: 'DELETE', suffix: '/widget', childId: true },
   templates: { method: 'GET', suffix: '/templates', collection: true },
   'from-template': {
     method: 'POST',
@@ -85,6 +88,8 @@ export async function runResourceAction(
     if (value) params.set(key, value)
   }
   const projectReference = takeOption(args, '--project')
+  const copyName =
+    group === 'dashboard' && action === 'duplicate' ? takeOption(args, '--name') : undefined
   assertNoFlags(args)
   const expected = (definition.collection ? 0 : 1) + (definition.childId ? 1 : 0)
   if (args.length !== expected) throw new UsageError(`Invalid arguments for ${group} ${action}`)
@@ -107,6 +112,10 @@ export async function runResourceAction(
     } catch {
       throw new UsageError('Unable to read a JSON object from --file')
     }
+  }
+  // A dashboard copy takes its new name, or none, as a JSON body.
+  if (group === 'dashboard' && action === 'duplicate') {
+    body = JSON.stringify(copyName === undefined ? {} : { name: copyName })
   }
   let resource =
     group +

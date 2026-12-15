@@ -75,6 +75,8 @@ Usage:
   teler status [--org <id>] [--json]
   teler watch [--org <id>] [--interval <seconds>] [--timeout <seconds>] [--json]
   teler notifications [--org <id>] [--all] [--limit <count>] [--json]
+  teler notifications read <notification-id> [--org <id>] [--json]
+  teler notifications read-all [--org <id>] [--json]
   teler asks [--chat <chat-id-or-url>] [--org <id>] [--json]
   teler asks show <ask-id> [--org <id>] [--json]
   The CLI lists asks and links to them; you answer them in the Teler app or on the iPhone.
@@ -151,6 +153,9 @@ Usage:
   teler post|dashboard visibility <id> --file <json-file> [--org <id>] [--json]
   teler dashboard shares|share|unshare|public-links|create-public-link|revoke-public-link <id> [options]
   teler dashboard activity|create-post <id> [options]
+  teler dashboard duplicate <id> [--name <name>] [--org <id>] [--json]
+  teler dashboard update-widget <id> <widget-id> --file <json-file> [--org <id>] [--json]
+  teler dashboard remove-widget <id> <widget-id> --yes [--org <id>] [--json]
   teler dashboard templates [--project <id|slug>] [--org <id>] [--json]
   teler dashboard from-template --file <json-file> [--org <id>] [--json]
   teler dashboard template-progress --chat <chat-id> [--org <id>] [--json]
@@ -188,6 +193,8 @@ Usage:
   teler schedule file delete <id> --yes [--json]
   A File schedule starts paused; approve exactly the quoted revision with a monthly credit cap to start it.
   teler skill  list|get|create|update|delete|pull [options] [--json]
+  teler skill  submit <skill-id> [--json]
+  teler skill  disable|enable <skill-id> [--everyone --yes] [--json]
   teler memory list|get|create|update|delete [options] [--json]
   teler agent  list|get|create|update|delete [options] [--json]
   teler agent  runs [--org <id>] [--agent <id>] [--active] [--limit <count>] [--json]

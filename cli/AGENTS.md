@@ -87,6 +87,10 @@ connectors|add-file|remove-file|add-folder|add-connector|remove-connector`
   project stays in the app.
 - Attention: `status`, `watch` (events as NDJSON with `--json`), `chat seen`,
   `agent runs`, `notifications`; all read the public attention and inbox routes.
+- Small upkeep (`src/upkeep-command.ts`): `notifications read|read-all`, `skill submit|disable|
+enable` (`--everyone` needs `--yes`). `dashboard duplicate|update-widget|remove-widget` are
+  entries of `DASHBOARD_ACTIONS` in `src/resource-actions.ts`. Deciding a Knowledge review stays
+  in the app.
   `@teler-ai/cli/attention` exports the schema, the reader, the tracker and the watch loop.
 - Dashboards and posts: `dashboard …` and `post …` (list, get, create, update,
   delete, move, visibility, sharing, public links, templates, comments, export);

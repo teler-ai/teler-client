@@ -13,6 +13,15 @@ teler memory create --name <slug> --label "<label>" --description "<what it is>"
 
 `update` and `delete <id> --yes` work on both.
 
+```sh
+teler skill submit <skill-id> --json    # send a personal entry to the organization for review
+teler skill disable <skill-id> --json   # stop using an entry in the person's own work
+teler skill enable <skill-id> --json
+```
+
+An owner or admin approves a submitted entry in the Teler app. `--everyone --yes` turns an
+entry off or on for the whole organization (owners and admins): only when the person asks.
+
 ## Project entries
 
 A project can have its own Knowledge entries. Add `--project <id|slug>` to any `skill`
