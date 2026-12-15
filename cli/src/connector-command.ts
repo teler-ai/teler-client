@@ -11,6 +11,7 @@ import {
   CONNECTOR_CREATE_USAGE,
 } from './connector-create'
 import type { ReadStdin } from './connector-secret'
+import { changeSelection, discoveredSchema } from './connector-selection'
 import { parseControlInput } from './control-args'
 import { ApiError, CommandError, UsageError } from './errors'
 import { escapeHumanCell } from './human-cell'
@@ -20,6 +21,7 @@ const USAGE = `Usage: teler connector list [--org <id>] [--project <id>] [--json
        teler connector create --type <type> --name <name> ... (see \`teler connector create\`)
        teler connector schemas <connector-id> [--set <schema,...>] [--json]
        teler connector select <connector-id> <table>... [--json]
+       teler connector deselect <connector-id> <table>... --yes [--json]
        teler connector sync <connector-id> [--table <name>] [--json]
        teler connector update <connector-id> [--name <name>] [--frequency manual|hourly|daily|weekly] [--pause | --resume] [--json]
        teler connector access <connector-id> [...] (see \`teler connector access\`)`
@@ -148,22 +150,7 @@ async function schemas(client: TelerApiClient, output: Output, base: string, arg
 }
 
 async function discover(client: TelerApiClient, output: Output, base: string) {
-  const found = await client.json(
-    `${base}/discover`,
-    z
-      .object({
-        streams: z.array(
-          z
-            .object({
-              name: z.string(),
-              autoDetected: z.object({ syncMode: z.string() }).passthrough().optional(),
-            })
-            .passthrough()
-        ),
-      })
-      .passthrough(),
-    json('POST')
-  )
+  const found = await client.json(`${base}/discover`, discoveredSchema, json('POST'))
   if (output.json) return emitJson(output, found)
   if (found.streams.length === 0) return output.write('No tables found.\n')
   for (const stream of found.streams) {
@@ -226,6 +213,7 @@ export async function runConnectorCommand(
     'tables',
     'schemas',
     'select',
+    'deselect',
     'sync',
     'update',
     'access',
@@ -249,16 +237,11 @@ export async function runConnectorCommand(
     await update(client, output, base, args)
     return true
   }
-  if (action === 'select') {
-    assertNoFlags(args)
-    if (args.length === 0) throw new UsageError(USAGE)
-    const saved = await client.json(
-      `${base}/streams`,
-      z.object({ selectedStreams: z.number() }).passthrough(),
-      json('PUT', { streams: args })
+  if (action === 'select' || action === 'deselect') {
+    await unlessSyncing(
+      connectorId,
+      changeSelection(client, output, connectorId, args, action === 'deselect')
     )
-    if (output.json) emitJson(output, saved)
-    else output.write(`Selected ${saved.selectedStreams} table(s).\n`)
     return true
   }
   if (action === 'sync') {
@@ -276,7 +259,7 @@ export async function runConnectorCommand(
     if (output.json) emitJson(output, started)
     else
       output.write(
-        `Sync started (${started.jobId}). \`teler connector show ${connectorId}\` shows when it ends.\n`
+        `Sync started (${started.jobId}). \`teler connector show ${connectorId}\` shows its status and each table's last sync.\n`
       )
     return true
   }

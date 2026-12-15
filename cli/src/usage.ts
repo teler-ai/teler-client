@@ -31,6 +31,7 @@ Usage:
       [--frequency manual|hourly|daily|weekly] [--share-with-org] [--project <id>] [--org <id>] [--check-only] [--json]
   teler connector schemas <connector-id> [--set <schema,...>] [--json]
   teler connector select <connector-id> <table>... [--json]
+  teler connector deselect <connector-id> <table>... --yes [--json]
   teler connector sync <connector-id> [--table <name>] [--json]
   teler connector update <connector-id> [--name <name>] [--frequency manual|hourly|daily|weekly] [--pause | --resume] [--json]
   teler connector access <connector-id> [--eligible | --scope <private|org> [--yes] | --add <user-id> | --remove <user-id> | --refresh] [--json]

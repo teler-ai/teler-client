@@ -4,7 +4,7 @@ import type { Output } from './chats'
 import { assertNoFlags, takeFlag, takeOption } from './command-args'
 import { emitJson, resolveOrganizationId } from './command-output'
 import { readSecret, type ReadStdin } from './connector-secret'
-import { CommandError, UsageError } from './errors'
+import { ApiError, CommandError, UsageError } from './errors'
 import { escapeHumanCell } from './human-cell'
 
 export const CONNECTOR_CREATE_USAGE = `Usage: teler connector create --type <postgres|mysql|sql_server> --name <name> --host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure] [options]
@@ -57,6 +57,38 @@ export async function testConnection(
     body: JSON.stringify(body ?? {}),
   })
   if (!result.success) throw testFailure(result)
+}
+
+/** Why Teler refused to save a connection, in the CLI's own words, by the refusal's code. */
+const CREATE_REFUSALS: Readonly<Record<string, readonly [message: string, hint?: string]>> = {
+  CONNECTOR_TRANSPORT_POLICY: [
+    'Your organization requires verified TLS for database connections.',
+    'Drop --no-ssl and --ssl-insecure, or ask an owner or admin to change the policy in the Teler app.',
+  ],
+  INVALID_CREDENTIALS: ['The connection details are not valid for this type of source.'],
+  CONNECTOR_LIMIT: ['Your organization has reached its limit of connections.'],
+  DUPLICATE_NAME: ['A connection with that name already exists.', 'Choose another --name.'],
+}
+
+/**
+ * A refused create, explained. Teler checks the credentials before it saves and refuses with one
+ * code for every source failure, so the credentials check is asked for the reason.
+ */
+async function explainRefusal(
+  client: TelerApiClient,
+  error: unknown,
+  check: unknown
+): Promise<never> {
+  if (!(error instanceof ApiError) || !error.code) throw error
+  const own = CREATE_REFUSALS[error.code]
+  if (own) throw new CommandError(error.code, own[0], own[1])
+  if (error.code !== 'NATIVE_SETUP_FAILED') throw error
+  await testConnection(client, '/api/connector/test-credentials', check)
+  throw new CommandError(
+    error.code,
+    'Teler could not connect to the source with these details. Nothing was saved.',
+    'Run it again with --check-only to test them.'
+  )
 }
 
 async function databaseCredentials(args: string[], readStdin?: ReadStdin) {
@@ -148,19 +180,21 @@ export async function createConnector(
     if (output.json) return emitJson(output, { success: true })
     return output.write('The credentials work. Nothing was saved.\n')
   }
-  const created = await client.json('/api/connector', connectorSchema, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      organizationId,
-      type,
-      name,
-      credentials,
-      sharingScope: shareWithOrg ? 'org' : 'private',
-      ...(frequency ? { syncFrequency: frequency } : {}),
-      ...(project ? { projectId: project } : {}),
-    }),
-  })
+  const created = await client
+    .json('/api/connector', connectorSchema, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        organizationId,
+        type,
+        name,
+        credentials,
+        sharingScope: shareWithOrg ? 'org' : 'private',
+        ...(frequency ? { syncFrequency: frequency } : {}),
+        ...(project ? { projectId: project } : {}),
+      }),
+    })
+    .catch((error: unknown) => explainRefusal(client, error, { organizationId, type, credentials }))
   if (output.json) return emitJson(output, created)
   output.write(
     `Created ${escapeHumanCell(created.name)} (${created.id}), ${shareWithOrg ? 'shared with the organization' : 'only yours'}.\n` +

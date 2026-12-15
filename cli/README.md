@@ -499,10 +499,10 @@ teler connector create --type postgres --name Warehouse --host db.example.com \
   --database sales --username reader --password-file ~/.secrets/warehouse
 teler connector schemas <connector-id> --set public,crm   # PostgreSQL and SQL Server
 teler connector discover <connector-id>                   # the tables it can sync
-teler connector select <connector-id> public.orders public.customers
+teler connector select <connector-id> public.orders public.customers   # adds to the selection
 teler connector sync <connector-id>
 teler connector show <connector-id>                       # status, last sync, tables
-teler connector access <connector-id> --scope org         # share with the organization
+teler connector access <connector-id> --scope org --yes   # share with the organization
 ```
 
 - A secret (`--password-file`, `--connection-string-file`, `--api-key-file`) is read
@@ -510,11 +510,14 @@ teler connector access <connector-id> --scope org         # share with the organ
   never a command-line value.
 - `create` checks the credentials before it saves; `--check-only` checks and saves
   nothing. A new connection is only yours unless you pass `--share-with-org`.
+- `select` adds tables and keeps the ones already chosen with their sync settings; a new
+  table gets the sync mode `discover` shows. `deselect <id> <table>... --yes` takes tables
+  out, which deletes the rows Teler synced for them.
 - `update` renames a connection, changes how often it syncs, or pauses and resumes it;
   `test` checks that it still reaches its source; `redetect` re-reads the chosen
   tables from the source.
 - `access` shows who may use a connection. Its owner shares it with the organization,
-  makes it private (`--yes` when people lose access), or adds and removes one person
+  or makes it private (both ask for `--yes`), or adds and removes one person
   by user ID (`--eligible` lists who can be added).
 - Deleting a connection, a table's column settings, and sources that sign in with a
   provider are in the Teler app.

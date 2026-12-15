@@ -43,7 +43,7 @@ function writePeople(output: Output, people: readonly z.infer<typeof personSchem
 /**
  * `teler connector access`: who may use a connection, as its Access dialog shows it. Its owner
  * shares it with the organization or makes it private again, and adds or removes one person.
- * Making it private takes access from the people it lists, so that needs --yes.
+ * Sharing it with everyone, or making it private when people lose access, needs --yes.
  */
 export async function connectorAccess(
   client: TelerApiClient,
@@ -111,6 +111,13 @@ export async function connectorAccess(
   }
   if (scope !== 'private' && scope !== 'org') throw new UsageError(CONNECTOR_ACCESS_USAGE)
   const losing = scope === 'private' ? (access.affectedMembers ?? []) : []
+  if (scope === 'org' && access.scope !== 'org' && !yes) {
+    throw new CommandError(
+      'CONFIRMATION_REQUIRED',
+      'Sharing this connection lets every member of the organization use its data.',
+      'Run it again with --yes to confirm.'
+    )
+  }
   if (losing.length > 0 && !yes) {
     throw new CommandError(
       'CONFIRMATION_REQUIRED',

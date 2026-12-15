@@ -35,7 +35,12 @@ export const CONNECTOR_COMMANDS: readonly CliCommand[] = [
   command(
     'connector.select',
     'connector select <connector-id> <table>... [--json]',
-    'Choose the tables a connection syncs, by the names `connector discover` gives.'
+    'Add tables to the ones a connection syncs, by the names `connector discover` gives, with the sync mode Teler detects. Tables already chosen keep their settings.'
+  ),
+  command(
+    'connector.deselect',
+    'connector deselect <connector-id> <table>... --yes [--json]',
+    'Take tables out of a connection. Teler deletes the rows it synced for them, so this needs --yes.'
   ),
   command(
     'connector.redetect',
@@ -60,6 +65,6 @@ export const CONNECTOR_COMMANDS: readonly CliCommand[] = [
   command(
     'connector.access',
     'connector access <connector-id> [--eligible | --scope <private|org> [--yes] | --add <user-id> | --remove <user-id> | --refresh] [--json]',
-    "Show who may use a connection, or as its owner share it with the organization, make it private (--yes when people lose access), or add or remove one person. --eligible lists who can be added; --refresh gives the organization's current members access."
+    "Show who may use a connection, or as its owner share it with the whole organization (--yes), make it private (--yes when people lose access), or add or remove one person. --eligible lists who can be added; --refresh gives the organization's current members access."
   ),
 ]

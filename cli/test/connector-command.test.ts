@@ -196,28 +196,156 @@ describe('teler connector', () => {
     expect(sent).toEqual([])
   })
 
-  it('chooses schemas and tables, syncs one table and pauses syncs', async () => {
+  it('chooses schemas, syncs one table and pauses syncs', async () => {
     const { fetch, sent } = server(({ path }) => {
       if (path.endsWith('/schemas')) return { schemas: ['public', 'crm'] }
-      if (path.endsWith('/streams')) return { success: true, selectedStreams: 2 }
       if (path.endsWith('/sync')) return { jobId: 'job-1' }
       return { ...connector, syncPaused: true }
     })
     await cli(['connector', 'schemas', connectorId, '--set', 'public, crm'], fetch)
-    const selected = await cli(
-      ['connector', 'select', connectorId, 'public.orders', 'My table'],
-      fetch
-    )
     await cli(['connector', 'sync', connectorId, '--table', 'My table'], fetch)
     const paused = await cli(['connector', 'update', connectorId, '--pause'], fetch)
     expect(sent).toEqual([
       { method: 'PUT', path: `${one}/schemas`, body: { schemas: ['public', 'crm'] } },
-      { method: 'PUT', path: `${one}/streams`, body: { streams: ['public.orders', 'My table'] } },
       { method: 'POST', path: `${one}/streams/My%20table/sync`, body: {} },
       { method: 'PATCH', path: one, body: { syncPaused: true } },
     ])
-    expect(selected.stdout).toBe('Selected 2 table(s).\n')
     expect(paused.stdout).toBe(`${connectorId}\tpostgres\tready\tpaused\tprivate\tWarehouse\n`)
+  })
+
+  const orders = {
+    id: 't1',
+    streamName: 'public.orders',
+    syncMode: 'incremental_deduped_history',
+    cursorField: 'updated_at',
+    primaryKey: ['id'],
+    rowCount: 12,
+    lastSyncAt: '2026-01-02T03:04:05.000Z',
+  }
+  const customers = { id: 't2', streamName: 'public.customers', syncMode: 'full_refresh_overwrite' }
+  const selection = ({ method, path }: Sent) => {
+    if (path.endsWith('/tables')) return { tables: [orders, customers] }
+    if (path.endsWith('/discover'))
+      return {
+        streams: [
+          { name: 'public.orders', autoDetected: { syncMode: 'full_refresh_overwrite' } },
+          {
+            name: 'My table',
+            autoDetected: { syncMode: 'incremental_append', cursorField: 'created_at' },
+          },
+        ],
+      }
+    return method === 'PUT' ? { success: true, selectedStreams: 3 } : {}
+  }
+  const kept = [
+    {
+      name: 'public.orders',
+      syncMode: 'incremental_deduped_history',
+      cursorField: 'updated_at',
+      primaryKey: ['id'],
+    },
+    { name: 'public.customers', syncMode: 'full_refresh_overwrite' },
+  ]
+
+  it('adds a table to the selection, keeping the others and their sync settings', async () => {
+    const { fetch, sent } = server(selection)
+    const added = await cli(
+      ['connector', 'select', connectorId, 'My table', 'public.orders'],
+      fetch
+    )
+    expect(sent.at(-1)).toEqual({
+      method: 'PUT',
+      path: `${one}/streams`,
+      body: {
+        streams: [
+          ...kept,
+          { name: 'My table', syncMode: 'incremental_append', cursorField: 'created_at' },
+        ],
+      },
+    })
+    expect(added.stdout).toBe('3 table(s) selected.\n')
+  })
+
+  it('saves nothing for tables already selected or that the source does not have', async () => {
+    const { fetch, sent } = server(selection)
+    const same = await cli(['connector', 'select', connectorId, 'public.orders'], fetch)
+    expect(same.stdout).toBe('Those tables are already selected.\n')
+    const missing = await cli(['connector', 'select', connectorId, 'public.nope', '--json'], fetch)
+    expect(JSON.parse(missing.stderr).error.code).toBe('TABLE_NOT_FOUND')
+    expect(sent.some(({ method }) => method === 'PUT')).toBe(false)
+  })
+
+  it('takes a table out only with --yes, and never the last one', async () => {
+    const { fetch, sent } = server(selection)
+    const asked = await cli(['connector', 'deselect', connectorId, 'public.customers'], fetch)
+    expect(asked.exitCode).toBe(1)
+    expect(asked.stderr).toContain('deletes the rows Teler synced')
+    const last = await cli(
+      [
+        'connector',
+        'deselect',
+        connectorId,
+        'public.customers',
+        'public.orders',
+        '--yes',
+        '--json',
+      ],
+      fetch
+    )
+    expect(JSON.parse(last.stderr).error.code).toBe('LAST_TABLE')
+    expect(sent.some(({ method }) => method === 'PUT')).toBe(false)
+    await cli(['connector', 'deselect', connectorId, 'public.customers', '--yes'], fetch)
+    expect(sent.at(-1)?.body).toEqual({ streams: [kept[0]] })
+  })
+
+  it('lists what a source offers, its chosen tables and what re-detecting changed', async () => {
+    const { fetch } = server((sent) =>
+      sent.path.endsWith('/refresh-streams')
+        ? { success: true, updatedStreams: 1, missingStreams: ['public.gone'] }
+        : selection(sent)
+    )
+    expect((await cli(['connector', 'discover', connectorId], fetch)).stdout).toBe(
+      'public.orders\tfull_refresh_overwrite\nMy table\tincremental_append\n'
+    )
+    expect((await cli(['connector', 'tables', connectorId], fetch)).stdout).toBe(
+      'public.orders\t12 rows\tsynced 2026-01-02T03:04:05.000Z\n' +
+        'public.customers\t- rows\tnot synced yet\n'
+    )
+    expect((await cli(['connector', 'redetect', connectorId], fetch)).stdout).toBe(
+      '1 table(s) updated; no longer found: public.gone.\n'
+    )
+  })
+
+  it('says why Teler refused to save a connection', async () => {
+    const refuse = (status: number, code: string) =>
+      server(({ path }) =>
+        path.endsWith('/test-credentials')
+          ? { success: false, message: 'Password rejected' }
+          : Response.json({ error: 'internal words', code }, { status })
+      )
+    const path = await secretFile(0o600)
+    const create = ['connector', 'create', '--type', 'postgres', '--name', 'W', ...database].concat(
+      ['--password-file', path, '--no-ssl']
+    )
+    const wrong = refuse(422, 'NATIVE_SETUP_FAILED')
+    const failed = await cli(create, wrong.fetch)
+    expect(failed.stderr).toContain('The connection test failed: Password rejected')
+    expect(wrong.sent.map((sent) => sent.path)).toEqual([
+      '/api/connector',
+      '/api/connector/test-credentials',
+    ])
+    expect((wrong.sent[0]?.body as { credentials: unknown }).credentials).toMatchObject({
+      ssl: false,
+    })
+    const policy = await cli(create, refuse(422, 'CONNECTOR_TRANSPORT_POLICY').fetch)
+    expect(policy.stderr).toContain('requires verified TLS')
+    const named = await cli([...create, '--json'], refuse(409, 'DUPLICATE_NAME').fetch)
+    expect(JSON.parse(named.stderr).error).toMatchObject({
+      code: 'DUPLICATE_NAME',
+      message: 'A connection with that name already exists.',
+    })
+    expect(failed.stderr + policy.stderr + named.stderr).not.toContain('internal words')
+    expect(failed.stderr + policy.stderr + named.stderr).not.toContain(SECRET)
   })
 
   it('shows a connection with its tables, and tests it', async () => {
@@ -266,6 +394,29 @@ describe('teler connector', () => {
       body: { scope: 'private', expectedAffectedMemberIds: [userId] },
     })
     expect(done.stdout).toBe('Private now; 1 member(s) lost access.\n')
+  })
+
+  it('shares with the whole organization only with --yes, and lists who can be added', async () => {
+    const { fetch, sent } = server(({ method, path }) => {
+      if (path.endsWith('/eligible')) return { members: [{ userId, name: 'Alex' }] }
+      if (path.endsWith('/refresh')) return { addedMembers: [userId] }
+      return method === 'PATCH'
+        ? { scope: 'org', removedMembers: [], addedMembers: [] }
+        : { scope: 'private', canEdit: true, members: [], affectedMembers: [] }
+    })
+    const asked = await cli(['connector', 'access', connectorId, '--scope', 'org'], fetch)
+    expect(asked.exitCode).toBe(1)
+    expect(asked.stderr).toContain('lets every member of the organization use its data')
+    expect(sent.some(({ method }) => method === 'PATCH')).toBe(false)
+    const shared = await cli(['connector', 'access', connectorId, '--scope', 'org', '--yes'], fetch)
+    expect(sent.at(-1)).toEqual({ method: 'PATCH', path: `${one}/access`, body: { scope: 'org' } })
+    expect(shared.stdout).toContain(`teler connector access ${connectorId} --refresh`)
+    expect((await cli(['connector', 'access', connectorId, '--eligible'], fetch)).stdout).toBe(
+      `${userId}\tAlex\n`
+    )
+    expect((await cli(['connector', 'access', connectorId, '--refresh'], fetch)).stdout).toBe(
+      'Gave access to 1 more member(s).\n'
+    )
   })
 
   it('adds and removes one person', async () => {

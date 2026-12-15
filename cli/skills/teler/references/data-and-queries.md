@@ -33,10 +33,13 @@ teler connector sync <connector-id>
   path of a file only they can read, or pipe it with `-`.
 - `--check-only` tests credentials and saves nothing. A new connection is only the person's
   unless `--share-with-org`.
+- `select` adds tables and keeps the ones already chosen; `deselect <id> <table>... --yes` takes
+  tables out and deletes their synced rows, so ask the person first.
 - `connector schemas <id> [--set a,b]` chooses database schemas; `show` gives status, last sync
   and tables; `update` renames, sets `--frequency` or `--pause`/`--resume`.
 - `connector access <id>` shows who may use it; `--scope org|private`, `--add`/`--remove <user-id>`
-  change it. Making it private needs `--yes` when people lose access; ask the person first.
+  change it. Sharing with the whole organization or making it private needs `--yes`: ask the
+  person first.
 
 ## Query with SQL
 
