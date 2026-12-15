@@ -14,6 +14,22 @@ teler agent delete <agent-id> --yes --json
 `--output none|private_post`, `--capabilities <capability,...>` and, for create,
 `--scope personal|organization`.
 
+```sh
+teler agent enable|disable <agent-id> [--org-wide] --json   # for you; --org-wide is for admins
+teler agent run-cap <agent-id> --monthly-credits 100 --yes --json   # credits its runs may use a month
+teler agent versions <agent-id> --json
+teler agent restore-version <agent-id> <revision> --json
+teler agent tests <agent-id> --json            # examples, waiting version, rounds, next round's cost
+teler agent tests add-run <agent-id> <run-id> --json
+teler agent tests run <agent-id> [--waiting] --yes --json   # costs credits
+teler agent tests make-live <agent-id> --reason "<why>" --yes --json
+teler agent approvals|sends <agent-id> --json  # read only: change them in the app
+```
+
+A run cap, a test round, a test limit and Make live act for the person: tell them the credits or
+what goes live, and add `--yes` only after they say yes. Widening approvals or recipients, a
+start address and accepting a starter schedule stay in the app.
+
 For its owner, `agent get` may include `tests`: whether a new version waits (`versionWaiting`),
 the newest round's counts, and `targetPath`, where they decide in Teler.
 

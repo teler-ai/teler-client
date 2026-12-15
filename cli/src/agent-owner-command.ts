@@ -6,6 +6,8 @@ import { runAgentArchiveCommand } from './agent-archive-command'
 import { takeApprovedCapabilities, withApprovalGuidance } from './capability-approval'
 import { assertNoFlags, takeFlag, takeOption } from './command-args'
 import { followAgentRun, runAgentRunFollowCommand } from './agent-run-follow'
+import { runAgentConfigCommand } from './agent-config-command'
+import { runAgentTestsCommand } from './agent-tests-command'
 import { emitJson, resolveOrganizationId } from './command-output'
 import { parseControlInput } from './control-args'
 import { ApiError, CommandError, UsageError } from './errors'
@@ -239,6 +241,8 @@ export async function runAgentOwnerCommand(
   else if (action === 'spend-cap') await spendCap(client, output, args)
   else if (action === 'allow-and-rerun') await allowAndRerun(client, output, args)
   else if (action === 'apply-skipped') await applySkipped(client, output, args)
+  else if (action === 'tests') await runAgentTestsCommand(args, client, output)
+  else if (await runAgentConfigCommand(action, args, client, output)) return true
   else if (
     await runAgentRunFollowCommand(action, args, client, output, () =>
       resolveOrganizationId(client)

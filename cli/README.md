@@ -289,6 +289,13 @@ teler agent run-post <run-id>
 teler agent delivery <agent-id> [--retry] --org <org-id>
 teler asks [--chat <chat-id>] --org <org-id>
 teler agent spend-cap <agent-id> --monthly-credits 50 --yes --json
+teler agent enable|disable <agent-id> [--org-wide] --json
+teler agent run-cap <agent-id> [--monthly-credits <n> --yes | --none --yes] --json
+teler agent versions <agent-id> --json
+teler agent restore-version <agent-id> <revision> --json
+teler agent tests <agent-id> --json
+teler agent tests add-run|run|limit|make-live|discard <agent-id> ... --json
+teler agent approvals|sends <agent-id> --json
 teler agent runs --agent <agent-id> --json
 teler agent allow-and-rerun <run-id> --json
 teler agent apply-skipped <run-id> <n> --json
@@ -314,6 +321,17 @@ Agent asks for. After it reads data, a run started this way skips anything that
 would need someone's approval, saving a File or table included, because what it
 read could steer it. After a read, only the Agent's scheduled runs may still
 create or update Files and tables, as approved for the schedule.
+`agent enable` and `agent disable` turn an Agent on or off for you, or with
+`--org-wide` for everyone (admins); a starter schedule an Agent proposes is
+accepted in the app. `agent run-cap` reads, or with `--yes` sets, the most
+credits the Agent's runs may use a month. `agent versions` lists its recorded
+versions and `agent restore-version` makes one the definition again (with tests,
+as a version that waits for them). `agent tests` shows the Agent's Tests;
+`tests add-run` adds a finished run as an example, `tests run --yes` runs a round
+(it costs credits; `--waiting` tests the waiting version), `tests limit --credits
+<n> --yes` caps a round, and `tests make-live --reason <text> --yes` or `tests
+discard` decides the waiting version. `agent approvals` and `agent sends` show
+its approvals and where it posts and emails; changing them stays in the app.
 `agent spend-cap` reads, or with `--monthly-credits <n> --yes` or `--none` sets,
 how many credits a month of File schedule spend your personal Agent may approve
 for you.

@@ -83,7 +83,10 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   cap needs `--yes`), `agent run-show|run-cancel|run-post|delivery` (`src/agent-run-follow.ts`;
   `run --wait` and `run-show --wait` follow a run to its end and print one receipt, one JSON
   document with `--json`), the read-only `asks [show]` (`src/asks-command.ts`; an ask is answered
-  in the app, never by the CLI), and the deleted-Agent commands
+  in the app, never by the CLI), the Agent page's settings `agent enable|disable|run-cap|versions|
+restore-version|approvals|sends` (`src/agent-config-command.ts`; approvals and sends are read
+  only, a run-cap change needs `--yes`) and `agent tests …` (`src/agent-tests-command.ts`; a round,
+  the test limit and Make live need `--yes`), and the deleted-Agent commands
   `agent archived|restore|delete-permanently` (`src/agent-archive-command.ts`; `delete-permanently`
   only previews until `--confirm <fingerprint>`, which it sends as given and never re-reads, so
   the deletion binds to the preview the person saw; each takes `--project <id|slug>`),
