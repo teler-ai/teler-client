@@ -273,8 +273,28 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'agent.run',
-    'agent run <agent-id> --idempotency-key <key> [--prompt <text>] [--project <id|slug>] [--approve <capability,...>] [--json]',
-    "Run a Teler Agent now; --approve approves what it asks for, and --project picks the project it runs in (without it, it sees no project's tables). After reading data, a run started now skips what would need someone's approval, saving included; only its scheduled runs may still create or update Files and tables then. Costs credits, as in the app; the same key again starts nothing new."
+    'agent run <agent-id> [--idempotency-key <key>] [--prompt <text>] [--project <id|slug>] [--approve <capability,...>] [--wait [--timeout <seconds>]] [--json]',
+    "Run a Teler Agent now; --approve approves what it asks for, --project picks the project it runs in (without it, it sees no project's tables) and --wait follows it to its result. After reading data, a run started now skips what would need someone's approval, saving included; only its scheduled runs may still create or update Files and tables then. Costs credits, as in the app; the same key again starts nothing new, and without one the CLI makes one and names it when a retry needs it."
+  ),
+  command(
+    'agent.run-show',
+    'agent run-show <run-id> [--wait [--timeout <seconds>]] [--json]',
+    'Show one Agent run: its status, credits and result; --wait follows it until it ends and says once where to approve it if it waits for you. Exits 1 if it failed or was cancelled.'
+  ),
+  command(
+    'agent.run-cancel',
+    'agent run-cancel <run-id> [--json]',
+    'Stop an Agent run and the runs it started, as Stop does in the app.'
+  ),
+  command(
+    'agent.run-post',
+    'agent run-post <run-id> [--json]',
+    "Compose a finished Agent run's result as a private post."
+  ),
+  command(
+    'agent.delivery',
+    'agent delivery <agent-id> [--retry] [--org <id>] [--json]',
+    "Show how an Agent's result emails fared; --retry sends the failed ones again."
   ),
   command(
     'agent.spend-cap',

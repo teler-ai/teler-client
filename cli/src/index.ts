@@ -33,6 +33,7 @@ import { runResourceCommand } from './resources'
 import { runDashboardCommand } from './dashboard-command'
 import { runScheduleCommand } from './schedule-command'
 import { runAgentOwnerCommand } from './agent-owner-command'
+import { runAsksCommand } from './asks-command'
 import { steerTurn } from './steer'
 import { syncInstalledSkills } from './skill-sync'
 import { runSkillPullCommand } from './skill-pull'
@@ -171,6 +172,7 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
     const output = { json, metadataOnly, write: writeOut, terminal }
     if (await runAttentionCommand(group, action, args, client, output)) return 0
     if (await runAgentOwnerCommand(group, action, args, client, output)) return 0
+    if (await runAsksCommand(group, action, args, client, output)) return 0
     if (await runAnalysisCommand(group, action, args, client, output)) return 0
     if (await runArtifactCommand(group, action, args, client, output)) return 0
     if (await runDataCommand(group, action, args, client, output)) return 0

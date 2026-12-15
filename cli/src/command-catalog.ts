@@ -229,6 +229,16 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     'Report each chat turn, Agent run or notification as it starts or ends.'
   ),
   command(
+    'asks',
+    'asks [--chat <chat-id-or-url>] [--org <id>] [--json]',
+    "List what waits for your answer and where to give it in the Teler app: one chat's asks with --chat, otherwise the spend and schedule approvals waiting outside chats. The CLI never answers an ask."
+  ),
+  command(
+    'asks.show',
+    'asks show <ask-id> [--org <id>] [--json]',
+    'Show one ask and where to answer it in the Teler app.'
+  ),
+  command(
     'notifications',
     'notifications [--org <id>] [--all] [--limit <count>] [--json]',
     "List an organization's unread notifications, or all of them with --all."

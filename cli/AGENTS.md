@@ -78,8 +78,12 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   refresh settings are `manual`, `on_change` or an interval; the server enforces
   plan minimums and explains refusals in a `hint`.
 - Teler Agents and schedules: `agent list|get|create|update|delete`, the owner's
-  `agent run|spend-cap|allow-and-rerun|apply-skipped` (`src/agent-owner-command.ts`; `run` needs
-  `--idempotency-key`, raising a spend cap needs `--yes`), and the deleted-Agent commands
+  `agent run|spend-cap|allow-and-rerun|apply-skipped` (`src/agent-owner-command.ts`; `run` makes
+  an idempotency key when none is given and names it when the answer may be lost, raising a spend
+  cap needs `--yes`), `agent run-show|run-cancel|run-post|delivery` (`src/agent-run-follow.ts`;
+  `run --wait` and `run-show --wait` follow a run to its end and print one receipt, one JSON
+  document with `--json`), the read-only `asks [show]` (`src/asks-command.ts`; an ask is answered
+  in the app, never by the CLI), and the deleted-Agent commands
   `agent archived|restore|delete-permanently` (`src/agent-archive-command.ts`; `delete-permanently`
   only previews until `--confirm <fingerprint>`, which it sends as given and never re-reads, so
   the deletion binds to the preview the person saw; each takes `--project <id|slug>`),

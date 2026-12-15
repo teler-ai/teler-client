@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path'
 import { version } from '../package.json'
 import skill from '../skills/teler/SKILL.md' with { type: 'text' }
 import agentsGuide from '../skills/teler/references/agents-and-chats.md' with { type: 'text' }
+import telerAgentsGuide from '../skills/teler/references/teler-agents.md' with { type: 'text' }
 import authGuide from '../skills/teler/references/auth-and-access.md' with { type: 'text' }
 import dataGuide from '../skills/teler/references/data-and-queries.md' with { type: 'text' }
 import knowledgeGuide from '../skills/teler/references/knowledge.md' with { type: 'text' }
@@ -22,6 +23,7 @@ export const TELER_SKILL: string = skill
 /** The guides SKILL.md links to, by their path in the skill folder. */
 export const TELER_SKILL_GUIDES: Readonly<Record<string, string>> = {
   'references/agents-and-chats.md': agentsGuide,
+  'references/teler-agents.md': telerAgentsGuide,
   'references/auth-and-access.md': authGuide,
   'references/data-and-queries.md': dataGuide,
   'references/file-schedules.md': schedulesGuide,
