@@ -7,22 +7,22 @@ for typed commands, its input schema.
 
 ## What it can do
 
-| Area                             | Commands                                                                                                                                                            | Section                                                                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Sign-in, updates, discovery      | `auth login\|status\|logout`, `org list`, `update`, `--version`, `schema`                                                                                           | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
-| Coding agents                    | `agent setup`                                                                                                                                                       | [Coding agents](#coding-agents)                                                                            |
-| Data and SQL                     | `project list\|create`, `data list\|describe\|query`                                                                                                                | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
-| Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                     | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
-| Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                        | [Teler Files](#teler-files)                                                                                |
-| Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                           | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
-| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|artifacts\|seen\|archive\|delete`                                                              | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
-| What runs and waits for you      | `status`, `watch`, `notifications`, `agent runs`                                                                                                                    | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
-| Dashboards                       | `dashboard list\|get\|create\|add-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                                              | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
-| Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                            | [Posts and sharing](#posts-and-sharing)                                                                    |
-| Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
-| Code Files and File schedules    | `files save-code\|run\|result\|runs\|output`, `schedule file create\|show\|quote\|approve\|pause\|resume\|re-pin\|runs\|latest\|delete`                             | [Code Files and File schedules](#code-files-and-file-schedules)                                            |
-| Personal knowledge               | `skill list\|get\|create\|update\|delete\|pull`, `memory list\|get\|create\|update\|delete`                                                                         | [Personal Knowledge](#personal-knowledge)                                                                  |
-| Agent Access                     | `agent-access show\|set`                                                                                                                                            | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
+| Area                             | Commands                                                                                                                                                                                                   | Section                                                                                                    |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Sign-in, updates, discovery      | `auth login\|status\|logout`, `org list`, `update`, `--version`, `schema`                                                                                                                                  | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
+| Coding agents                    | `agent setup`                                                                                                                                                                                              | [Coding agents](#coding-agents)                                                                            |
+| Data and SQL                     | `project list\|create`, `data list\|describe\|query`                                                                                                                                                       | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
+| Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                                                            | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
+| Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                                                               | [Teler Files](#teler-files)                                                                                |
+| Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                                                                  | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
+| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|artifacts\|seen\|archive\|delete`                                                                                                     | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
+| What runs and waits for you      | `status`, `watch`, `notifications`, `agent runs`                                                                                                                                                           | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
+| Dashboards                       | `dashboard list\|get\|create\|add-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                                                                                     | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
+| Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                                                                   | [Posts and sharing](#posts-and-sharing)                                                                    |
+| Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|archived\|restore\|delete-permanently\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
+| Code Files and File schedules    | `files save-code\|run\|result\|runs\|output`, `schedule file create\|show\|quote\|approve\|pause\|resume\|re-pin\|runs\|latest\|delete`                                                                    | [Code Files and File schedules](#code-files-and-file-schedules)                                            |
+| Personal knowledge               | `skill list\|get\|create\|update\|delete\|pull`, `memory list\|get\|create\|update\|delete`                                                                                                                | [Personal Knowledge](#personal-knowledge)                                                                  |
+| Agent Access                     | `agent-access show\|set`                                                                                                                                                                                   | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
 
 ## Install and update
 
@@ -287,6 +287,10 @@ teler agent spend-cap <agent-id> --monthly-credits 50 --yes --json
 teler agent runs --agent <agent-id> --json
 teler agent allow-and-rerun <run-id> --json
 teler agent apply-skipped <run-id> <n> --json
+teler agent archived --json
+teler agent restore <agent-id> --json
+teler agent delete-permanently <agent-id> --json
+teler agent delete-permanently <agent-id> --confirm <fingerprint> --json
 ```
 
 `agent run` starts an Agent now, as Run now in the app does, and costs credits
@@ -301,6 +305,18 @@ create or update Files and tables, as approved for the schedule.
 `agent spend-cap` reads, or with `--monthly-credits <n> --yes` or `--none` sets,
 how many credits a month of File schedule spend your personal Agent may approve
 for you.
+
+`agent archived` lists the deleted Agents you can still restore, newest first, with
+when each can be restored until (or `deleting`). `agent restore <agent-id>` brings
+one back; its schedules stay paused, so resume them in the app. `agent
+delete-permanently <agent-id>` only previews: what it would delete (run chats,
+files, dashboards, schedules), what it keeps because it is used elsewhere, what
+blocks it, and a fingerprint of that preview. Run it again with `--confirm
+<fingerprint>` to delete the Agent for good; this cannot be undone, and it
+refuses if the Agent changed since the preview. All three take `--project
+<id|slug>` for an Agent in a managed project; `archived` also takes `--org <id>`, and
+the others take it only to look up a `--project` slug (without one, it is refused). They need a server
+that allows these routes for CLI sign-ins; older servers answer 403 Forbidden.
 
 A scheduled run that needed something it asks for first, with nobody there,
 skips it and goes on. `agent runs --json` lists those in each run's

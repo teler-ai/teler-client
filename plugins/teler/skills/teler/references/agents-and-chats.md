@@ -79,6 +79,15 @@ teler agent allow-and-rerun <run-id> --json               # allow what a schedul
 teler agent apply-skipped <run-id> <n> --json             # apply alert recipients a run kept
 ```
 
+```sh
+teler agent archived --json                  # deleted Agents, with restore-until
+teler agent restore <agent-id> --json        # its schedules stay paused
+teler agent delete-permanently <agent-id> --json   # preview and fingerprint only
+```
+
+`delete-permanently <agent-id> --confirm <fingerprint>` is irreversible: show the person the
+preview first and add it only after they say yes. All three take `--project <id|slug>`.
+
 A scheduled run skips what asks first when nobody is there; `teler agent runs --json` lists it
 in `skippedActions` (`<n>` is its place, from 0) and `askSkipped`. Allowing, applying and caps
 act for the person: do them when they ask. A spend cap lets the Agent approve spend for them, so
