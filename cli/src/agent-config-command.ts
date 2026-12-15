@@ -11,6 +11,7 @@ const suffix = '[0-9a-hjkmnp-tv-z]{26}'
 export const agentIdSchema = z.string().regex(new RegExp(`^agent_${suffix}$`))
 const revisionSchema = z.coerce.number().int().min(1).max(2_147_483_647)
 const capSchema = z.number().int().min(1).max(1_000_000)
+const beforeSchema = z.coerce.number().int().min(2).max(2_147_483_647)
 
 const toggledSchema = z.object({ disabled: z.boolean() }).passthrough()
 const runCapSchema = z
@@ -79,7 +80,14 @@ function changeInApp(client: TelerApiClient, agentId: string): string {
 /** `teler agent enable|disable`: turn an Agent on or off for you, or for everyone (admins). */
 async function toggle(client: TelerApiClient, output: Output, action: string, args: string[]) {
   const orgWide = takeFlag(args, '--org-wide')
-  const agentId = oneAgent(args, `${action} <agent-id> [--org-wide]`)
+  const confirmed = takeFlag(args, '--yes')
+  const agentId = oneAgent(
+    args,
+    `${action} <agent-id> [--org-wide${action === 'enable' ? ' --yes' : ''}]`
+  )
+  // Turning an Agent back on for everyone lifts an admin's stop: the person says yes first.
+  if (action === 'enable' && orgWide && !confirmed)
+    throw new UsageError('Turning an Agent on for everyone needs --yes')
   // A starter schedule proposal is accepted in the app, where its schedule is shown.
   const body = action === 'enable' ? { orgWide, scheduleChoice: 'none' } : { orgWide }
   const result = await client.json(`/api/agent/${agentId}/${action}`, toggledSchema, {
@@ -94,22 +102,24 @@ async function toggle(client: TelerApiClient, output: Output, action: string, ar
 /** `teler agent run-cap`: the most credits an Agent's runs may use a month. */
 async function runCap(client: TelerApiClient, output: Output, args: string[]) {
   const monthly = takeOption(args, '--monthly-credits')
-  const none = takeFlag(args, '--none')
+  const suggested = takeFlag(args, '--suggested')
   const confirmed = takeFlag(args, '--yes')
   const agentId = oneAgent(
     args,
-    'run-cap <agent-id> [--monthly-credits <1-1000000> | --none] --yes'
+    'run-cap <agent-id> [--monthly-credits <1-1000000> | --suggested] --yes'
   )
-  if (monthly !== undefined && none) throw new UsageError('Use --monthly-credits or --none')
+  if (monthly !== undefined && suggested)
+    throw new UsageError('Use --monthly-credits or --suggested')
   const path = `/api/agent/${agentId}/run-cap`
-  if (monthly === undefined && !none) {
+  if (monthly === undefined && !suggested) {
     const read = await client.json(path, runCapSchema)
     if (output.json) return emitJson(output, read)
     return output.write(capWords(read))
   }
   // Either way the Agent's runs may spend more (or stop at once): the person says yes first.
   if (!confirmed) throw new UsageError('Changing what an Agent may spend needs --yes')
-  const creditsPerMonth = none
+  // Without the owner's own cap, the Agent's runs stop at the cap Teler suggests for them.
+  const creditsPerMonth = suggested
     ? null
     : parseControlInput(capSchema, Number(monthly), '--monthly-credits')
   const saved = await client.json(path, runCapSchema, {
@@ -126,22 +136,29 @@ function capWords(cap: z.infer<typeof runCapSchema>): string {
       ? 'no monthly cap'
       : `a cap of ${cap.monthlyCreditCap} credits a month`
   const stopped = cap.stopped ? '; stopped at its cap until it resets' : ''
-  return `${cap.agentId} has ${limit}; ${cap.creditsUsedThisMonth} used this month, resets ${cap.capResetsAt}${stopped}\n`
+  return `${escapeHumanCell(cap.agentId)} has ${limit}; ${cap.creditsUsedThisMonth} used this month, resets ${escapeHumanCell(cap.capResetsAt)}${stopped}\n`
 }
 
 /** `teler agent versions`: an Agent's recorded versions, newest first. */
 async function versions(client: TelerApiClient, output: Output, args: string[]) {
-  const agentId = oneAgent(args, 'versions <agent-id>')
-  const read = await client.json(`/api/agent/${agentId}/versions`, versionsSchema)
+  const before = takeOption(args, '--before')
+  const agentId = oneAgent(args, 'versions <agent-id> [--before <revision>]')
+  const query =
+    before === undefined
+      ? ''
+      : `?beforeRevision=${parseControlInput(beforeSchema, before, '--before')}`
+  const read = await client.json(`/api/agent/${agentId}/versions${query}`, versionsSchema)
   if (output.json) return emitJson(output, read)
   for (const version of read.versions) {
     const live = version.revision === read.currentRevision ? '\tlive' : ''
     const who = escapeHumanCell(version.actorDisplayName ?? '-')
     const fields = escapeHumanCell(version.changedFields.join(',') || '-')
     output.write(
-      `${version.revision}\t${version.createdAt}\t${escapeHumanCell(version.source)}\t${who}\t${fields}${live}\n`
+      `${version.revision}\t${escapeHumanCell(version.createdAt)}\t${escapeHumanCell(version.source)}\t${who}\t${fields}${live}\n`
     )
   }
+  if (read.nextBeforeRevision)
+    output.write(`More: teler agent versions ${agentId} --before ${read.nextBeforeRevision}\n`)
 }
 
 /** `teler agent restore-version`: make an earlier version the Agent's definition again. */
@@ -184,7 +201,7 @@ async function approvals(client: TelerApiClient, output: Output, args: string[])
   )
   for (const allowed of read.alwaysAllowed)
     output.write(
-      `always allowed\t${escapeHumanCell(allowed.capability)}\tsince ${allowed.since}${allowed.held ? '' : '\t(not in effect)'}\n`
+      `always allowed\t${escapeHumanCell(allowed.capability)}\tsince ${escapeHumanCell(allowed.since)}${allowed.held ? '' : '\t(not in effect)'}\n`
     )
   output.write(changeInApp(client, agentId))
 }

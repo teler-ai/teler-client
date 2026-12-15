@@ -50,6 +50,8 @@ describe('teler agent enable and disable', () => {
     expect(off.stdout).toBe(`${agentId} is off for everyone in the organization\n`)
     const on = await cli(['agent', 'enable', agentId], api.fetch)
     expect(on.stdout).toBe(`${agentId} is on for you\n`)
+    const unconfirmed = await cli(['agent', 'enable', agentId, '--org-wide'], api.fetch)
+    expect(unconfirmed.exitCode).toBe(2)
     expect(api.sent).toEqual([
       { method: 'POST', path: `/api/agent/${agentId}/disable`, body: { orgWide: true } },
       {
@@ -115,6 +117,13 @@ describe('teler agent versions and restore-version', () => {
     ],
     nextBeforeRevision: null,
   }
+
+  it('names how to page back past the newest versions', async () => {
+    const api = server(() => Response.json({ ...history, nextBeforeRevision: 2 }))
+    const listed = await cli(['agent', 'versions', agentId, '--before', '4'], api.fetch)
+    expect(listed.stdout).toEndWith(`More: teler agent versions ${agentId} --before 2\n`)
+    expect(api.sent[0]?.path).toBe(`/api/agent/${agentId}/versions?beforeRevision=4`)
+  })
 
   it('lists versions and restores one at the revision it read', async () => {
     const api = server((sent) =>
@@ -266,7 +275,7 @@ describe('teler agent tests', () => {
     ])
   })
 
-  it('makes the waiting version live with a reason and --yes, or discards it', async () => {
+  it('shows the waiting version with where to decide it, and leaves the decision to the app', async () => {
     const waiting = {
       id: waitId,
       baseRevision: 3,
@@ -274,34 +283,18 @@ describe('teler agent tests', () => {
       savedAt: '2026-12-14T10:00:00.000Z',
       changedFields: [],
     }
-    const api = server((sent) =>
-      sent.method === 'POST' ? Response.json({ ok: true }) : Response.json(testsView({ waiting }))
+    const api = server(() => Response.json(testsView({ waiting })))
+    const shown = await cli(['agent', 'tests', agentId, '--org', orgId], api.fetch)
+    expect(shown.stdout).toContain(
+      `  Make it live or discard it in the Teler app: ${origin}/agents/${agentId}\n`
     )
-    const noYes = await cli(
-      ['agent', 'tests', 'make-live', agentId, '--reason', 'Checked by hand', '--org', orgId],
-      api.fetch
-    )
-    expect(noYes.exitCode).toBe(2)
-    const live = await cli(
-      [
-        'agent',
-        'tests',
-        'make-live',
-        agentId,
-        '--reason',
-        'Checked by hand',
-        '--yes',
-        '--org',
-        orgId,
-      ],
-      api.fetch
-    )
-    expect(live.stdout).toBe(`${waitId} is live on ${agentId}\n`)
-    const gone = await cli(['agent', 'tests', 'discard', agentId, '--org', orgId], api.fetch)
-    expect(gone.stdout).toBe(`Discarded ${waitId}; ${agentId} stays at revision 3\n`)
-    expect(api.sent.filter((sent) => sent.method === 'POST').map((sent) => sent.body)).toEqual([
-      { waitingVersionId: waitId, reason: 'Checked by hand' },
-      { waitingVersionId: waitId },
-    ])
+    for (const verb of ['make-live', 'discard']) {
+      const refused = await cli(
+        ['agent', 'tests', verb, agentId, '--yes', '--org', orgId],
+        api.fetch
+      )
+      expect(refused.exitCode).toBe(2)
+    }
+    expect(api.sent.filter((sent) => sent.method !== 'GET')).toEqual([])
   })
 })

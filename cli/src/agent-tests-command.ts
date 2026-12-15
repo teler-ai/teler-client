@@ -15,7 +15,6 @@ const exampleIdSchema = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/)
   .max(64)
 const limitSchema = z.coerce.number().int().min(1).max(2_000)
-const reasonSchema = z.string().trim().min(1).max(280)
 
 const roundSchema = z
   .object({
@@ -65,26 +64,30 @@ const testsSchema = z
   })
   .passthrough()
 type Tests = z.infer<typeof testsSchema>
-const okSchema = z.object({ ok: z.literal(true) })
 const agentOrganizationSchema = z.object({ organizationId: organizationIdSchema }).passthrough()
 
 const USAGE = `Usage: teler agent tests <agent-id> [--org <id>]
        teler agent tests add-run <agent-id> <run-id> [--name <text>] [--org <id>]
        teler agent tests run <agent-id> [--waiting] [--example <id>] [--retry-errors] --yes [--org <id>]
-       teler agent tests limit <agent-id> --credits <n> --yes [--org <id>]
-       teler agent tests make-live <agent-id> --reason <text> --yes [--org <id>]
-       teler agent tests discard <agent-id> [--org <id>]`
+       teler agent tests limit <agent-id> --credits <n> --yes [--org <id>]`
 
-function emitTests(output: Output, tests: Tests): void {
+const cell = escapeHumanCell
+
+function emitTests(client: TelerApiClient, output: Output, tests: Tests): void {
   if (output.json) return emitJson(output, tests)
   output.write(
-    `${tests.agentId}\trevision ${tests.revision}\ttest limit ${tests.limitCredits} credits\tnext round about ${tests.estimate.credits} credits\n`
+    `${cell(tests.agentId)}\trevision ${tests.revision}\ttest limit ${cell(tests.limitCredits)} credits\tnext round about ${cell(tests.estimate.credits)} credits\n`
   )
   const waiting = tests.waiting
-  if (waiting)
+  if (waiting) {
     output.write(
-      `waiting\t${waiting.id}\t${escapeHumanCell(waiting.state ?? '-')}\tsaved by ${escapeHumanCell(waiting.savedByName ?? '-')} ${waiting.savedAt}\tchanged ${escapeHumanCell(waiting.changedFields.join(',') || '-')}\n`
+      `waiting\t${cell(waiting.id)}\t${cell(waiting.state ?? '-')}\tsaved by ${cell(waiting.savedByName ?? '-')} ${cell(waiting.savedAt)}\tchanged ${cell(waiting.changedFields.join(',') || '-')}\n`
     )
+    // Making it live without passing its tests, or discarding it, is the person's call.
+    output.write(
+      `  Make it live or discard it in the Teler app: ${client.baseUrl.origin}/agents/${tests.agentId}\n`
+    )
+  }
   for (const example of tests.examples?.rows ?? [])
     output.write(
       `example\t${escapeHumanCell(example.id)}\t${escapeHumanCell(example.kind)}\t${escapeHumanCell(example.name)}\n`
@@ -94,7 +97,7 @@ function emitTests(output: Output, tests: Tests): void {
     const { passes, fails, differs, errors } = round.counts
     const on = round.waitingVersionId ? 'waiting version' : `revision ${round.revision}`
     output.write(
-      `round\t${round.id}\t${escapeHumanCell(round.status)}\t${on}\tpass ${passes} fail ${fails} differ ${differs} error ${errors}\tcredits=${round.credits}\n`
+      `round\t${cell(round.id)}\t${cell(round.status)}\t${on}\tpass ${passes} fail ${fails} differ ${differs} error ${errors}\tcredits=${cell(round.credits)}\n`
     )
   }
 }
@@ -105,13 +108,12 @@ export async function runAgentTestsCommand(
   client: TelerApiClient,
   output: Output
 ): Promise<void> {
-  const verbs = new Set(['add-run', 'run', 'limit', 'make-live', 'discard'])
+  const verbs = new Set(['add-run', 'run', 'limit'])
   const verb = args[0] !== undefined && verbs.has(args[0]) ? args.shift() : 'show'
   const org = takeOption(args, '--org')
   const name = takeOption(args, '--name')
   const example = takeOption(args, '--example')
   const credits = takeOption(args, '--credits')
-  const reason = takeOption(args, '--reason')
   const waitingFlag = takeFlag(args, '--waiting')
   const retryErrors = takeFlag(args, '--retry-errors')
   const confirmed = takeFlag(args, '--yes')
@@ -129,7 +131,7 @@ export async function runAgentTestsCommand(
   const send = <T>(path: string, schema: z.ZodType<T>, method: string, body: unknown) =>
     client.json(`${base}${path}${query}`, schema, { method, body: JSON.stringify(body) })
 
-  if (verb === 'show') return emitTests(output, await read())
+  if (verb === 'show') return emitTests(client, output, await read())
   if (verb === 'add-run') {
     const runId = parseControlInput(runIdSchema, args[1], 'run ID')
     const current = await read()
@@ -138,14 +140,14 @@ export async function runAgentTestsCommand(
       expectedVersion: current.examples?.version ?? null,
       ...(name === undefined ? {} : { name }),
     }
-    return emitTests(output, await send('/examples/from-run', testsSchema, 'POST', body))
+    return emitTests(client, output, await send('/examples/from-run', testsSchema, 'POST', body))
   }
   if (verb === 'run') {
     const current = await read()
     // A round runs the Agent on every example and costs credits like its runs.
     if (!confirmed)
       throw new UsageError(
-        `A test round costs about ${current.estimate.credits} credits; pass --yes once the person agrees`
+        `A test round costs about ${cell(current.estimate.credits)} credits; pass --yes once the person agrees`
       )
     if (waitingFlag && !current.waiting)
       throw new CommandError('NO_WAITING_VERSION', 'No version waits for its tests')
@@ -156,29 +158,10 @@ export async function runAgentTestsCommand(
         : { exampleId: parseControlInput(exampleIdSchema, example, '--example') }),
       ...(retryErrors ? { retryErrorsOnly: true } : {}),
     }
-    return emitTests(output, await send('/rounds', testsSchema, 'POST', body))
+    return emitTests(client, output, await send('/rounds', testsSchema, 'POST', body))
   }
-  if (verb === 'limit') {
-    if (credits === undefined) throw new UsageError(USAGE)
-    if (!confirmed) throw new UsageError('Changing what the tests may spend needs --yes')
-    const body = { credits: parseControlInput(limitSchema, credits, '--credits') }
-    return emitTests(output, await send('/limit', testsSchema, 'PUT', body))
-  }
-  const current = await read()
-  if (!current.waiting)
-    throw new CommandError('NO_WAITING_VERSION', 'No version waits for its tests')
-  const waitingVersionId = current.waiting.id
-  if (verb === 'make-live') {
-    if (reason === undefined) throw new UsageError(USAGE)
-    // Making a version live without passing tests is the person's call, with their reason.
-    if (!confirmed) throw new UsageError('Making a version live without its tests needs --yes')
-    const body = { waitingVersionId, reason: parseControlInput(reasonSchema, reason, '--reason') }
-    await send('/waiting/make-live', okSchema, 'POST', body)
-  } else await send('/waiting/discard', okSchema, 'POST', { waitingVersionId })
-  if (output.json) return emitJson(output, { agentId, waitingVersionId, decided: verb })
-  output.write(
-    verb === 'make-live'
-      ? `${waitingVersionId} is live on ${agentId}\n`
-      : `Discarded ${waitingVersionId}; ${agentId} stays at revision ${current.revision}\n`
-  )
+  if (credits === undefined) throw new UsageError(USAGE)
+  if (!confirmed) throw new UsageError('Changing what the tests may spend needs --yes')
+  const body = { credits: parseControlInput(limitSchema, credits, '--credits') }
+  emitTests(client, output, await send('/limit', testsSchema, 'PUT', body))
 }

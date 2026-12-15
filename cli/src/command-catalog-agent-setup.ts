@@ -4,8 +4,8 @@ import { command, type CliCommand } from './command-entry'
 export const AGENT_SETUP_COMMANDS: readonly CliCommand[] = [
   command(
     'agent.enable',
-    'agent enable <agent-id> [--org-wide] [--json]',
-    'Turn a Teler Agent on for you, or with --org-wide for everyone in the organization (admins). A starter schedule it proposes is accepted in the app.'
+    'agent enable <agent-id> [--org-wide --yes] [--json]',
+    'Turn a Teler Agent on for you, or with --org-wide --yes for everyone in the organization (admins). A starter schedule it proposes is accepted in the app.'
   ),
   command(
     'agent.disable',
@@ -14,13 +14,13 @@ export const AGENT_SETUP_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'agent.run-cap',
-    'agent run-cap <agent-id> [--monthly-credits <1-1000000> --yes | --none --yes] [--json]',
-    "Read or set the most credits an Agent's runs may use a month; a change needs --yes."
+    'agent run-cap <agent-id> [--monthly-credits <1-1000000> --yes | --suggested --yes] [--json]',
+    "Read or set the most credits an Agent's runs may use a month; --suggested goes back to the cap Teler suggests. A change needs --yes."
   ),
   command(
     'agent.versions',
-    'agent versions <agent-id> [--json]',
-    "List an Agent's recorded versions, newest first: revision, when, how it was saved, by whom and what changed."
+    'agent versions <agent-id> [--before <revision>] [--json]',
+    "List an Agent's recorded versions, newest first: revision, when, how it was saved, by whom and what changed. --before pages back."
   ),
   command(
     'agent.restore-version',
@@ -30,7 +30,7 @@ export const AGENT_SETUP_COMMANDS: readonly CliCommand[] = [
   command(
     'agent.tests',
     'agent tests <agent-id> [--org <id>] [--json]',
-    "Show an Agent's Tests: its examples, the version waiting for them, recent rounds, the test limit and the next round's expected cost."
+    "Show an Agent's Tests: its examples, the version waiting for them, recent rounds, the test limit and the next round's expected cost. Making a waiting version live or discarding it stays in the app."
   ),
   command(
     'agent.tests.add-run',
@@ -46,16 +46,6 @@ export const AGENT_SETUP_COMMANDS: readonly CliCommand[] = [
     'agent.tests.limit',
     'agent tests limit <agent-id> --credits <1-2000> --yes [--org <id>] [--json]',
     'Set the most credits one test round may use.'
-  ),
-  command(
-    'agent.tests.make-live',
-    'agent tests make-live <agent-id> --reason <text> --yes [--org <id>] [--json]',
-    'Make the waiting version live without passing its tests, with the reason History keeps.'
-  ),
-  command(
-    'agent.tests.discard',
-    'agent tests discard <agent-id> [--org <id>] [--json]',
-    'Discard the version waiting for its tests; the live version stays.'
   ),
   command(
     'agent.approvals',
