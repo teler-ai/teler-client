@@ -42,6 +42,11 @@ Usage:
   teler auth status [--json]
   teler auth logout
   teler org list [--json]
+  teler members [list] [--org <id>] [--json]
+  teler members invitations [--org <id>] [--json]
+  teler members invite <email> [--org <id>] [--json]
+  teler members cancel-invite <invitation-id> [--json]
+  The CLI invites colleagues on your organization's own email domains as members; the rest is in the Teler app.
   teler agent setup [--claude] [--codex] [--project <dir>] [--print | --dry-run] [--force] [--json]
   teler agent-access show [--org <id>] [--json]
   teler agent-access set --preset standard|ask|read-only|allow-everything [--yes] [--wait] [--org <id>] [--json]
