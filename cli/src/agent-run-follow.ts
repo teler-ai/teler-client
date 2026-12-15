@@ -18,7 +18,8 @@ const TERMINAL = new Set(['completed', 'failed', 'cancelled'])
 const runDetailSchema = z
   .object({
     id: agentRunIdSchema,
-    agentId: agentIdSchema,
+    // Only a saved Agent's run names one; other runs are shown without.
+    agentId: agentIdSchema.nullable().optional(),
     agentName: z.string().nullable().optional(),
     // A status this CLI does not know yet is shown as it is and waited on like a running one.
     status: z.string().min(1).max(40),
@@ -33,7 +34,24 @@ export type AgentRunDetail = z.infer<typeof runDetailSchema>
 
 const cancelledSchema = z.object({ cancelled: z.number().int().nonnegative() })
 const postSchema = z.object({ id: typedId('post') }).passthrough()
-const deliverySchema = z.object({}).passthrough()
+const deliverySchema = z
+  .object({
+    alertEmail: z
+      .object({ toOwner: z.boolean(), colleagueNames: z.array(z.string()) })
+      .passthrough()
+      .optional(),
+    lastSentAt: z.string().nullable().optional(),
+    trouble: z
+      .object({
+        state: z.string(),
+        retryAt: z.string().nullable().optional(),
+        recipientName: z.string().nullable().optional(),
+      })
+      .passthrough()
+      .nullable()
+      .optional(),
+  })
+  .passthrough()
 const retrySchema = z.object({ requeued: z.number().int().nonnegative() })
 
 function lines(text: string): string {
@@ -43,10 +61,17 @@ function lines(text: string): string {
     .join('\n')
 }
 
-/** The run's receipt: id, status, Agent and credits, then its summary or what went wrong. */
-export function emitAgentRun(output: Output, run: AgentRunDetail): void {
-  if (output.json) return emitJson(output, run)
-  const name = escapeHumanCell(run.agentName ?? run.agentId)
+/**
+ * The run's receipt: id, status, Agent and credits, then its summary or what went wrong. With
+ * --json it is one document, with `extra` (the generated key, where to approve) merged in.
+ */
+export function emitAgentRun(
+  output: Output,
+  run: AgentRunDetail,
+  extra: Record<string, unknown> = {}
+): void {
+  if (output.json) return emitJson(output, { ...run, ...extra })
+  const name = escapeHumanCell(run.agentName ?? run.agentId ?? '-')
   const credits = run.creditsUsed ? `\tcredits=${run.creditsUsed}` : ''
   output.write(`${run.id}\t${escapeHumanCell(run.status)}\t${name}${credits}\n`)
   if (output.metadataOnly) return
@@ -79,16 +104,18 @@ function sleepUnlessAborted(milliseconds: number, signal?: AbortSignal): Promise
   })
 }
 
-/** Where the person answers the approval a waiting run asks for, once per run. */
-async function sayWhereToApprove(client: TelerApiClient, output: Output, run: AgentRunDetail) {
+/** Where the person answers the approval a waiting run asks for. */
+async function whereToApprove(
+  client: TelerApiClient,
+  run: AgentRunDetail,
+  signal?: AbortSignal
+): Promise<string> {
   const asks = run.chatId
-    ? await listChatAsks(client, run.organizationId, run.chatId).catch(() => [])
+    ? await listChatAsks(client, run.organizationId, run.chatId, signal).catch(() => [])
     : []
   const url = asks.map((ask) => askWebUrl(client, ask)).find(Boolean)
-  const where = url ?? `${client.baseUrl.origin}/agents/${run.agentId}`
-  const line = `${run.id} waits for your approval in the Teler app: ${where}`
-  if (output.json) emitJson(output, { runId: run.id, status: 'waiting', approvalUrl: where })
-  else output.write(`${line}\n`)
+  const origin = client.baseUrl.origin
+  return url ?? (run.agentId ? `${origin}/agents/${run.agentId}` : origin)
 }
 
 /**
@@ -100,19 +127,24 @@ export async function followAgentRun(
   output: Output,
   runId: string,
   timeout: string | undefined,
-  dependencies: FollowDependencies = {}
+  dependencies: FollowDependencies = {},
+  extra: Record<string, unknown> = {}
 ): Promise<void> {
   const sleep = dependencies.sleep ?? sleepUnlessAborted
+  const receipt: Record<string, unknown> = { ...extra }
   let last: AgentRunDetail | undefined
-  let saidWhere = false
   try {
     await withTimeout(timeout, async (signal) => {
       for (;;) {
         last = await client.json(`/api/agent-run/${runId}`, runDetailSchema, { signal })
         if (TERMINAL.has(last.status)) return
-        if (last.status === 'waiting' && !saidWhere) {
-          saidWhere = true
-          await sayWhereToApprove(client, output, last)
+        // Said once; --json keeps one document and names the place in the final receipt.
+        if (last.status === 'waiting' && receipt.approvalUrl === undefined) {
+          receipt.approvalUrl = await whereToApprove(client, last, signal)
+          if (!output.json)
+            output.write(
+              `${runId} waits for your approval in the Teler app: ${receipt.approvalUrl}\n`
+            )
         }
         // A person answers in minutes, not seconds: read less often while the run waits.
         await sleep(last.status === 'waiting' ? 5000 : 1000, signal)
@@ -120,7 +152,7 @@ export async function followAgentRun(
     })
   } catch (error) {
     if (error instanceof CommandError && error.code === 'TIMEOUT' && last) {
-      emitAgentRun(output, last)
+      emitAgentRun(output, last, receipt)
       throw new CommandError(
         'TIMEOUT',
         `Waiting timed out; the run goes on. Follow it again: teler agent run-show ${runId} --wait`
@@ -129,7 +161,7 @@ export async function followAgentRun(
     throw error
   }
   if (!last) return
-  emitAgentRun(output, last)
+  emitAgentRun(output, last, receipt)
   if (last.status !== 'completed')
     throw new CommandError('AGENT_RUN_NOT_COMPLETED', `The run ended ${last.status}`)
 }
@@ -194,8 +226,26 @@ async function delivery(
     )
   }
   const read = await client.json(`/api/agent/${agentId}/result-delivery?${query}`, deliverySchema)
-  // The delivery report has no stable human layout yet: print it as JSON either way.
-  emitJson(output, read)
+  if (output.json) return emitJson(output, read)
+  output.write(deliveryWords(agentId, read))
+}
+
+function deliveryWords(agentId: string, read: z.infer<typeof deliverySchema>): string {
+  const email = read.alertEmail
+  const to = [...(email?.toOwner ? ['you'] : []), ...(email?.colleagueNames ?? [])]
+  const trouble = read.trouble
+  const troubleLine = !trouble
+    ? 'none'
+    : trouble.state === 'waiting'
+      ? `an email is late${trouble.retryAt ? `; it is tried again at ${trouble.retryAt}` : ''}`
+      : `an email to ${trouble.recipientName ?? 'a recipient'} could not be confirmed. Send it again: teler agent delivery ${agentId} --retry`
+  return (
+    [
+      `Alert email to: ${to.length ? to.map((name) => escapeHumanCell(name)).join(', ') : 'nobody'}`,
+      `Last sent: ${escapeHumanCell(read.lastSentAt ?? 'never')}`,
+      `Trouble: ${escapeHumanCell(troubleLine)}`,
+    ].join('\n') + '\n'
+  )
 }
 
 /** The run commands beside `teler agent run`; false when the action is not one of them. */

@@ -282,7 +282,12 @@ teler agent delete <agent-id> --yes --json
 Schedule an Agent with `teler schedule create` (below).
 
 ```sh
-teler agent run <agent-id> --idempotency-key <key> --prompt "Only last week" --json
+teler agent run <agent-id> --prompt "Only last week" --wait --json
+teler agent run-show <run-id> [--wait [--timeout <seconds>]] --json
+teler agent run-cancel <run-id>
+teler agent run-post <run-id>
+teler agent delivery <agent-id> [--retry] --org <org-id>
+teler asks [--chat <chat-id>] --org <org-id>
 teler agent spend-cap <agent-id> --monthly-credits 50 --yes --json
 teler agent runs --agent <agent-id> --json
 teler agent allow-and-rerun <run-id> --json
@@ -294,9 +299,16 @@ teler agent delete-permanently <agent-id> --confirm <fingerprint> --json
 ```
 
 `agent run` starts an Agent now, as Run now in the app does, and costs credits
-the same way. It needs `--idempotency-key <key>` (16 to 128 characters): the
-same key sent again starts nothing new, so retry a lost answer with the same
-key. It takes `--project <id|slug>`, the project the run works in (without it, the
+the same way. `--idempotency-key <key>` (16 to 128 characters) makes a retry
+safe: the same key sent again starts nothing new. Without one the CLI makes a
+key and, when the answer may have been lost, names it so the retry reuses it; a
+script that retries on its own should pass its own key. `--wait` follows the run
+to its end and prints its receipt (one JSON document with `--json`, the generated
+key included); a run that waits for someone's approval says where to give it in
+the app. `run-show`, `run-cancel` and `run-post` read, stop and post a run;
+`delivery` shows how the Agent's result emails fared and `--retry` sends failed
+ones again. `teler asks` lists the approvals that wait for you, with the app link
+where you answer each: the CLI never answers one. It takes `--project <id|slug>`, the project the run works in (without it, the
 run sees no project's tables), and `--approve <capability,...>` for what the
 Agent asks for. After it reads data, a run started this way skips anything that
 would need someone's approval, saving a File or table included, because what it

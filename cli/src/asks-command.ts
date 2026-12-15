@@ -44,16 +44,19 @@ export function askWebUrl(client: TelerApiClient, ask: Ask): string | undefined 
     const url = new URL(ask.webPath, origin)
     if (url.origin === origin) return url.toString()
   }
-  return ask.chatId ? `${origin}/chat/${ask.chatId}` : undefined
+  return ask.chatId && CHAT_ID.test(ask.chatId) ? `${origin}/chat/${ask.chatId}` : undefined
 }
+
+const CHAT_ID = /^chat_[0-9a-hjkmnp-tv-z]{26}$/
 
 export async function listChatAsks(
   client: TelerApiClient,
   organizationId: string,
-  chatId: string
+  chatId: string,
+  signal?: AbortSignal
 ): Promise<Ask[]> {
   const query = new URLSearchParams({ organizationId, chatId })
-  return (await client.json(`/api/asks?${query}`, askListSchema)).asks
+  return (await client.json(`/api/asks?${query}`, askListSchema, { signal })).asks
 }
 
 /** What an ask is about, in a few words: its needs' capabilities or what they would pay for. */

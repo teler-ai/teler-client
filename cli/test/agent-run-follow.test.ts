@@ -65,6 +65,13 @@ describe('teler agent run-show', () => {
     expect(api.sent).toEqual([{ method: 'GET', path: `/api/agent-run/${runId}` }])
   })
 
+  it('shows a run no saved Agent started', async () => {
+    const api = server(() => run('completed', { agentId: null, agentName: null }))
+    const result = await cli(['agent', 'run-show', runId], api.fetch)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toBe(`${runId}\tcompleted\t-\tcredits=0\n`)
+  })
+
   it('exits 1 when the run it waited for failed', async () => {
     const api = server(() => run('failed', { errorMessage: 'The Agent could not finish.' }))
     const result = await cli(['agent', 'run-show', runId, '--wait', '--json'], api.fetch)
@@ -116,6 +123,33 @@ describe('following a run that waits for an approval', () => {
       { method: 'GET', path: `/api/asks?organizationId=${orgId}&chatId=${chatId}` },
     ])
   })
+  it('prints one JSON document with --json, naming where to approve', async () => {
+    const statuses = ['waiting', 'completed']
+    const api = server((sent) =>
+      sent.path.startsWith('/api/asks')
+        ? Response.json({ asks: [] })
+        : run(statuses.shift() ?? 'completed')
+    )
+    let stdout = ''
+    const output = { json: true, metadataOnly: false, write: (text: string) => (stdout += text) }
+    const client = new TelerApiClient(new URL(origin), 'private-token', api.fetch)
+    await followAgentRun(
+      client,
+      output,
+      runId,
+      undefined,
+      { sleep: async () => {} },
+      {
+        idempotencyKey: 'generated-key-0001',
+      }
+    )
+    expect(JSON.parse(stdout)).toMatchObject({
+      id: runId,
+      status: 'completed',
+      idempotencyKey: 'generated-key-0001',
+      approvalUrl: `${origin}/agents/${agentId}`,
+    })
+  })
 })
 
 describe('teler agent run-cancel, run-post and delivery', () => {
@@ -144,13 +178,24 @@ describe('teler agent run-cancel, run-post and delivery', () => {
     const api = server((sent) =>
       sent.method === 'POST'
         ? Response.json({ requeued: 3 })
-        : Response.json({ recipients: 2, failed: 3 })
+        : Response.json({
+            alertEmail: { toOwner: true, colleagueNames: ['Anna'] },
+            lastSentAt: '2026-12-14T08:00:00.000Z',
+            trouble: { state: 'unconfirmed', recipientName: 'Anna' },
+          })
     )
     const read = await cli(['agent', 'delivery', agentId, '--org', orgId], api.fetch)
-    expect(JSON.parse(read.stdout)).toEqual({ recipients: 2, failed: 3 })
+    expect(read.stdout).toBe(
+      'Alert email to: you, Anna\n' +
+        'Last sent: 2026-12-14T08:00:00.000Z\n' +
+        `Trouble: an email to Anna could not be confirmed. Send it again: teler agent delivery ${agentId} --retry\n`
+    )
+    const json = await cli(['agent', 'delivery', agentId, '--org', orgId, '--json'], api.fetch)
+    expect(JSON.parse(json.stdout)).toMatchObject({ lastSentAt: '2026-12-14T08:00:00.000Z' })
     const retry = await cli(['agent', 'delivery', agentId, '--retry', '--org', orgId], api.fetch)
     expect(retry.stdout).toBe('Sending 3 failed email(s) again\n')
     expect(api.sent).toEqual([
+      { method: 'GET', path: `/api/agent/${agentId}/result-delivery?organizationId=${orgId}` },
       { method: 'GET', path: `/api/agent/${agentId}/result-delivery?organizationId=${orgId}` },
       {
         method: 'POST',

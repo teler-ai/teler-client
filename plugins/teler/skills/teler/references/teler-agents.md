@@ -41,7 +41,7 @@ it also needs the amount: tell them the monthly credits and add `--yes` only aft
 it in the conversation.
 
 Without `--idempotency-key`, `agent run` makes one; after a lost answer, retry with the key it
-names.
+names. A script that retries by itself passes its own key.
 `agent run` sees no project's tables without `--project <project-id-or-slug>`. After it reads
 data, a run started this way skips what would need someone's approval, saving included
 (`skippedActions` reason `untrusted`), because what it read could steer it. After a read, only the

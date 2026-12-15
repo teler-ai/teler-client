@@ -107,13 +107,16 @@ async function run(client: TelerApiClient, output: Output, args: string[]) {
         })
     )
   const started = key === undefined ? await withKeyOnLoss(start, idempotencyKey) : await start()
-  if (output.json) emitJson(output, key === undefined ? { ...started, idempotencyKey } : started)
-  else if (!wait)
-    output.write(
-      `Started ${started.runId}. Follow it: teler agent run-show ${started.runId} --wait\n`
-    )
-  else output.write(`Started ${started.runId}; waiting for it to finish\n`)
-  if (wait) await followAgentRun(client, output, started.runId, timeout)
+  const generated = key === undefined ? { idempotencyKey } : {}
+  // With --wait --json the final receipt is the one document, the generated key merged in.
+  if (wait) {
+    if (!output.json) output.write(`Started ${started.runId}; waiting for it to finish\n`)
+    return await followAgentRun(client, output, started.runId, timeout, {}, generated)
+  }
+  if (output.json) return emitJson(output, { ...started, ...generated })
+  output.write(
+    `Started ${started.runId}. Follow it: teler agent run-show ${started.runId} --wait\n`
+  )
 }
 
 /**
