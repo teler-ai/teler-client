@@ -39,7 +39,8 @@ teler dashboard archive <dashboard-id> --yes --json
 ```
 
 - The grid has four columns: `x` 0–3, `w` 1–4, `x + w` at most 4.
-- `update-widget` takes `{"position": …}`, `{"config": …}` or both, as `dashboard get` shows them.
+- `update-widget` takes any of `position`, `config` and `sortOrder`, as `dashboard get` shows them.
+- A copy's analysis widgets are drafts that need their own approval before they run.
 - A chart can follow a scheduled code File instead: `teler dashboard add-widget <dashboard-id>
 --schedule <schedule-id> --slot result --chart line --x date --y yhat [--color category]
 --idempotency-key <key> --json`.

@@ -119,17 +119,17 @@ export const UPKEEP_COMMANDS: readonly CliCommand[] = [
   command(
     'skill.enable',
     'skill enable <skill-id> [--everyone --yes] [--json]',
-    'Turn a Knowledge entry back on for yourself, or with --everyone --yes for the whole organization.'
+    'Remove your own switch-off of a Knowledge entry, or with --everyone --yes the organization-wide one. The two are separate: an entry is used only when neither is set.'
   ),
   command(
     'dashboard.duplicate',
     'dashboard duplicate <id> [--name <name>] [--org <id>] [--json]',
-    'Copy a dashboard you can read into a new one you own, with its widgets and filters.'
+    'Copy a dashboard you can read into a new one you own, with its widgets and filters. An analysis a widget runs is copied as a draft that needs its own approval.'
   ),
   command(
     'dashboard.update-widget',
     'dashboard update-widget <id> <widget-id> --file <json-file> [--org <id>] [--json]',
-    'Change one widget of a dashboard from a JSON file with its position, config or both, as dashboard get shows them.'
+    'Change one widget of a dashboard from a JSON file with any of its position, config and sortOrder, as dashboard get shows them.'
   ),
   command(
     'dashboard.remove-widget',

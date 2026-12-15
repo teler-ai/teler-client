@@ -74,6 +74,7 @@ describe('teler skill submit, disable and enable', () => {
       [409, 'SKILL_EXISTS', 'The organization already has a Knowledge entry with this name.'],
       [403, 'ACCESS_DENIED', 'Only the owner of a personal Knowledge entry can send it'],
       [404, 'SKILL_NOT_FOUND', 'This Knowledge entry was not found'],
+      [409, 'KNOWLEDGE_RUN_CEILING_REACHED', 'as many Knowledge entries as one run can carry'],
     ] as const) {
       const teler = server(() => refusal(status, code))
       const result = await cli(['skill', 'submit', skillId], teler.fetch)
@@ -86,9 +87,9 @@ describe('teler skill submit, disable and enable', () => {
   it('turns an entry off and on for the person', async () => {
     const teler = server(({ method }) => ({ disabled: method === 'POST' }))
     const off = await cli(['skill', 'disable', skillId], teler.fetch)
-    expect(off.stdout).toBe(`${skillId} is off for you.\n`)
+    expect(off.stdout).toBe(`Turned ${skillId} off for you.\n`)
     const on = await cli(['skill', 'enable', skillId, '--json'], teler.fetch)
-    expect(JSON.parse(on.stdout)).toEqual({ id: skillId, disabled: false, everyone: false })
+    expect(JSON.parse(on.stdout)).toEqual({ id: skillId, change: 'on', scope: 'personal' })
     expect(teler.sent).toEqual([
       { method: 'POST', path: `/api/skills/${skillId}/disable`, body: { orgWide: false } },
       { method: 'DELETE', path: `/api/skills/${skillId}/disable`, body: undefined },
@@ -104,12 +105,24 @@ describe('teler skill submit, disable and enable', () => {
     ])
     expect(teler.sent).toHaveLength(0)
     const off = await cli(['skill', 'disable', skillId, '--everyone', '--yes'], teler.fetch)
-    expect(off.stdout).toBe(`${skillId} is off for everyone in the organization.\n`)
+    expect(off.stdout).toBe(`Turned ${skillId} off for everyone in the organization.\n`)
     await cli(['skill', 'enable', skillId, '--everyone', '--yes'], teler.fetch)
     expect(teler.sent).toEqual([
       { method: 'POST', path: `/api/skills/${skillId}/disable`, body: { orgWide: true } },
       { method: 'DELETE', path: `/api/skills/${skillId}/disable?orgWide=true`, body: undefined },
     ])
+  })
+
+  it('says which switch-off it removed, since the other one may still apply', async () => {
+    const teler = server(() => ({}))
+    const own = await cli(['skill', 'enable', skillId], teler.fetch)
+    expect(own.stdout).toBe(
+      `Removed your own switch-off for ${skillId}. If an owner or admin turned it off for everyone, it stays off.\n`
+    )
+    const everyone = await cli(['skill', 'enable', skillId, '--everyone', '--yes'], teler.fetch)
+    expect(everyone.stdout).toBe(
+      `Removed the organization-wide switch-off for ${skillId}. Someone who turned it off for themselves still has it off.\n`
+    )
   })
 
   it('says who may change an entry for everyone, and refuses what is not an entry ID', async () => {
@@ -167,6 +180,8 @@ describe('teler dashboard duplicate, update-widget and remove-widget', () => {
       ['dashboard', 'update-widget', dashboardId, widgetId],
       ['dashboard', 'update-widget', dashboardId],
       ['dashboard', 'remove-widget', dashboardId, 'first', '--yes'],
+      ['dashboard', 'remove-widget', dashboardId, dashboardId, '--yes'],
+      ['dashboard', 'update-widget', dashboardId, skillId, '--file', 'widget.json'],
       ['dashboard', 'activity', dashboardId, '--name', 'x'],
     ]) {
       expect([argv, (await cli(argv, teler.fetch)).exitCode]).toEqual([argv, 2])

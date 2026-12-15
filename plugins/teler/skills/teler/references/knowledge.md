@@ -16,11 +16,13 @@ teler memory create --name <slug> --label "<label>" --description "<what it is>"
 ```sh
 teler skill submit <skill-id> --json    # send a personal entry to the organization for review
 teler skill disable <skill-id> --json   # stop using an entry in the person's own work
-teler skill enable <skill-id> --json
+teler skill enable <skill-id> --json    # remove the person's own switch-off
 ```
 
 An owner or admin approves a submitted entry in the Teler app. `--everyone --yes` turns an
 entry off or on for the whole organization (owners and admins): only when the person asks.
+The two switches are separate: an entry is used only when neither is off, so `enable` alone
+does not undo an organization-wide switch-off.
 
 ## Project entries
 

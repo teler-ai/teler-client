@@ -24,10 +24,27 @@ const KNOWLEDGE_REFUSALS: RefusalWords = {
     'The organization already has a Knowledge entry with this name.',
     'It may be your own copy waiting for review; otherwise rename yours.',
   ],
+  KNOWLEDGE_RUN_CEILING_REACHED: [
+    'The organization already holds as many Knowledge entries as one run can carry (256).',
+    'One has to be removed before another is added.',
+  ],
   ADMIN_REQUIRED: [
     'Only an owner or admin can turn a Knowledge entry off or on for everyone.',
     'Leave out --everyone to change it for yourself.',
   ],
+}
+
+/**
+ * What each switch changed. The personal and the organization-wide switch-off are separate, and
+ * an entry is used only when neither is set, so turning one back on does not promise the other.
+ */
+const TOGGLED: Record<string, string> = {
+  'disable:personal': 'Turned {id} off for you.',
+  'disable:organization': 'Turned {id} off for everyone in the organization.',
+  'enable:personal':
+    'Removed your own switch-off for {id}. If an owner or admin turned it off for everyone, it stays off.',
+  'enable:organization':
+    'Removed the organization-wide switch-off for {id}. Someone who turned it off for themselves still has it off.',
 }
 
 /** `teler notifications read <id>` and `read-all`: mark the person's own notices read. */
@@ -123,10 +140,9 @@ async function toggle(client: TelerApiClient, output: Output, action: string, ar
       ACCESS_DENIED: ['You are not a member of the organization this entry belongs to.'],
     }
   )
-  if (output.json) return emitJson(output, { id, disabled: disable, everyone })
-  output.write(
-    `${id} is ${disable ? 'off' : 'on'} for ${everyone ? 'everyone in the organization' : 'you'}.\n`
-  )
+  const scope = everyone ? 'organization' : 'personal'
+  if (output.json) return emitJson(output, { id, change: disable ? 'off' : 'on', scope })
+  output.write(`${TOGGLED[`${action}:${scope}`]?.replace('{id}', id) ?? id}\n`)
 }
 
 /**

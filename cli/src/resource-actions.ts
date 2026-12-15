@@ -11,6 +11,8 @@ interface ResourceAction {
   suffix: string
   body?: boolean
   childId?: boolean
+  /** The ID prefix the child must carry; any typed ID when absent. */
+  childPrefix?: string
   collection?: boolean
   binary?: boolean
 }
@@ -26,8 +28,14 @@ export const DASHBOARD_ACTIONS: Record<string, ResourceAction> = {
   activity: { method: 'GET', suffix: '/activity' },
   'create-post': { method: 'POST', suffix: '/post' },
   duplicate: { method: 'POST', suffix: '/duplicate' },
-  'update-widget': { method: 'PATCH', suffix: '/widget', childId: true, body: true },
-  'remove-widget': { method: 'DELETE', suffix: '/widget', childId: true },
+  'update-widget': {
+    method: 'PATCH',
+    suffix: '/widget',
+    childId: true,
+    childPrefix: 'dwgt',
+    body: true,
+  },
+  'remove-widget': { method: 'DELETE', suffix: '/widget', childId: true, childPrefix: 'dwgt' },
   templates: { method: 'GET', suffix: '/templates', collection: true },
   'from-template': {
     method: 'POST',
@@ -95,8 +103,13 @@ export async function runResourceAction(
   if (args.length !== expected) throw new UsageError(`Invalid arguments for ${group} ${action}`)
   if (!definition.collection && !resourceIdSchema(group).safeParse(args[0]).success)
     throw new UsageError(`Invalid ${group} ID`)
-  if (definition.childId && !/^[a-z]+_[0-9a-hjkmnp-tv-z]{26}$/.test(args[1] ?? ''))
-    throw new UsageError('Invalid target ID')
+  const childPattern = new RegExp(`^${definition.childPrefix ?? '[a-z]+'}_[0-9a-hjkmnp-tv-z]{26}$`)
+  if (definition.childId && !childPattern.test(args[1] ?? ''))
+    throw new UsageError(
+      definition.childPrefix === 'dwgt'
+        ? 'Expected a widget ID (dwgt_…); `teler dashboard get` shows them'
+        : 'Invalid target ID'
+    )
   if (definition.method === 'DELETE' && !yes)
     throw new UsageError('Deletion or revocation requires --yes')
   if (Boolean(definition.body) !== Boolean(file))

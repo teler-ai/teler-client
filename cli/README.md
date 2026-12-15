@@ -388,7 +388,9 @@ with `teler skill submit <skill-id>`; an owner or admin approves it in the Teler
 Existing organization entries remain available to the read and update commands
 according to the member's permissions. `teler skill disable <skill-id>` stops Teler
 from using an entry in your own work and `skill enable` brings it back; an owner or
-admin adds `--everyone --yes` to do the same for the whole organization.
+admin adds `--everyone --yes` to do the same for the whole organization. The two
+switches are separate and an entry is used only when neither is off: `skill enable`
+removes your own switch-off, not one an admin set for everyone, and the other way round.
 
 ### Project Knowledge
 
@@ -698,8 +700,10 @@ teler dashboard remove-widget <dashboard-id> <widget-id> --yes --json
 teler dashboard archive <dashboard-id> --yes --json
 ```
 
-`update-widget` reads a JSON object with the widget's `position`, its `config` or both, as
-`dashboard get` shows them. Removing a widget keeps the chart or table it showed.
+`update-widget` reads a JSON object with any of the widget's `position`, `config` and
+`sortOrder`, as `dashboard get` shows them. Removing a widget keeps the chart or table it
+showed. A copy carries the widgets and filters; an analysis a widget runs is copied as a
+draft, so it needs its own approval before it runs in the copy.
 
 A widget added with `--schedule` follows a scheduled code File: each successful run of the
 schedule, or its owner's Run now, redraws its chart. Only the schedule's owner can add one, to
