@@ -5,9 +5,10 @@ import { runAgentAccessCommand } from './agent-access-command'
 import { runAgentArchiveCommand } from './agent-archive-command'
 import { takeApprovedCapabilities, withApprovalGuidance } from './capability-approval'
 import { assertNoFlags, takeFlag, takeOption } from './command-args'
+import { followAgentRun, runAgentRunFollowCommand } from './agent-run-follow'
 import { emitJson, resolveOrganizationId } from './command-output'
 import { parseControlInput } from './control-args'
-import { UsageError } from './errors'
+import { ApiError, CommandError, UsageError } from './errors'
 import { resolveProjectReference } from './project-reference'
 
 const suffix = '[0-9a-hjkmnp-tv-z]{26}'
@@ -58,19 +59,26 @@ function oneId<T>(args: string[], schema: z.ZodType<T>, usage: string, label: st
   return parseControlInput(schema, args[0], label)
 }
 
-/** `teler agent run`: start an Agent now, as Run now in the app does. */
+/** `teler agent run`: start an Agent now, as Run now in the app does; --wait follows it. */
 async function run(client: TelerApiClient, output: Output, args: string[]) {
   const prompt = takeOption(args, '--prompt')
   const project = takeOption(args, '--project')
   const key = takeOption(args, '--idempotency-key')
+  const wait = takeFlag(args, '--wait')
+  const timeout = takeOption(args, '--timeout')
+  if (timeout !== undefined && !wait) throw new UsageError('--timeout is only valid with --wait')
   const approvedCapabilities = takeApprovedCapabilities(args)
   const usage =
-    'run <agent-id> --idempotency-key <key> [--prompt <text>] [--project <id|slug>] [--approve <capability,...>]'
+    'run <agent-id> [--idempotency-key <key>] [--prompt <text>] [--project <id|slug>] [--approve <capability,...>] [--wait [--timeout <seconds>]]'
   const agentId = oneId(args, agentIdSchema, usage, 'Agent ID')
-  // A run costs credits: the same key sent again after a lost answer starts nothing new.
-  const idempotencyKey = parseControlInput(keySchema, key, '--idempotency-key', {
-    hint: 'use 16 to 128 letters, digits, ".", "_", ":" or "-"',
-  })
+  // A run costs credits: the same key sent again after a lost answer starts nothing new. Without
+  // one the CLI makes one and names it whenever the answer may have been lost.
+  const idempotencyKey =
+    key === undefined
+      ? crypto.randomUUID()
+      : parseControlInput(keySchema, key, '--idempotency-key', {
+          hint: 'use 16 to 128 letters, digits, ".", "_", ":" or "-"',
+        })
   // The run names no organization: a slug is looked up among the active organization's projects.
   const projectId = await resolveProjectReference(client, project, () =>
     resolveOrganizationId(client)
@@ -81,23 +89,50 @@ async function run(client: TelerApiClient, output: Output, args: string[]) {
     'agent run options',
     { flags: { prompt: '--prompt', approvedCapabilities: '--approve' } }
   )
-  const started = await withApprovalGuidance(
-    {
-      command: `teler agent run ${agentId}`,
-      required: ['AGENT_CAPABILITY_APPROVAL_REQUIRED', 'This Agent needs your approval to run'],
-      denied: ['AGENT_CAPABILITY_DENIED', 'Your Agent Access settings deny what this Agent needs'],
-    },
-    () =>
-      client.json(`/api/agent/${agentId}/run`, startedSchema, {
-        method: 'POST',
-        headers: { 'Idempotency-Key': idempotencyKey },
-        body: JSON.stringify(input),
-      })
-  )
-  if (output.json) return emitJson(output, started)
-  output.write(
-    `Started ${started.runId}. Follow it: teler agent runs --agent ${agentId} --active\n`
-  )
+  const start = () =>
+    withApprovalGuidance(
+      {
+        command: `teler agent run ${agentId}`,
+        required: ['AGENT_CAPABILITY_APPROVAL_REQUIRED', 'This Agent needs your approval to run'],
+        denied: [
+          'AGENT_CAPABILITY_DENIED',
+          'Your Agent Access settings deny what this Agent needs',
+        ],
+      },
+      () =>
+        client.json(`/api/agent/${agentId}/run`, startedSchema, {
+          method: 'POST',
+          headers: { 'Idempotency-Key': idempotencyKey },
+          body: JSON.stringify(input),
+        })
+    )
+  const started = key === undefined ? await withKeyOnLoss(start, idempotencyKey) : await start()
+  if (output.json) emitJson(output, key === undefined ? { ...started, idempotencyKey } : started)
+  else if (!wait)
+    output.write(
+      `Started ${started.runId}. Follow it: teler agent run-show ${started.runId} --wait\n`
+    )
+  else output.write(`Started ${started.runId}; waiting for it to finish\n`)
+  if (wait) await followAgentRun(client, output, started.runId, timeout)
+}
+
+/**
+ * When a run's answer may have been lost (no answer, or a server error), say which key to send
+ * again so a retry starts nothing new. A refusal the server explained started nothing to retry.
+ */
+async function withKeyOnLoss<T>(start: () => Promise<T>, idempotencyKey: string): Promise<T> {
+  try {
+    return await start()
+  } catch (error) {
+    if (error instanceof CommandError || error instanceof UsageError) throw error
+    if (error instanceof ApiError && error.status < 500) throw error
+    const message = error instanceof Error ? error.message : 'The run may have started'
+    throw new CommandError(
+      'AGENT_RUN_UNCERTAIN',
+      message,
+      `Retry with --idempotency-key ${idempotencyKey}: if the run started, it is not started again.`
+    )
+  }
 }
 
 function capWords(agentId: string, cap: number | null): string {
@@ -201,6 +236,12 @@ export async function runAgentOwnerCommand(
   else if (action === 'spend-cap') await spendCap(client, output, args)
   else if (action === 'allow-and-rerun') await allowAndRerun(client, output, args)
   else if (action === 'apply-skipped') await applySkipped(client, output, args)
+  else if (
+    await runAgentRunFollowCommand(action, args, client, output, () =>
+      resolveOrganizationId(client)
+    )
+  )
+    return true
   else return await runAgentArchiveCommand(action, args, client, output)
   return true
 }

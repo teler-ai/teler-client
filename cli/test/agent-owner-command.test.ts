@@ -93,17 +93,63 @@ describe('teler agent run', () => {
       api.fetch
     )
     expect(result.stdout).toBe(
-      `Started ${newRunId}. Follow it: teler agent runs --agent ${agentId} --active\n`
+      `Started ${newRunId}. Follow it: teler agent run-show ${newRunId} --wait\n`
     )
     expect(api.sent[0]?.body).toEqual({})
   })
 
-  it('needs a key, so a retry after a lost answer starts nothing new', async () => {
+  it('makes a key when none is given, and names it with the run', async () => {
     const api = server(started)
-    const result = await cli(['agent', 'run', agentId], api.fetch)
-    expect(result.exitCode).toBe(2)
-    expect(result.stderr).toContain('--idempotency-key')
-    expect(api.sent).toEqual([])
+    const result = await cli(['agent', 'run', agentId, '--json'], api.fetch)
+    expect(result.exitCode).toBe(0)
+    const key = api.sent[0]?.idempotencyKey ?? ''
+    expect(key).toMatch(/^[0-9a-f-]{36}$/)
+    expect(JSON.parse(result.stdout)).toMatchObject({ runId: newRunId, idempotencyKey: key })
+  })
+
+  it('names the key it made when the answer may have been lost, so a retry starts nothing new', async () => {
+    const api = server(() => Response.json({ error: 'Bad gateway' }, { status: 502 }))
+    const result = await cli(['agent', 'run', agentId, '--json'], api.fetch)
+    expect(result.exitCode).toBe(1)
+    const key = api.sent[0]?.idempotencyKey ?? ''
+    expect(JSON.parse(result.stderr).error).toMatchObject({
+      code: 'AGENT_RUN_UNCERTAIN',
+      hint: `Retry with --idempotency-key ${key}: if the run started, it is not started again.`,
+    })
+  })
+
+  it('does not suggest a retry for a refusal that started nothing', async () => {
+    const api = server(() => Response.json({ error: 'Not found' }, { status: 404 }))
+    const result = await cli(['agent', 'run', agentId, '--json'], api.fetch)
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).not.toContain('--idempotency-key')
+  })
+
+  it('follows the run to its result with --wait', async () => {
+    const api = server((sent) =>
+      sent.method === 'POST'
+        ? started()
+        : Response.json({
+            id: newRunId,
+            agentId,
+            agentName: 'Weekly check',
+            status: 'completed',
+            chatId,
+            organizationId: `org_${suffix}`,
+            resultSummary: 'Sales grew 4% week on week.',
+            creditsUsed: '1.2',
+          })
+    )
+    const result = await cli(['agent', 'run', agentId, '--wait'], api.fetch)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toBe(
+      `Started ${newRunId}; waiting for it to finish\n` +
+        `${newRunId}\tcompleted\tWeekly check\tcredits=1.2\nSales grew 4% week on week.\n`
+    )
+    expect(api.sent.map((sent) => `${sent.method} ${sent.path}`)).toEqual([
+      `POST /api/agent/${agentId}/run`,
+      `GET /api/agent-run/${newRunId}`,
+    ])
   })
 
   it('names what to approve when the Agent needs it', async () => {
