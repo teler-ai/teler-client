@@ -62,7 +62,7 @@ wait `retryAfterMs`, then repeat a read, or a write with the same idempotency ke
 
 Read the one the task needs:
 
-- [Data and queries](references/data-and-queries.md): projects, tables, SQL, Files, uploads and folder sync.
+- [Data and queries](references/data-and-queries.md): projects, tables, SQL, connections, Files, uploads and folder sync.
 - [Runs and code Files](references/runs-and-code-files.md): Python runs, receipts and failures; saving tested code as a code File.
 - [File schedules](references/file-schedules.md): run a code File daily, weekly or monthly under an approved monthly cap.
 - [Outputs](references/outputs.md): charts, tables and other results, dashboards and posts.

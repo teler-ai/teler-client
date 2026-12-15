@@ -23,6 +23,18 @@ Usage:
   teler run python --file <code.py> --project <id|slug> --max-credits <amount> --idempotency-key <key>
              [--chat <id>] [--org <id>] [--execution-timeout <seconds>] [--capabilities <capability,...>]
              [--wait --timeout <seconds>] [--json]
+  teler connector list [--org <id>] [--project <id>] [--json]
+  teler connector show|test|discover|redetect|tables <connector-id> [--json]
+  teler connector create --type <postgres|mysql|sql_server|holded> --name <name>
+      [--host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure]
+       | --connection-string-file <path|-> | --api-key-file <path|->]
+      [--frequency manual|hourly|daily|weekly] [--share-with-org] [--project <id>] [--org <id>] [--check-only] [--json]
+  teler connector schemas <connector-id> [--set <schema,...>] [--json]
+  teler connector select <connector-id> <table>... [--json]
+  teler connector sync <connector-id> [--table <name>] [--json]
+  teler connector update <connector-id> [--name <name>] [--frequency manual|hourly|daily|weekly] [--pause | --resume] [--json]
+  teler connector access <connector-id> [--eligible | --scope <private|org> [--yes] | --add <user-id> | --remove <user-id> | --refresh] [--json]
+  A connection's secret comes from a file only you can read, or from standard input with -. It starts as only yours.
   teler data query --file <query.sql> --project <id|slug> --max-credits <amount> --idempotency-key <key>
              [--row-limit <n>] [--chat <id>] [--org <id>] [--execution-timeout <seconds>]
              [--capabilities <capability,...>] [--wait --timeout <seconds>] [--json]

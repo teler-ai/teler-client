@@ -1,0 +1,65 @@
+import { command, type CliCommand } from './command-entry'
+
+/** An organization's data connections, as the Data page manages them, for `teler schema`. */
+export const CONNECTOR_COMMANDS: readonly CliCommand[] = [
+  command(
+    'connector.list',
+    'connector list [--org <id>] [--project <id>] [--json]',
+    'List the data connections you may use: ID, type, status, sync frequency, sharing and name.'
+  ),
+  command(
+    'connector.show',
+    'connector show <connector-id> [--json]',
+    'Show one connection, its last sync and its tables.'
+  ),
+  command(
+    'connector.create',
+    'connector create --type <postgres|mysql|sql_server|holded> --name <name> [--host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure] | --connection-string-file <path|-> | --api-key-file <path|->] [--frequency manual|hourly|daily|weekly] [--share-with-org] [--project <id>] [--org <id>] [--check-only] [--json]',
+    'Create a database or Holded connection. The secret is read from a file only you can read, or from standard input with -, never from the command line. It starts as only yours; --check-only tests the credentials and saves nothing. Sources that sign in with a provider are set up in the Teler app.'
+  ),
+  command(
+    'connector.test',
+    'connector test <connector-id> [--json]',
+    'Check that a connection still reaches its source.'
+  ),
+  command(
+    'connector.schemas',
+    'connector schemas <connector-id> [--set <schema,...>] [--json]',
+    'List the database schemas a connection can read (* marks the ones it reads), or choose them with --set.'
+  ),
+  command(
+    'connector.discover',
+    'connector discover <connector-id> [--json]',
+    'List the tables a connection can sync, with the sync mode Teler would use.'
+  ),
+  command(
+    'connector.select',
+    'connector select <connector-id> <table>... [--json]',
+    'Choose the tables a connection syncs, by the names `connector discover` gives.'
+  ),
+  command(
+    'connector.redetect',
+    'connector redetect <connector-id> [--json]',
+    "Re-read the chosen tables' keys and cursors from the source, and name the ones no longer found."
+  ),
+  command(
+    'connector.tables',
+    'connector tables <connector-id> [--json]',
+    "List a connection's chosen tables with their row counts and last sync."
+  ),
+  command(
+    'connector.sync',
+    'connector sync <connector-id> [--table <name>] [--json]',
+    'Start a sync of a connection now, or of one of its tables.'
+  ),
+  command(
+    'connector.update',
+    'connector update <connector-id> [--name <name>] [--frequency manual|hourly|daily|weekly] [--pause | --resume] [--json]',
+    'Rename a connection, change how often it syncs, or pause and resume its syncs.'
+  ),
+  command(
+    'connector.access',
+    'connector access <connector-id> [--eligible | --scope <private|org> [--yes] | --add <user-id> | --remove <user-id> | --refresh] [--json]',
+    "Show who may use a connection, or as its owner share it with the organization, make it private (--yes when people lose access), or add or remove one person. --eligible lists who can be added; --refresh gives the organization's current members access."
+  ),
+]

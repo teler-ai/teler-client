@@ -60,6 +60,10 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
 - Members: `members [list]|invitations|invite|cancel-invite` (`src/members-command.ts`) call
   Better Auth's organization routes; the server lets a CLI token invite only a member on the
   organization's own email domains, and a refused invite names the app's Members page.
+- Connections: `connector list|show|create|test|schemas|discover|select|redetect|tables|sync|
+update|access` (`src/connector-command.ts`, `connector-create.ts`, `connector-access.ts`). A
+  secret is read only from a private file or standard input (`src/connector-secret.ts`), never
+  from argv, and is never printed. Deleting a connection stays in the app.
 - Data and runs: `project list|create`, `data list|describe|query`, `run python|get|wait|cancel`,
   `artifact create|get|source`.
 - Files: `files list|read|search|write|mkdir|move|copy|delete|restore|trash` (`delete` moves
