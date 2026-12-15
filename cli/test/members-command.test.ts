@@ -135,6 +135,34 @@ describe('teler members', () => {
     expect(refused.stderr).not.toContain('All 5 seats')
   })
 
+  it('keeps a coded refusal, and says when the invitation is not there', async () => {
+    const api = server(() =>
+      Response.json(
+        { code: 'TELER_CLI_ORGANIZATION_DENIED', message: 'server words' },
+        { status: 403 }
+      )
+    )
+    const invited = await cli(['members', 'invite', 'alex@acme.example', '--org', orgId], api.fetch)
+    expect(invited.stderr).toContain('TELER_CLI_ORGANIZATION_DENIED')
+    expect(invited.stderr).not.toContain('no free seat')
+    const cancelled = await cli(['members', 'cancel-invite', invitationId], api.fetch)
+    expect(cancelled.exitCode).toBe(1)
+    expect(cancelled.stderr).toContain('No invitation with that ID')
+  })
+
+  it('lists only invitations that can still be accepted, with their expiry', async () => {
+    const api = server(() =>
+      Response.json([
+        invitation('pending'),
+        { ...invitation('pending', 'late@acme.example'), expiresAt: '2020-01-01T00:00:00.000Z' },
+      ])
+    )
+    const listed = await cli(['members', 'invitations', '--org', orgId], api.fetch)
+    expect(listed.stdout).toBe(
+      `${invitationId}\tmember\talex@acme.example\texpires 2027-01-01T00:00:00.000Z\n`
+    )
+  })
+
   it('refuses a malformed address or invitation ID before calling Teler', async () => {
     const api = server(() => Response.json({}))
     expect(

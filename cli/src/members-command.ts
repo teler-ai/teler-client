@@ -59,19 +59,27 @@ async function listMembers(client: TelerApiClient, output: Output, organizationI
   }
 }
 
-/** Pending invitations only: accepted, cancelled and expired ones are history the app keeps. */
+/**
+ * Invitations someone can still accept: pending and not expired (an expired one stays `pending`).
+ * Accepted, cancelled and expired ones are history the app keeps.
+ */
 async function listInvitations(client: TelerApiClient, output: Output, organizationId: string) {
   const query = new URLSearchParams({ organizationId })
   const all = await client.json(
     `/api/auth/organization/list-invitations?${query}`,
     z.array(invitationSchema)
   )
-  const pending = all.filter((invitation) => invitation.status === 'pending')
+  const now = Date.now()
+  const pending = all.filter(
+    (invitation) =>
+      invitation.status === 'pending' &&
+      !(invitation.expiresAt && Date.parse(invitation.expiresAt) <= now)
+  )
   if (output.json) return emitJson(output, { invitations: pending })
   if (pending.length === 0) return output.write('No pending invitations.\n')
   for (const invitation of pending) {
     output.write(
-      `${escapeHumanCell(invitation.id)}\t${escapeHumanCell(invitation.role ?? 'member')}\t${escapeHumanCell(invitation.email)}\n`
+      `${escapeHumanCell(invitation.id)}\t${escapeHumanCell(invitation.role ?? 'member')}\t${escapeHumanCell(invitation.email)}${invitation.expiresAt ? `\texpires ${escapeHumanCell(invitation.expiresAt)}` : ''}\n`
     )
   }
 }
@@ -100,9 +108,9 @@ async function invite(
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     const words = error.code ? IN_APP[error.code] : undefined
-    // Without a CLI code, Teler itself refused: no free seat, a plan without a team, or the
-    // person is not an owner or admin there. The Members page says which.
-    if (!words && error.status !== 403) throw error
+    // A codeless 403 is Teler's own refusal: no free seat, a plan without a team, or the person is
+    // not an owner or admin there. The Members page says which. Any coded refusal keeps its code.
+    if (!words && (error.status !== 403 || error.code)) throw error
     const url = await membersPageUrl(client, organizationId)
     throw words
       ? new CommandError(
@@ -119,15 +127,23 @@ async function invite(
 }
 
 async function cancelInvite(client: TelerApiClient, output: Output, invitationId: string) {
-  const cancelled = await client.json(
-    '/api/auth/organization/cancel-invitation',
-    invitationSchema,
-    {
+  const cancelled = await client
+    .json('/api/auth/organization/cancel-invitation', invitationSchema, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ invitationId }),
-    }
-  )
+    })
+    .catch((error: unknown) => {
+      // The server names no organization for an ID it cannot find, so it refuses the organization.
+      if (error instanceof ApiError && error.code === 'TELER_CLI_ORGANIZATION_DENIED') {
+        throw new CommandError(
+          'INVITATION_NOT_FOUND',
+          'No invitation with that ID in an organization this sign-in may use.',
+          '`teler members invitations` lists the pending ones.'
+        )
+      }
+      throw error
+    })
   if (output.json) return emitJson(output, cancelled)
   output.write(`Cancelled the invitation for ${escapeHumanCell(cancelled.email)}\n`)
 }
