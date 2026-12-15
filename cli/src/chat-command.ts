@@ -1,4 +1,5 @@
 import type { TelerApiClient } from './api'
+import { runChatHousekeepingCommand } from './chat-housekeeping-command'
 import { resolveChatId } from './chat-id'
 import { listArtifacts, listChats, showChat, type Output } from './chats'
 import { assertNoFlags, takeFlag, takeOption } from './command-args'
@@ -55,7 +56,7 @@ async function deleteChat(client: TelerApiClient, output: Output, args: string[]
 
 /**
  * Archives one of the person's own chats: it leaves chat lists but keeps its messages, and
- * `chat show` still opens it. Teler's CLI routes have no unarchive yet.
+ * `chat show` still opens it, and `chat unarchive` brings it back.
  */
 async function archiveChat(client: TelerApiClient, output: Output, args: string[]) {
   assertNoFlags(args)
@@ -86,11 +87,14 @@ async function archiveChat(client: TelerApiClient, output: Output, args: string[
   if (output.json) emitJson(output, { chatId, archived: true })
   else
     output.write(
-      `Archived chat ${chatId}; it no longer appears in chat lists. \`teler chat show\` still opens it.\n`
+      `Archived chat ${chatId}; it no longer appears in chat lists. \`teler chat show\` still opens it and \`teler chat unarchive\` brings it back.\n`
     )
 }
 
-/** `teler chat list|show|artifacts|archive|delete`; `chat seen` belongs to the attention commands. */
+/**
+ * `teler chat list|show|artifacts|archive|delete`, then the chat upkeep commands; `chat seen`
+ * belongs to the attention commands.
+ */
 export async function runChatCommand(
   group: string | undefined,
   action: string | undefined,
@@ -126,5 +130,5 @@ export async function runChatCommand(
     await deleteChat(client, output, args)
     return true
   }
-  return false
+  return runChatHousekeepingCommand(group, action, args, client, output)
 }

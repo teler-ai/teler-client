@@ -8,6 +8,7 @@ import {
 import { RESOURCE_COMMANDS } from './command-catalog-resources'
 import { AGENT_SETUP_COMMANDS } from './command-catalog-agent-setup'
 import { CONNECTOR_COMMANDS } from './command-catalog-connectors'
+import { HOUSEKEEPING_COMMANDS } from './command-catalog-housekeeping'
 import { CODE_FILE_COMMANDS } from './command-catalog-code'
 import { LINK_COMMANDS } from './command-catalog-link'
 import { command, type CliCommand } from './command-entry'
@@ -75,9 +76,12 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'project.list',
-    'project list [--org <id>] [--json]',
-    'List the projects visible to you in the organization.',
-    { inputSchema: listProjectsInputJsonSchema, flags: { organizationId: '--org' } }
+    'project list [--archived] [--org <id>] [--json]',
+    'List the projects visible to you in the organization, or with --archived the archived ones you can restore.',
+    {
+      inputSchema: listProjectsInputJsonSchema,
+      flags: { organizationId: '--org', archived: '--archived' },
+    }
   ),
   command(
     'project.create',
@@ -366,5 +370,6 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ...RESOURCE_COMMANDS,
   ...AGENT_SETUP_COMMANDS,
   ...CONNECTOR_COMMANDS,
+  ...HOUSEKEEPING_COMMANDS,
   ...CODE_FILE_COMMANDS,
 ]

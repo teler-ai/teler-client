@@ -30,6 +30,14 @@ teler auth logout
 - `teler project create <name> --json` creates a project shared with the organization;
   `--personal` makes it only yours. Creating twice makes two: add `--if-missing` to get the existing
   project with the same name and scope back (`created: false` in the JSON) instead of a duplicate.
+- `teler project edit <id|slug> --name <name> --description <text>` changes one;
+  `project archive <id|slug>` hides it and keeps its chats and Files, `project list --archived`
+  shows the hidden ones and `project restore <project-id>` brings one back. Deleting a project for
+  good is the person's to do in the Teler app.
+- `teler project files|connectors <id|slug> --json` list what a project holds.
+  `project add-file|remove-file <id|slug> <file-id>`, `project add-folder <id|slug> <path>` and
+  `project add-connector|remove-connector <id|slug> <connector-id>` put a File, a folder or a
+  connection in it or take it out; the item itself is kept.
 
 ## Agent Access
 

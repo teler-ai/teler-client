@@ -11,11 +11,11 @@ for typed commands, its input schema.
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Sign-in, updates, discovery      | `auth login\|status\|logout`, `org list`, `members`, `update`, `--version`, `schema`                                                                                                                       | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
 | Coding agents                    | `agent setup`                                                                                                                                                                                              | [Coding agents](#coding-agents)                                                                            |
-| Data and SQL                     | `project list\|create`, `data list\|describe\|query`, `connector list\|show\|create\|…`                                                                                                                    | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
+| Data and SQL                     | `project list\|create\|edit\|archive\|…`, `data list\|describe\|query`, `connector list\|show\|create\|…`                                                                                                  | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                                                            | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                                                               | [Teler Files](#teler-files)                                                                                |
 | Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                                                                  | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
-| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|artifacts\|seen\|archive\|delete`                                                                                                     | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
+| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|search\|stop\|rename\|move\|share\|…`                                                                                                 | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
 | What runs and waits for you      | `status`, `watch`, `notifications`, `agent runs`                                                                                                                                                           | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
 | Dashboards                       | `dashboard list\|get\|create\|add-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                                                                                     | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
 | Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                                                                   | [Posts and sharing](#posts-and-sharing)                                                                    |
@@ -447,6 +447,25 @@ teler run cancel <run-id> --json
 same name and scope when one exists instead of creating a duplicate; with `--json` the
 result is `{ "project": {...}, "created": false }` (`true` when it created one).
 
+A project's upkeep, for its owner or an owner or admin of the organization:
+
+```sh
+teler project edit <id|slug> --name "Finance" --description "Monthly close"
+teler project archive <id|slug>            # hidden; its chats and Files are kept
+teler project list --archived              # the archived ones, with their IDs
+teler project restore <project-id>
+teler project files <id|slug>              # the Files and folders in it
+teler project connectors <id|slug>         # the data connections in it
+teler project add-file <id|slug> <file-id>
+teler project add-folder <id|slug> sales/2026
+teler project add-connector <id|slug> <connector-id>
+teler project remove-file <id|slug> <file-id>            # the File itself is kept
+teler project remove-connector <id|slug> <connector-id>  # so is the connection
+```
+
+Deleting a project for good, and sharing a personal one with the organization, are done
+in the Teler app.
+
 SQL and Python execute directly in a fresh sandbox, using the current member's
 project data access. Each task needs an explicit credit maximum (greater than
 zero, at most 100) and a stable 16–128 character idempotency key. Preflight checks
@@ -472,8 +491,23 @@ without `--all` it filters the page it read, and the next page is still named. U
 chat in the same project; otherwise each run creates a private analysis chat.
 Delete chats you no longer need with `teler chat delete <chat-id> --yes`; deletion
 is permanent and cannot be undone. `teler chat archive <chat-id>` instead takes a chat
-out of chat lists and keeps it: `chat show` still opens it. The CLI cannot unarchive a
-chat yet.
+out of chat lists and keeps it: `chat show` still opens it and `teler chat unarchive
+<chat-id>` brings it back.
+
+The rest of a chat's upkeep is there too, for the chat's owner:
+
+```sh
+teler chat search "sales" --json                     # your chats by title
+teler chat stop <chat-id>                            # stop the reply running there
+teler chat rename <chat-id> "Q3 sales by region"
+teler chat move <chat-id> --project <id|slug>
+teler chat share <chat-id> ana@acme.example --view   # a member of the chat's organization
+teler chat shares <chat-id>                          # who it is shared with
+teler chat unshare <chat-id> <user-id>
+```
+
+Without `--view` the colleague can also write in the chat. Copying or continuing a chat
+is done in the Teler app.
 
 Python can use Teler's chart helpers and read the project's data through DuckDB:
 

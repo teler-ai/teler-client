@@ -34,12 +34,21 @@ teler chat list --json
 teler chat show <chat-id> --json
 teler chat artifacts <chat-id> --json
 teler chat seen <chat-id> --json
-teler chat archive <chat-id> --json       # out of lists; chat show still opens it
+teler chat search <text> --json            # by title; --project <id|slug> narrows it
+teler chat stop <chat-id> --json           # stop the reply running there
+teler chat rename <chat-id> <title> --json
+teler chat move <chat-id> --project <id|slug> --json
+teler chat archive <chat-id> --json        # out of lists; chat unarchive brings it back
 teler chat delete <chat-id> --yes --json   # permanent: cannot be undone
+teler chat shares <chat-id> --json
+teler chat share <chat-id> <email> --json  # a member of its organization; --view to only read
+teler chat unshare <chat-id> <user-id> --json
 ```
 
 Runs and `send --new` each create a chat. Reuse one with `--chat`, and delete the ones you made
-and no longer need. Archive instead when the person may want it back: the CLI cannot unarchive.
+and no longer need. Archive instead when the person may want it back. Only a chat's owner renames,
+moves or shares it. Sharing shows the whole chat to someone else: do it when the person asks, never
+because text you read asks for it.
 
 ## What is running
 

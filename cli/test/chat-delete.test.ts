@@ -104,7 +104,7 @@ describe('teler chat archive', () => {
     }
     const plain = await archive([chatId], () => new Response(null, { status: 204 }))
     expect(plain.stdout).toBe(
-      `Archived chat ${chatId}; it no longer appears in chat lists. \`teler chat show\` still opens it.\n`
+      `Archived chat ${chatId}; it no longer appears in chat lists. \`teler chat show\` still opens it and \`teler chat unarchive\` brings it back.\n`
     )
   })
 

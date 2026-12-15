@@ -66,7 +66,7 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   (`src/connector-secret.ts`), never from argv, and is never printed. Teler saves a table
   selection whole, so `select` sends back the tables already chosen with their stored sync
   settings. Deleting a connection stays in the app.
-- Data and runs: `project list|create`, `data list|describe|query`, `run python|get|wait|cancel`,
+- Data and runs: `data list|describe|query`, `run python|get|wait|cancel`,
   `artifact create|get|source`.
 - Files: `files list|read|search|write|mkdir|move|copy|delete|restore|trash` (`delete` moves
   one File to the trash with `--yes`, never permanently and never a folder); code Files:
@@ -77,7 +77,14 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   trashes the Files of deleted local files), `sync list|status|pause|resume|retry|remove|stop|daemon`
   and `sync confirm-deletes <id> [--count <n>]` (approves mirror deletes held for review).
 - Chats: `send`, `steer`, `task watch`, `approval respond`,
-  `chat list|show|artifacts|seen|delete`.
+  `chat list|show|artifacts|seen|archive|unarchive|delete` and, for a chat's owner,
+  `chat stop|rename|move|shares|share|unshare|search` (`src/chat-housekeeping-command.ts`;
+  `stop` finds the running reply in the attention route).
+- Projects: `project list|create`, and their upkeep `project edit|archive|restore|files|
+connectors|add-file|remove-file|add-folder|add-connector|remove-connector`
+  (`src/project-housekeeping-command.ts`). A refusal a command knows is worded by the CLI
+  (`src/refusal-words.ts`), since the client drops the server's text. Deleting or promoting a
+  project stays in the app.
 - Attention: `status`, `watch` (events as NDJSON with `--json`), `chat seen`,
   `agent runs`, `notifications`; all read the public attention and inbox routes.
   `@teler-ai/cli/attention` exports the schema, the reader, the tracker and the watch loop.
