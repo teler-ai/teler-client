@@ -434,6 +434,18 @@ describe('teler connector', () => {
     )
   })
 
+  it('says only the owner changes who may use a connection', async () => {
+    const { fetch } = server(() =>
+      Response.json({ error: 'Forbidden', code: 'NOT_CONNECTOR_OWNER' }, { status: 403 })
+    )
+    for (const flags of [['--eligible'], ['--add', userId], ['--scope', 'org', '--yes']]) {
+      const result = await cli(['connector', 'access', connectorId, ...flags], fetch)
+      expect([flags, result.exitCode]).toEqual([flags, 1])
+      expect(result.stderr).toContain('Only the owner of this connection changes who may use it.')
+      expect(result.stderr).toContain(`teler connector access ${connectorId}`)
+    }
+  })
+
   it('says a sync is already running instead of a bare conflict', async () => {
     const { fetch } = server(() =>
       Response.json({ error: 'Busy', code: 'SYNC_CONFLICT' }, { status: 409 })
