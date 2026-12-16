@@ -16,6 +16,7 @@ import {
 import { UsageError } from './errors'
 import { escapeHumanCell } from './human-cell'
 import { createProject, listProjects } from './project-command'
+import { runProjectHousekeepingCommand } from './project-housekeeping-command'
 import { lazy, resolveProjectReference } from './project-reference'
 
 const LIST_FLAGS = {
@@ -214,7 +215,8 @@ export async function runDataCommand(
   if (group === 'project') {
     if (action === 'list') await listProjects(args, client, output)
     else if (action === 'create') await createProject(args, client, output)
-    else throw new UsageError('Unknown project command. Use list or create.')
+    else if (!(await runProjectHousekeepingCommand(group, action, args, client, output)))
+      throw new UsageError('Unknown project command; `teler help` lists them.')
     return true
   }
   return false
