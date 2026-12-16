@@ -6,6 +6,7 @@ import { emitJson } from './command-output'
 import { parseControlInput } from './control-args'
 import { CommandError, UsageError } from './errors'
 import { escapeHumanCell } from './human-cell'
+import { inOwnWords } from './refusal-words'
 
 export const CONNECTOR_ACCESS_USAGE = `Usage: teler connector access <connector-id> [--json]
        teler connector access <connector-id> --eligible [--json]
@@ -46,6 +47,20 @@ function writePeople(output: Output, people: readonly z.infer<typeof personSchem
  * Sharing it with everyone, or making it private when people lose access, needs --yes.
  */
 export async function connectorAccess(
+  client: TelerApiClient,
+  output: Output,
+  connectorId: string,
+  args: string[]
+): Promise<void> {
+  await inOwnWords(changeAccess(client, output, connectorId, args), {
+    NOT_CONNECTOR_OWNER: [
+      'Only the owner of this connection changes who may use it.',
+      `\`teler connector access ${connectorId}\` shows who may use it now.`,
+    ],
+  })
+}
+
+async function changeAccess(
   client: TelerApiClient,
   output: Output,
   connectorId: string,
