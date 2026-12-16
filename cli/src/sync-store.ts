@@ -13,8 +13,17 @@ function inMemoryCopy(path: string) {
   return Database.deserialize(bytes, true)
 }
 
+/** The worker's lease ran out or was taken over: the pass must stop without writing. */
+export class SyncLeaseLost extends Error {
+  constructor() {
+    super('Sync lease lost')
+  }
+}
+
 export class SyncStore {
   private readonly db: Database
+  /** The lease this connection holds (`acquire`); while it is set, writes need it still held. */
+  private leaseOwner: string | null = null
   /** With `readonly`, the store must already exist and nothing is created or written. */
   constructor(path: string, options: { readonly?: boolean } = {}) {
     if (options.readonly) {
@@ -76,14 +85,30 @@ export class SyncStore {
   get(id: string) {
     return this.list().find((value) => value.id === id)
   }
+  /**
+   * One immediate write transaction. On a connection that holds the lease (a sync worker), the
+   * write happens only while the lease is still its own, checked in the same transaction: a
+   * worker that stalled past its lease never writes its old copy of a row over another's change.
+   */
+  private write<T>(change: () => T): T {
+    return this.db
+      .transaction(() => {
+        if (this.leaseLost()) throw new SyncLeaseLost()
+        return change()
+      })
+      .immediate()
+  }
+  private leaseLost() {
+    return Boolean(this.leaseOwner && !this.owns(this.leaseOwner))
+  }
   update(id: string, patch: Partial<Pick<SyncRegistration, 'paused' | 'status' | 'checkedAt'>>) {
-    this.db.transaction(() => {
+    this.write(() => {
       const current = this.get(id)
       if (current)
         this.db
           .query('UPDATE registrations SET value=? WHERE id=?')
           .run(JSON.stringify({ ...current, ...patch }), id)
-    })()
+    })
   }
   /**
    * Turns `sync --mirror` on or off. Turning it on again keeps its first start, so files
@@ -99,16 +124,58 @@ export class SyncStore {
         .run(JSON.stringify({ ...current, mirror, mirrorSince }), id)
     })()
   }
-  /** Notes a File trashed at `at`, keeping only the last hour for the mass-delete hold. */
-  recordTrash(id: string, at: number) {
-    this.db.transaction(() => {
-      const current = this.get(id)
-      if (!current) return
-      const trashedAt = [...(current.trashedAt ?? []).filter((time) => at - time < 3_600_000), at]
-      this.db
-        .query('UPDATE registrations SET value=? WHERE id=?')
-        .run(JSON.stringify({ ...current, trashedAt }), id)
-    })()
+  /**
+   * After Teler trashed `trashed`'s File at `at`: counts it for the mass-delete hold (keeping only
+   * the last hour) and forgets its row, in one transaction. Both record what Teler already did, so
+   * they are written even when this connection's lease is gone: a row kept for a trashed File
+   * would be counted again by the next worker. The row is forgotten only while it still holds the
+   * trashed revision; one the next worker wrote since (a restored file uploaded again) stays.
+   * Returns the forgotten row's snapshot, for the caller to remove, and whether the lease was lost.
+   */
+  recordTrashed(
+    id: string,
+    trashed: Pick<SyncFile, 'relativePath' | 'revision'>,
+    at: number
+  ): { snapshotPath: string | null; leaseLost: boolean } {
+    return this.db
+      .transaction(() => {
+        const current = this.get(id)
+        let snapshotPath: string | null = null
+        if (current) {
+          const trashedAt = [
+            ...(current.trashedAt ?? []).filter((time) => at - time < 3_600_000),
+            at,
+          ]
+          this.db
+            .query('UPDATE registrations SET value=? WHERE id=?')
+            .run(JSON.stringify({ ...current, trashedAt }), id)
+          const row = this.files(id).find((file) => file.relativePath === trashed.relativePath)
+          if (row && row.revision === trashed.revision) {
+            snapshotPath = row.snapshotPath
+            this.db
+              .query('DELETE FROM files WHERE registration=? AND path=?')
+              .run(id, trashed.relativePath)
+          }
+        }
+        return { snapshotPath, leaseLost: this.leaseLost() }
+      })
+      .immediate()
+  }
+  /**
+   * Teler rate-limited a trash: mirror trashes nothing in this folder before `until`. Not fenced
+   * by the lease, like `throttle`: the refusal binds the next worker too, and the wait only grows.
+   */
+  waitToTrash(id: string, until: number) {
+    this.db
+      .transaction(() => {
+        const current = this.get(id)
+        if (!current) return
+        const trashWaitUntil = Math.max(current.trashWaitUntil ?? 0, until)
+        this.db
+          .query('UPDATE registrations SET value=? WHERE id=?')
+          .run(JSON.stringify({ ...current, trashWaitUntil }), id)
+      })
+      .immediate()
   }
   /**
    * Approves the deletes held right now, unless `expected` is given and differs from how
@@ -124,9 +191,6 @@ export class SyncStore {
       }
       return { held: held.map((file) => file.relativePath), approved }
     })()
-  }
-  removeFile(id: string, relativePath: string) {
-    this.db.query('DELETE FROM files WHERE registration=? AND path=?').run(id, relativePath)
   }
   remove(id: string) {
     this.db.transaction(() => {
@@ -144,21 +208,27 @@ export class SyncStore {
   }
   saveFile(file: SyncFile) {
     // A concurrent remove must not resurrect its local work.
-    this.db.transaction(() => {
+    this.write(() => {
       if (!this.get(file.registrationId)) return
       this.db
         .query('INSERT OR REPLACE INTO files VALUES (?,?,?)')
         .run(file.registrationId, file.relativePath, JSON.stringify(file))
-    })()
+    })
   }
   /** Teler limits upload starts per account: no file starts before this time. */
   throttle(until: number) {
-    // Keep the later end: a shorter Retry-After must not shorten an existing limit.
+    // Keep the later end: a shorter Retry-After must not shorten an existing limit. Not fenced
+    // by the lease: a 429 answered after the lease ran out still binds the next worker, since
+    // refused requests count against the server's window, and the limit only ever grows.
     this.db
-      .query(
-        'INSERT INTO throttle VALUES (1,?) ON CONFLICT(id) DO UPDATE SET until=max(until, excluded.until)'
+      .transaction(() =>
+        this.db
+          .query(
+            'INSERT INTO throttle VALUES (1,?) ON CONFLICT(id) DO UPDATE SET until=max(until, excluded.until)'
+          )
+          .run(until)
       )
-      .run(until)
+      .immediate()
   }
   /** When uploads may start again; 0 when they are not limited. */
   throttledUntil(): number {
@@ -198,6 +268,51 @@ export class SyncStore {
       }
     })()
   }
+  /**
+   * `sync retry --conflicts`: each conflicted file forgets its synced hash and revision, so the
+   * next pass uploads it expecting no File at its path: a new File once the old one is out of the
+   * way, and a conflict again while a File is still there. Nothing is ever replaced. The rest of
+   * the retry (`retryNow`, with `failed` too) happens in the same transaction.
+   *
+   * It runs in one immediate write transaction that takes the worker's lease, so no pass runs
+   * during the reset and no other connection sees half of it. Returns the snapshots the reset
+   * files no longer use, for the caller to delete after it, or `null` without changing anything
+   * while a sync worker (the daemon or `sync --once`) holds the lease.
+   */
+  resetConflicts(id: string, options: { failed?: boolean } = {}): string[] | null {
+    const owner = `retry:${randomUUID()}`
+    try {
+      return this.db
+        .transaction(() => {
+          if (!this.acquire(owner)) return null
+          this.retryNow(id, options)
+          const released: string[] = []
+          for (const file of this.files(id)) {
+            if (file.status !== 'conflict') continue
+            if (file.snapshotPath) released.push(file.snapshotPath)
+            this.saveFile({
+              ...file,
+              hash: null,
+              revision: null,
+              pendingHash: null,
+              requestId: null,
+              jobId: null,
+              snapshotPath: null,
+              status: 'pending',
+              attempts: 0,
+              retryAt: 0,
+              error: null,
+            })
+          }
+          this.release(owner)
+          return released
+        })
+        .immediate()
+    } finally {
+      // A failed reset rolls its lease back with everything else.
+      if (this.leaseOwner === owner) this.leaseOwner = null
+    }
+  }
   /** A newly started worker may hold a renewed credential: retry authentication failures now. */
   clearAuthenticationBackoff() {
     for (const registration of this.list())
@@ -205,8 +320,9 @@ export class SyncStore {
         if (file.status === 'authentication-required' && file.retryAt !== 0)
           this.saveFile({ ...file, retryAt: 0 })
   }
+  /** Takes the lease; from then on this connection writes only while it still holds it. */
   acquire(owner: string, now = Date.now()): boolean {
-    return this.db.transaction(() => {
+    const acquired = this.db.transaction(() => {
       this.db.query('DELETE FROM lease WHERE expires<?').run(now)
       this.db.query('INSERT OR IGNORE INTO lease VALUES (1,?,?)').run(owner, now + 30_000)
       return (
@@ -214,6 +330,8 @@ export class SyncStore {
         owner
       )
     })()
+    if (acquired) this.leaseOwner = owner
+    return acquired
   }
   running() {
     return Boolean(
@@ -254,5 +372,6 @@ export class SyncStore {
   release(owner: string) {
     this.db.query('DELETE FROM stop_requests WHERE owner=?').run(owner)
     this.db.query('DELETE FROM lease WHERE owner=?').run(owner)
+    if (this.leaseOwner === owner) this.leaseOwner = null
   }
 }

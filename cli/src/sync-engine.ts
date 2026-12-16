@@ -269,7 +269,7 @@ export async function reconcile(
     }
   }
   // Deletes run after the pass's uploads.
-  if (!signedOut) await trashDeleted(store, id, remote, now, signal)
+  if (!signedOut) await trashDeleted(store, id, remote, now, signal, clock)
   store.update(id, { status: registrationStatus(store.files(id)), checkedAt: Date.now() })
 }
 const ATTENTION = [
