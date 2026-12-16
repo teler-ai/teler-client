@@ -34,6 +34,7 @@ import { runDashboardCommand } from './dashboard-command'
 import { runScheduleCommand } from './schedule-command'
 import { runAgentOwnerCommand } from './agent-owner-command'
 import { runAsksCommand } from './asks-command'
+import { runMembersCommand } from './members-command'
 import { steerTurn } from './steer'
 import { syncInstalledSkills } from './skill-sync'
 import { runSkillPullCommand } from './skill-pull'
@@ -177,6 +178,7 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
     if (await runArtifactCommand(group, action, args, client, output)) return 0
     if (await runDataCommand(group, action, args, client, output)) return 0
     if (await runOrgCommand(group, action, args, client, output)) return 0
+    if (await runMembersCommand(group, action, args, client, output)) return 0
     if (group === 'files') {
       await runFileCommand(client, output, action, args)
       return 0

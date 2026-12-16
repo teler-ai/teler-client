@@ -230,6 +230,26 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     'Report each chat turn, Agent run or notification as it starts or ends.'
   ),
   command(
+    'members',
+    'members [list] [--org <id>] [--json]',
+    "List an organization's members: ID, role, name and email."
+  ),
+  command(
+    'members.invitations',
+    'members invitations [--org <id>] [--json]',
+    "List an organization's pending invitations."
+  ),
+  command(
+    'members.invite',
+    'members invite <email> [--org <id>] [--json]',
+    "Invite a colleague on the organization's own email domains as a member. Anyone else, an admin role, invite links, role changes and removals are done in the Teler app."
+  ),
+  command(
+    'members.cancel-invite',
+    'members cancel-invite <invitation-id> [--json]',
+    'Cancel a pending invitation.'
+  ),
+  command(
     'asks',
     'asks [--chat <chat-id-or-url>] [--org <id>] [--json]',
     "List what waits for your answer and where to give it in the Teler app: one chat's asks with --chat, otherwise the spend and schedule approvals waiting outside chats. The CLI never answers an ask."

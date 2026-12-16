@@ -57,6 +57,9 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   user-folder copies an older setup wrote before the next command, once per version (a
   marker in the state folder), silently; it keeps changed copies and hints once on a
   terminal without `--json`. Project copies are not recorded. `TELER_NO_SKILL_SYNC` turns it off.
+- Members: `members [list]|invitations|invite|cancel-invite` (`src/members-command.ts`) call
+  Better Auth's organization routes; the server lets a CLI token invite only a member on the
+  organization's own email domains, and a refused invite names the app's Members page.
 - Data and runs: `project list|create`, `data list|describe|query`, `run python|get|wait|cancel`,
   `artifact create|get|source`.
 - Files: `files list|read|search|write|mkdir|move|copy|delete|restore|trash` (`delete` moves

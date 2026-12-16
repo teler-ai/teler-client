@@ -9,7 +9,7 @@ for typed commands, its input schema.
 
 | Area                             | Commands                                                                                                                                                                                                   | Section                                                                                                    |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Sign-in, updates, discovery      | `auth login\|status\|logout`, `org list`, `update`, `--version`, `schema`                                                                                                                                  | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
+| Sign-in, updates, discovery      | `auth login\|status\|logout`, `org list`, `members`, `update`, `--version`, `schema`                                                                                                                       | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
 | Coding agents                    | `agent setup`                                                                                                                                                                                              | [Coding agents](#coding-agents)                                                                            |
 | Data and SQL                     | `project list\|create`, `data list\|describe\|query`                                                                                                                                                       | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                                                            | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
@@ -89,6 +89,20 @@ the active one with `*`; `--json` gives `{ "organizations": [...],
 "activeOrganizationId": ... }`. Both need a server that returns the organizations:
 with an older one `auth status` is unchanged and `org list` fails with
 `ORGANIZATIONS_UNSUPPORTED`.
+
+```sh
+teler members --json                     # members: ID, role, name and email
+teler members invitations --json         # pending invitations
+teler members invite alex@example.com    # invite a colleague as a member
+teler members cancel-invite <invitation-id>
+```
+
+`members invite` invites only an address on the organization's own email domains
+(those of its members' verified emails, public providers such as gmail.com left
+out) and only as a member. Anyone else, an admin role, invite links, role
+changes and removing a member are done on the Members page of the Teler app;
+a refused invite names that page. Inviting and cancelling need an owner or
+admin, as in the app.
 
 Agent Access is your policy for what agents may do on your behalf without asking,
 such as changing tables or files. `teler agent-access show --json` reads it,
