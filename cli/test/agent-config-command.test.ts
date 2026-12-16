@@ -297,4 +297,17 @@ describe('teler agent tests', () => {
     }
     expect(api.sent.filter((sent) => sent.method !== 'GET')).toEqual([])
   })
+
+  it('says an Agent needs an example before its tests can have a limit', async () => {
+    const api = server(() =>
+      Response.json({ error: 'Not found', code: 'CONTENT_NOT_FOUND' }, { status: 404 })
+    )
+    const refused = await cli(
+      ['agent', 'tests', 'limit', agentId, '--credits', '20', '--yes', '--org', orgId],
+      api.fetch
+    )
+    expect(refused.exitCode).toBe(1)
+    expect(refused.stderr).toContain('This Agent has no test examples yet')
+    expect(refused.stderr).toContain(`teler agent tests add-run ${agentId} <run-id>`)
+  })
 })

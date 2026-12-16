@@ -7,6 +7,7 @@ import { emitJson } from './command-output'
 import { parseControlInput } from './control-args'
 import { CommandError, UsageError } from './errors'
 import { escapeHumanCell } from './human-cell'
+import { inOwnWords } from './refusal-words'
 
 const runIdSchema = z.string().regex(/^agent_run_[0-9a-hjkmnp-tv-z]{26}$/)
 const organizationIdSchema = z.string().regex(/^org_[0-9a-hjkmnp-tv-z]{26}$/)
@@ -163,5 +164,12 @@ export async function runAgentTestsCommand(
   if (credits === undefined) throw new UsageError(USAGE)
   if (!confirmed) throw new UsageError('Changing what the tests may spend needs --yes')
   const body = { credits: parseControlInput(limitSchema, credits, '--credits') }
-  emitTests(client, output, await send('/limit', testsSchema, 'PUT', body))
+  // The limit belongs to the examples, so an Agent without any has none to set yet.
+  const tests = await inOwnWords(send('/limit', testsSchema, 'PUT', body), {
+    CONTENT_NOT_FOUND: [
+      'This Agent has no test examples yet, so its tests have no limit to set.',
+      `Add one first: teler agent tests add-run ${agentId} <run-id>`,
+    ],
+  })
+  emitTests(client, output, tests)
 }
