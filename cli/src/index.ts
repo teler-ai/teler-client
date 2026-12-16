@@ -36,6 +36,7 @@ import { runAgentOwnerCommand } from './agent-owner-command'
 import { runAsksCommand } from './asks-command'
 import { runMembersCommand } from './members-command'
 import { runConnectorCommand } from './connector-command'
+import { runUpkeepCommand } from './upkeep-command'
 import type { ReadStdin } from './connector-secret'
 import { steerTurn } from './steer'
 import { syncInstalledSkills } from './skill-sync'
@@ -175,6 +176,7 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
     const client = new TelerApiClient(baseUrl, token, fetchImpl)
     const terminal = deps.terminal ?? (deps.writeOut ? undefined : stdoutTerminal)
     const output = { json, metadataOnly, write: writeOut, terminal }
+    if (await runUpkeepCommand(group, action, args, client, output)) return 0
     if (await runAttentionCommand(group, action, args, client, output)) return 0
     if (await runAgentOwnerCommand(group, action, args, client, output)) return 0
     if (await runAsksCommand(group, action, args, client, output)) return 0

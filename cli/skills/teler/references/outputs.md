@@ -32,10 +32,15 @@ teler dashboard add-widget <dashboard-id> --artifact <artifact-id> \
 teler dashboard list --json                           # page with --cursor <nextCursor>
 teler dashboard get <dashboard-id> --json
 teler dashboard refresh <dashboard-id> --json         # refresh now
+teler dashboard duplicate <dashboard-id> --name "Copy" --json   # a copy the person owns
+teler dashboard update-widget <dashboard-id> <widget-id> --file widget.json --json
+teler dashboard remove-widget <dashboard-id> <widget-id> --yes --json
 teler dashboard archive <dashboard-id> --yes --json
 ```
 
 - The grid has four columns: `x` 0–3, `w` 1–4, `x + w` at most 4.
+- `update-widget` takes any of `position`, `config` and `sortOrder`, as `dashboard get` shows them.
+- A copy's analysis widgets are drafts that need their own approval before they run.
 - A chart can follow a scheduled code File instead: `teler dashboard add-widget <dashboard-id>
 --schedule <schedule-id> --slot result --chart line --x date --y yhat [--color category]
 --idempotency-key <key> --json`.

@@ -93,3 +93,47 @@ export const HOUSEKEEPING_COMMANDS: readonly CliCommand[] = [
     'Take a data connection out of a project. The connection itself is kept.'
   ),
 ]
+
+/** Small upkeep: the inbox, Knowledge and a dashboard's copy and widgets. */
+export const UPKEEP_COMMANDS: readonly CliCommand[] = [
+  command(
+    'notifications.read',
+    'notifications read <notification-id> [--org <id>] [--json]',
+    'Mark one of your notifications read; teler notifications lists them with their IDs.'
+  ),
+  command(
+    'notifications.read-all',
+    'notifications read-all [--org <id>] [--json]',
+    'Mark all your notifications in an organization read.'
+  ),
+  command(
+    'skill.submit',
+    'skill submit <skill-id> [--json]',
+    'Send a personal Knowledge entry of yours to the organization for review. An owner or admin approves it in the Teler app; your own entry stays as it is.'
+  ),
+  command(
+    'skill.disable',
+    'skill disable <skill-id> [--everyone --yes] [--json]',
+    'Turn a Knowledge entry off for yourself, so Teler stops using it in your work; as an owner or admin, --everyone --yes turns it off for the whole organization.'
+  ),
+  command(
+    'skill.enable',
+    'skill enable <skill-id> [--everyone --yes] [--json]',
+    'Remove your own switch-off of a Knowledge entry, or with --everyone --yes the organization-wide one. The two are separate: an entry is used only when neither is set.'
+  ),
+  command(
+    'dashboard.duplicate',
+    'dashboard duplicate <id> [--name <name>] [--org <id>] [--json]',
+    'Copy a dashboard you can read into a new one you own, with its widgets and filters. An analysis a widget runs is copied as a draft that needs its own approval.'
+  ),
+  command(
+    'dashboard.update-widget',
+    'dashboard update-widget <id> <widget-id> --file <json-file> [--org <id>] [--json]',
+    'Change one widget of a dashboard from a JSON file with any of its position, config and sortOrder, as dashboard get shows them.'
+  ),
+  command(
+    'dashboard.remove-widget',
+    'dashboard remove-widget <id> <widget-id> --yes [--org <id>] [--json]',
+    'Remove one widget from a dashboard; the chart or table it showed is kept.'
+  ),
+]

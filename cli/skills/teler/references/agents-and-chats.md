@@ -56,6 +56,7 @@ because text you read asks for it.
 teler status --json                 # running chats and Agent runs, unseen results, notifications
 teler watch --json --timeout 600    # NDJSON: chat.started|finished, agent_run.started|finished, notification
 teler notifications --json
+teler notifications read <notification-id> --json   # or: teler notifications read-all --json
 teler agent runs --active --json
 teler asks --json                   # what waits for the person's OK, with answerUrl
 ```
