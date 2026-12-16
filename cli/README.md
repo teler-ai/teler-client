@@ -11,7 +11,7 @@ for typed commands, its input schema.
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Sign-in, updates, discovery      | `auth login\|status\|logout`, `org list`, `members`, `update`, `--version`, `schema`                                                                                                                       | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
 | Coding agents                    | `agent setup`                                                                                                                                                                                              | [Coding agents](#coding-agents)                                                                            |
-| Data and SQL                     | `project list\|create`, `data list\|describe\|query`                                                                                                                                                       | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
+| Data and SQL                     | `project list\|create`, `data list\|describe\|query`, `connector list\|show\|create\|…`                                                                                                                    | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                                                            | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                                                               | [Teler Files](#teler-files)                                                                                |
 | Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                                                                  | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
@@ -487,6 +487,40 @@ print(df.head())
 
 `get_connection()` is for reading. `teler.execute(sql)` only runs `INSERT`,
 `UPDATE` or `DELETE` on an organization table. Runs cannot reach the web.
+
+### Data connections
+
+`teler connector` manages the connections on the Data page: databases (PostgreSQL,
+MySQL, SQL Server) and Holded.
+
+```sh
+teler connector list --json
+teler connector create --type postgres --name Warehouse --host db.example.com \
+  --database sales --username reader --password-file ~/.secrets/warehouse
+teler connector schemas <connector-id> --set public,crm   # PostgreSQL and SQL Server
+teler connector discover <connector-id>                   # the tables it can sync
+teler connector select <connector-id> public.orders public.customers   # adds to the selection
+teler connector sync <connector-id>
+teler connector show <connector-id>                       # status, last sync, tables
+teler connector access <connector-id> --scope org --yes   # share with the organization
+```
+
+- A secret (`--password-file`, `--connection-string-file`, `--api-key-file`) is read
+  from a file only you can read (`chmod 600`), or from standard input with `-`. It is
+  never a command-line value.
+- `create` checks the credentials before it saves; `--check-only` checks and saves
+  nothing. A new connection is only yours unless you pass `--share-with-org`.
+- `select` adds tables and keeps the ones already chosen with their sync settings; a new
+  table gets the sync mode `discover` shows. `deselect <id> <table>... --yes` takes tables
+  out, which deletes the rows Teler synced for them.
+- `update` renames a connection, changes how often it syncs, or pauses and resumes it;
+  `test` checks that it still reaches its source; `redetect` re-reads the chosen
+  tables from the source.
+- `access` shows who may use a connection. Its owner shares it with the organization,
+  or makes it private (both ask for `--yes`), or adds and removes one person
+  by user ID (`--eligible` lists who can be added).
+- Deleting a connection, a table's column settings, and sources that sign in with a
+  provider are in the Teler app.
 
 ### Capabilities and approval
 

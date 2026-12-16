@@ -16,6 +16,31 @@ teler data describe <table-ref> --project <project-id> --json
 - Use each table's `ref` exactly as `data list` returns it, in SQL and Python alike.
 - `data describe` lists a table's columns, also paged.
 
+## Connections
+
+```sh
+teler connector list --json
+teler connector create --type postgres --name <name> --host <host> --database <db> \
+  --username <user> --password-file <path>
+teler connector discover <connector-id> --json
+teler connector select <connector-id> <table>...
+teler connector sync <connector-id>
+```
+
+- Types: `postgres`, `mysql`, `sql_server` (or `--connection-string-file`) and `holded`
+  (`--api-key-file`). Other sources are set up in the Teler app.
+- Never put a secret on the command line or in a file you write for the person: ask them for the
+  path of a file only they can read, or pipe it with `-`.
+- `--check-only` tests credentials and saves nothing. A new connection is only the person's
+  unless `--share-with-org`.
+- `select` adds tables and keeps the ones already chosen; `deselect <id> <table>... --yes` takes
+  tables out and deletes their synced rows, so ask the person first.
+- `connector schemas <id> [--set a,b]` chooses database schemas; `show` gives status, last sync
+  and tables; `update` renames, sets `--frequency` or `--pause`/`--resume`.
+- `connector access <id>` shows who may use it; `--scope org|private`, `--add`/`--remove <user-id>`
+  change it. Sharing with the whole organization or making it private needs `--yes`: ask the
+  person first.
+
 ## Query with SQL
 
 ```sh
