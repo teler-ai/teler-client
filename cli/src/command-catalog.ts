@@ -6,6 +6,7 @@ import {
   listProjectsInputJsonSchema,
 } from './data-contract'
 import { RESOURCE_COMMANDS } from './command-catalog-resources'
+import { AGENT_SETUP_COMMANDS } from './command-catalog-agent-setup'
 import { CODE_FILE_COMMANDS } from './command-catalog-code'
 import { LINK_COMMANDS } from './command-catalog-link'
 import { command, type CliCommand } from './command-entry'
@@ -342,5 +343,6 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   ...LINK_COMMANDS,
   ...RESOURCE_COMMANDS,
+  ...AGENT_SETUP_COMMANDS,
   ...CODE_FILE_COMMANDS,
 ]
