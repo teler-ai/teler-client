@@ -34,6 +34,7 @@ import { runDashboardCommand } from './dashboard-command'
 import { runScheduleCommand } from './schedule-command'
 import { runAgentOwnerCommand } from './agent-owner-command'
 import { runAsksCommand } from './asks-command'
+import { runAccessRequestsCommand } from './access-requests-command'
 import { runMembersCommand } from './members-command'
 import { runConnectorCommand } from './connector-command'
 import { runUpkeepCommand } from './upkeep-command'
@@ -180,6 +181,7 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
     if (await runAttentionCommand(group, action, args, client, output)) return 0
     if (await runAgentOwnerCommand(group, action, args, client, output)) return 0
     if (await runAsksCommand(group, action, args, client, output)) return 0
+    if (await runAccessRequestsCommand(group, action, args, client, output)) return 0
     if (await runAnalysisCommand(group, action, args, client, output)) return 0
     if (await runArtifactCommand(group, action, args, client, output)) return 0
     if (await runDataCommand(group, action, args, client, output)) return 0
