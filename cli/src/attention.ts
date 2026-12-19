@@ -243,14 +243,14 @@ export function writeAttention(output: Output, attention: Attention): void {
     if (item.count > 0) output.write(`unread\t${item.organizationId}\t${item.count}\n`)
 }
 
+/** An access request's ID, before it goes into a command line. */
+const ACCESS_REQUEST_ID = /^access_req_[0-9a-hjkmnp-tv-z]{26}$/
+
 /**
  * A notice in plain English. Teler stores a neutral, type-like title for some notices
  * (`agent_completed`) and leaves the wording to each client; Teler Desktop words the same types
  * in its own languages.
  */
-/** An access request's ID, before it goes into a command line. */
-const ACCESS_REQUEST_ID = /^access_req_[0-9a-hjkmnp-tv-z]{26}$/
-
 export function noticeText(notice: {
   type: string
   title: string
