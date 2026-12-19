@@ -555,6 +555,10 @@ teler connector access <connector-id> --scope org --yes   # share with the organ
 - `select` adds tables and keeps the ones already chosen with their sync settings; a new
   table gets the sync mode `discover` shows. `deselect <id> <table>... --yes` takes tables
   out, which deletes the rows Teler synced for them.
+- Databases can sync every 10 minutes (`--frequency every_10_minutes`). With `--live-data`
+  (PostgreSQL, on `create` or `update`; `--no-live-data` turns it off), questions,
+  dashboards and schedules also read the rows the source added since the last sync,
+  with a small read-only query on your database each time.
 - `update` renames a connection, changes how often it syncs, or pauses and resumes it;
   `test` checks that it still reaches its source; `redetect` re-reads the chosen
   tables from the source.

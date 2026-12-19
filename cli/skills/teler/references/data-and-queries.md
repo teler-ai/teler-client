@@ -36,7 +36,11 @@ teler connector sync <connector-id>
 - `select` adds tables and keeps the ones already chosen; `deselect <id> <table>... --yes` takes
   tables out and deletes their synced rows, so ask the person first.
 - `connector schemas <id> [--set a,b]` chooses database schemas; `show` gives status, last sync
-  and tables; `update` renames, sets `--frequency` or `--pause`/`--resume`.
+  and tables; `update` renames, sets `--frequency`, `--live-data`/`--no-live-data` or
+  `--pause`/`--resume`.
+- Databases can sync `--frequency every_10_minutes`. `--live-data` (PostgreSQL, on `create` or
+  `update`) makes every read also take the rows added since the last sync, with a small read-only
+  query on the person's database each time.
 - `connector access <id>` shows who may use it; `--scope org|private`, `--add`/`--remove <user-id>`
   change it. Sharing with the whole organization or making it private needs `--yes`: ask the
   person first.
