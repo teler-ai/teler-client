@@ -243,6 +243,9 @@ export function writeAttention(output: Output, attention: Attention): void {
     if (item.count > 0) output.write(`unread\t${item.organizationId}\t${item.count}\n`)
 }
 
+/** An access request's ID, before it goes into a command line. */
+const ACCESS_REQUEST_ID = /^access_req_[0-9a-hjkmnp-tv-z]{26}$/
+
 /**
  * A notice in plain English. Teler stores a neutral, type-like title for some notices
  * (`agent_completed`) and leaves the wording to each client; Teler Desktop words the same types
@@ -253,6 +256,7 @@ export function noticeText(notice: {
   title: string
   body?: string | null
   agentLabel?: string | null
+  accessRequestId?: string | null
 }): string {
   const agent = notice.agentLabel ?? 'An Agent'
   switch (notice.type) {
@@ -281,7 +285,9 @@ export function noticeText(notice: {
     case 'schedule_spend_expiring':
       return `The spending approval of ${notice.title} expires soon`
     case 'access_requested':
-      return 'Someone asked you for access'
+      return ACCESS_REQUEST_ID.test(notice.accessRequestId ?? '')
+        ? `Someone asked you for access: teler access-requests show ${notice.accessRequestId}`
+        : 'Someone asked you for access: teler access-requests'
     case 'access_request_decided':
       return 'Your access request was answered'
     case 'project_role_requested':

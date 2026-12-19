@@ -88,6 +88,10 @@ connectors|add-file|remove-file|add-folder|add-connector|remove-connector`
 - Attention: `status`, `watch` (events as NDJSON with `--json`), `chat seen`,
   `agent runs`, `notifications`; all read the public attention and inbox routes.
   `@teler-ai/cli/attention` exports the schema, the reader, the tracker and the watch loop.
+- Access requests: `access-requests [list]|show|give|decline` (`src/access-requests-command.ts`)
+  read `/api/access/activity` and one request's review, and answer it. The CLI gives only a chat
+  (Viewer, or Editor with `--edit`) and declines any request; tables and Files are given in the
+  app. `teler notifications` prints the request ID of an access notice.
 - Small upkeep (`src/upkeep-command.ts`): `notifications read|read-all`, `skill submit|disable|
 enable` (`--everyone` needs `--yes`; the personal and the organization-wide switch-off are separate, so the success line
   says what was changed, not that the entry is now used). `dashboard duplicate|update-widget|remove-widget` are
