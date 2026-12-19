@@ -561,6 +561,22 @@ describe('teler connector live data', () => {
     expect(result.stderr).toContain('Live data is only for PostgreSQL connections.')
   })
 
+  it('says every 10 minutes is only for databases when Teler refuses it', async () => {
+    const { fetch } = server(() =>
+      Response.json(
+        { error: 'internal words', code: 'SYNC_FREQUENCY_NOT_ALLOWED' },
+        { status: 400 }
+      )
+    )
+    const result = await cli(
+      ['connector', 'update', connectorId, '--frequency', 'every_10_minutes'],
+      fetch
+    )
+    expect(result.exitCode).not.toBe(0)
+    expect(result.stderr).toContain('every_10_minutes is only for database connections.')
+    expect(result.stderr).not.toContain('internal words')
+  })
+
   it('says so when the Teler server does not offer live data yet', async () => {
     const { fetch } = server(() => connector)
     const path = await secretFile(0o600)

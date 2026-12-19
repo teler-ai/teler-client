@@ -5,7 +5,7 @@ import { assertNoFlags, takeFlag, takeOption } from './command-args'
 import { emitJson, resolveOrganizationId } from './command-output'
 import {
   checkFrequency,
-  explainLiveDataRefusal,
+  explainSettingRefusal,
   FAST_FREQUENCY,
   FREQUENCIES,
 } from './connector-live-data'
@@ -209,7 +209,7 @@ export async function createConnector(
         ...(project ? { projectId: project } : {}),
       }),
     })
-    .catch(explainLiveDataRefusal)
+    .catch(explainSettingRefusal)
     .catch((error: unknown) => explainRefusal(client, error, { organizationId, type, credentials }))
   // A server from before live data neither keeps the setting nor sends it back.
   if (liveData && created.liveReads === undefined) {

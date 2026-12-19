@@ -30,10 +30,17 @@ export function liveDataNote(connector: { liveReads?: boolean }): string {
   return connector.liveReads ? ', live data' : ''
 }
 
-/** Teler's refusal of live data for a source that is not PostgreSQL, in the CLI's words. */
-export function explainLiveDataRefusal(error: unknown): never {
-  if (error instanceof ApiError && error.code === 'LIVE_READS_NOT_ALLOWED') {
-    throw new CommandError(error.code, 'Live data is only for PostgreSQL connections.')
+/** What Teler refuses to set on a source that cannot have it, in the CLI's words, by code. */
+const SETTING_REFUSALS: Readonly<Record<string, string>> = {
+  LIVE_READS_NOT_ALLOWED: 'Live data is only for PostgreSQL connections.',
+  SYNC_FREQUENCY_NOT_ALLOWED: `${FAST_FREQUENCY} is only for database connections.`,
+}
+
+/** A refused frequency or live data setting, explained; any other error is rethrown. */
+export function explainSettingRefusal(error: unknown): never {
+  if (error instanceof ApiError && error.code) {
+    const message = SETTING_REFUSALS[error.code]
+    if (message) throw new CommandError(error.code, message)
   }
   throw error
 }

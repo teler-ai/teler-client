@@ -12,7 +12,7 @@ import {
 } from './connector-create'
 import {
   checkFrequency,
-  explainLiveDataRefusal,
+  explainSettingRefusal,
   FREQUENCIES,
   liveDataNote,
   takeLiveData,
@@ -183,7 +183,7 @@ async function update(client: TelerApiClient, output: Output, base: string, args
   if (Object.keys(patch).length === 0) throw new UsageError(USAGE)
   const saved = await client
     .json(base, connectorSchema, json('PATCH', patch))
-    .catch(explainLiveDataRefusal)
+    .catch(explainSettingRefusal)
   // A server from before live data neither keeps the setting nor sends it back.
   if (liveData !== undefined && saved.liveReads === undefined) {
     const others = Object.keys(patch).length > 1 ? ' The other changes were saved.' : ''
