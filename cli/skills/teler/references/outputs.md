@@ -34,6 +34,7 @@ teler dashboard get <dashboard-id> --json
 teler dashboard refresh <dashboard-id> --json         # refresh now
 teler dashboard duplicate <dashboard-id> --name "Copy" --json   # a copy the person owns
 teler dashboard update-widget <dashboard-id> <widget-id> --file widget.json --json
+teler dashboard live-updates <dashboard-id> <widget-id> 15m --json   # a live widget's pace
 teler dashboard remove-widget <dashboard-id> <widget-id> --yes --json
 teler dashboard archive <dashboard-id> --yes --json
 ```
@@ -63,6 +64,11 @@ teler dashboard archive <dashboard-id> --yes --json
   person, then `teler dashboard update <dashboard-id> --refresh-interval <setting> --json`:
   `manual`, `on_change` (only after its data changes), or `15m`, `30m`, `1h`, `4h`, `5h`, `1d`.
   The plan sets the shortest interval; a refusal's `hint` names the settings it allows.
+- A widget with `config.live: true` in `get` is live: while its dashboard is open, Teler checks its
+  live data every few seconds and reruns it when there are new rows, charged like a refresh.
+  `live-updates <dashboard-id> <widget-id> seconds|1m|5m|15m|1h|off` slows it down or turns it
+  off (`off` leaves it to the dashboard's refresh); `seconds` is the default. Agree it with the
+  person; other widgets refuse it (`WIDGET_NOT_LIVE`).
 - A scheduled refresh can need approval for what it does (for example reading the web):
   `teler dashboard approve-refresh <dashboard-id> --approve <capability,...> --json`.
 - `get` shows each widget's `refreshState`. `status: "error"` with `pausedReason: "no_credits"`

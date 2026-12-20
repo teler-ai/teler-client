@@ -91,7 +91,8 @@ connectors|add-file|remove-file|add-folder|add-connector|remove-connector`
 - Small upkeep (`src/upkeep-command.ts`): `notifications read|read-all`, `skill submit|disable|
 enable` (`--everyone` needs `--yes`; the personal and the organization-wide switch-off are separate, so the success line
   says what was changed, not that the entry is now used). `dashboard duplicate|update-widget|remove-widget` are
-  entries of `DASHBOARD_ACTIONS` in `src/resource-actions.ts`. Deciding a Knowledge review stays
+  entries of `DASHBOARD_ACTIONS` in `src/resource-actions.ts`; `dashboard live-updates`
+  (`src/dashboard-live-updates.ts`) sets a live widget's Live updates in its config. Deciding a Knowledge review stays
   in the app.
 - Dashboards and posts: `dashboard …` and `post …` (list, get, create, update,
   delete, move, visibility, sharing, public links, templates, comments, export);

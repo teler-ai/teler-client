@@ -156,6 +156,7 @@ Usage:
   teler dashboard activity|create-post <id> [options]
   teler dashboard duplicate <id> [--name <name>] [--org <id>] [--json]
   teler dashboard update-widget <id> <widget-id> --file <json-file> [--org <id>] [--json]
+  teler dashboard live-updates <id> <widget-id> seconds|1m|5m|15m|1h|off [--org <id>] [--json]
   teler dashboard remove-widget <id> <widget-id> --yes [--org <id>] [--json]
   teler dashboard templates [--project <id|slug>] [--org <id>] [--json]
   teler dashboard from-template --file <json-file> [--org <id>] [--json]
