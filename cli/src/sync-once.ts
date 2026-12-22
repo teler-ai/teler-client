@@ -18,13 +18,17 @@ const WAITING = new Set(['retrying', 'trash-retrying'])
  */
 export function onceCanWait(store: SyncStore, id: string, deadline: number) {
   const registration = store.get(id)
-  if (registration?.status === 'pending') return true
-  if (registration?.status !== 'attention-required') return false
+  if (!registration || !['pending', 'attention-required'].includes(registration.status))
+    return false
   // A trash's rate limit holds every trash in the folder, whatever its own backoff says.
   const trashWait = registration.trashWaitUntil ?? 0
-  return store.files(id).some((file) => {
+  const unfinished = store
+    .files(id)
+    .filter((file) => WAITING.has(file.status) || IN_PROGRESS.has(file.status))
+  if (registration.status === 'pending' && unfinished.length === 0) return true
+  return unfinished.some((file) => {
     if (file.status.startsWith('trash-') && trashWait >= deadline) return false
-    return WAITING.has(file.status) ? file.retryAt < deadline : IN_PROGRESS.has(file.status)
+    return WAITING.has(file.status) ? file.retryAt < deadline : true
   })
 }
 

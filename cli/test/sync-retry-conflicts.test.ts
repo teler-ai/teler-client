@@ -812,3 +812,89 @@ test('sync --once does not wait for trashes a folder-wide wait holds past its de
   expect(onceCanWait(store, id, deadline)).toBe(false)
   store.close()
 })
+
+test.each([
+  ['staged again with new bytes', { requestId: 'request-2', pendingHash: 'restored', jobId: null }],
+  [
+    'resumed as the upload it had started',
+    { requestId: 'request-1', pendingHash: 'staged', jobId: 'job-1' },
+  ],
+])('a trash reported after a takeover keeps a restored file %s', async (_case, upload) => {
+  const { root, database, id } = await mirroredDeletes()
+  const snapshot = join(root, 'a.snapshot')
+  await writeFile(snapshot, 'staged')
+  const setup = new SyncStore(database)
+  const deleted = setup.files(id).find((file) => file.relativePath === 'a.csv')
+  if (!deleted) throw new Error('a.csv missing')
+  const before = { requestId: 'request-1', pendingHash: 'staged', jobId: 'job-1' }
+  setup.saveFile({ ...deleted, ...before, snapshotPath: snapshot })
+  setup.close()
+  const worker = new SyncStore(database)
+  expect(worker.acquire('worker')).toBe(true)
+  const restored: SyncFile = {
+    ...deleted,
+    ...upload,
+    snapshotPath: snapshot,
+    status: 'pending',
+    missingSince: null,
+  }
+  const remote: SyncRemote = {
+    accountId: async () => 'user',
+    transfer: async () => noUploads(),
+    trash: async () => {
+      takeOver(database)
+      // The file came back: the next worker's upload is not committed, so its revision is still old.
+      const successor = new SyncStore(database)
+      successor.saveFile(restored)
+      successor.close()
+      return { result: 'trashed' }
+    },
+  }
+
+  await expect(trashDeleted(worker, id, remote, 200_000)).rejects.toThrow('Sync lease lost')
+
+  worker.close()
+  const after = new SyncStore(database)
+  expect(after.files(id).find((file) => file.relativePath === 'a.csv')).toEqual(restored)
+  expect(after.get(id)?.trashedAt).toEqual([200_000])
+  after.close()
+  expect(await exists(snapshot)).toBe(true)
+})
+
+test('a trash wait saved while a deleted file is checked on disk holds its trash too', async () => {
+  const { database, id } = await mirroredDeletes()
+  const store = new SyncStore(database)
+  const calls: string[] = []
+  const remote: SyncRemote = {
+    accountId: async () => 'user',
+    transfer: async () => noUploads(),
+    trash: async (_registration, file) => {
+      calls.push(file.relativePath)
+      return { result: 'trashed' }
+    },
+  }
+
+  // The pass is at its first disk check once this returns to the caller.
+  const pass = trashDeleted(store, id, remote, 200_000)
+  const other = new SyncStore(database)
+  other.waitToTrash(id, 900_000)
+  other.close()
+  await pass
+
+  expect(calls).toEqual([])
+  store.close()
+})
+
+test('sync --once stops when held trashes are the only unfinished work of a pending folder', async () => {
+  const { database, id } = await mirroredDeletes()
+  const store = new SyncStore(database)
+  const deadline = Date.now() + 20_000
+  expect(store.get(id)?.status).toBe('pending')
+  expect(onceCanWait(store, id, deadline)).toBe(true)
+  store.waitToTrash(id, deadline + 300_000)
+  expect(onceCanWait(store, id, deadline)).toBe(false)
+  // An upload that can still finish keeps the run going.
+  store.saveFile({ ...emptySyncFile(id, 'new.csv'), status: 'pending' })
+  expect(onceCanWait(store, id, deadline)).toBe(true)
+  store.close()
+})

@@ -192,14 +192,16 @@ export async function trashDeleted(
   for (const file of hold) store.saveFile({ ...file, status: 'trash-held' })
   for (const [index, file] of trash.entries()) {
     signal?.throwIfAborted()
-    const current = store.get(id)
-    if (!current?.mirror || current.paused) return
-    // A 429 holds every trash in the folder, including one another worker was answered meanwhile.
-    if ((current.trashWaitUntil ?? 0) > Math.max(now, clock())) return
     // The scan ran before this pass's uploads: a file restored since then is left for the
     // next scan, and a root that went away trashes nothing.
-    if (!(await rootPresent(current.localPath))) return
-    if (await exists(join(current.localPath, file.relativePath))) continue
+    if (!(await rootPresent(registration.localPath))) return
+    if (await exists(join(registration.localPath, file.relativePath))) continue
+    // Read after the disk checks, right before the request: another worker's 429 saved during
+    // them holds every trash in the folder too, and a pause or a stop meanwhile still counts.
+    signal?.throwIfAborted()
+    const current = store.get(id)
+    if (!current?.mirror || current.paused) return
+    if ((current.trashWaitUntil ?? 0) > Math.max(now, clock())) return
     try {
       await remote.trash(current, file)
       const { snapshotPath, leaseLost } = store.recordTrashed(id, file, now)

@@ -129,7 +129,8 @@ export class SyncStore {
    * the last hour) and forgets its row, in one transaction. Both record what Teler already did, so
    * they are written even when this connection's lease is gone: a row kept for a trashed File
    * would be counted again by the next worker. The row is forgotten only while it still holds the
-   * trashed revision; one the next worker wrote since (a restored file uploaded again) stays.
+   * trashed revision and no upload of a restored file: `missingSince` is cleared once a scan finds
+   * the file again, and from then on its staged upload and snapshot belong to the next worker.
    * Returns the forgotten row's snapshot, for the caller to remove, and whether the lease was lost.
    */
   recordTrashed(
@@ -150,7 +151,8 @@ export class SyncStore {
             .query('UPDATE registrations SET value=? WHERE id=?')
             .run(JSON.stringify({ ...current, trashedAt }), id)
           const row = this.files(id).find((file) => file.relativePath === trashed.relativePath)
-          if (row && row.revision === trashed.revision) {
+          const restoredUpload = row?.pendingHash != null && row.missingSince == null
+          if (row && row.revision === trashed.revision && !restoredUpload) {
             snapshotPath = row.snapshotPath
             this.db
               .query('DELETE FROM files WHERE registration=? AND path=?')
