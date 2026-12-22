@@ -107,7 +107,8 @@ export async function runAsksCommand(
     return true
   }
   if (args.length !== 0) throw new UsageError(USAGE)
-  // Without --chat: the spend and schedule approvals waiting outside any chat.
+  // Without --chat: the Agent, schedule and dashboard approvals waiting outside any chat. A run
+  // started from the CLI names its own approval in its receipt.
   const asks = chat
     ? await listChatAsks(client, organizationId, resolveChatId(chat))
     : (
@@ -122,7 +123,7 @@ export async function runAsksCommand(
     asks,
     chat
       ? 'Nothing in this chat waits for your answer.\n'
-      : 'Nothing outside chats waits for your answer. `teler asks --chat <chat-id>` checks one chat.\n'
+      : 'No Agent, schedule or dashboard approval waits for you. `teler asks --chat <chat-id>` checks one chat.\n'
   )
   return true
 }

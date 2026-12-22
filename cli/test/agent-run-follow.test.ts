@@ -246,7 +246,7 @@ describe('teler asks', () => {
     expect(shown.stdout).toContain(`${askId}\topen`)
     const none = await cli(['asks', '--org', orgId], api.fetch)
     expect(none.stdout).toBe(
-      'Nothing outside chats waits for your answer. `teler asks --chat <chat-id>` checks one chat.\n'
+      'No Agent, schedule or dashboard approval waits for you. `teler asks --chat <chat-id>` checks one chat.\n'
     )
     const inChat = await cli(['asks', '--chat', chatId, '--org', orgId], api.fetch)
     expect(inChat.stdout).toBe('Nothing in this chat waits for your answer.\n')
