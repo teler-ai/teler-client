@@ -361,6 +361,18 @@ describe('teler connector', () => {
     )
   })
 
+  it('names the tables that re-detecting could not read', async () => {
+    const { fetch } = server(() => ({
+      ...{ success: true, updatedStreams: 2, missingStreams: [] },
+      uncheckedStreams: ['public.stage_totals', 'public.odd\u001b[2J'],
+    }))
+    const { stdout, exitCode } = await cli(['connector', 'redetect', connectorId], fetch)
+    expect(exitCode).toBe(0)
+    expect(stdout).toContain('2 table(s) updated.\n')
+    expect(stdout).toContain('could not read them: public.stage_totals, public.odd\\x1b[2J.')
+    expect(stdout).toContain('teler connector deselect')
+  })
+
   it('says why Teler refused to save a connection', async () => {
     const refuse = (status: number, code: string) =>
       server(({ path }) =>
@@ -778,11 +790,22 @@ describe('teler connector read directly', () => {
   })
 
   it('says why a table cannot be read directly, in its own words', async () => {
-    const codes = { DIRECT_TABLE_UNREADABLE: 'may read', DIRECT_TABLE_TOO_SLOW: 'too long' }
-    for (const [code, words] of Object.entries(codes)) {
+    const refusals = [
+      { code: 'DIRECT_TABLE_UNREADABLE', words: 'could not read one of those tables' },
+      { code: 'DIRECT_TABLE_TOO_SLOW', words: 'of one of those tables took too long' },
+      {
+        ...{ code: 'DIRECT_TABLE_UNREADABLE', tables: ['public.broken', 'public.odd\u001b[2J'] },
+        words: 'could not read public.broken, public.odd\\x1b[2J.',
+      },
+      {
+        ...{ code: 'DIRECT_TABLE_UNREADABLE', tables: [{ name: 'secret_plans' }] },
+        words: 'could not read one of those tables',
+      },
+    ]
+    for (const { words, ...refusal } of refusals) {
       const { fetch } = server((request) =>
         request.method === 'PUT'
-          ? Response.json({ error: 'public.secret_plans', code }, { status: 422 })
+          ? Response.json({ error: 'public.secret_plans', ...refusal }, { status: 422 })
           : request.path.endsWith('/tables')
             ? { tables: [] }
             : { streams: [{ name: 'public.orders' }] }

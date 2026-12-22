@@ -52,7 +52,9 @@ export function assertCreatedDirect(created: Connection): void {
 }
 
 /** What Teler answers about a direct connection, in the CLI's words, by code. */
-const DIRECT_REFUSALS: Readonly<Record<string, readonly [message: string, hint?: string]>> = {
+const DIRECT_REFUSALS: Readonly<
+  Record<string, readonly [message: string | ((tables: string) => string), hint?: string]>
+> = {
   DIRECT_NOT_ALLOWED: [
     'Only a PostgreSQL connection can be read directly, and not together with live data.',
   ],
@@ -64,12 +66,12 @@ const DIRECT_REFUSALS: Readonly<Record<string, readonly [message: string, hint?:
     'Teler reads this connection directly, so it has nothing to sync or schedule.',
   ],
   DIRECT_TABLE_UNREADABLE: [
-    'Teler could not read one of those tables. Nothing was changed.',
-    'Check that the login may read the whole table, then try again. Select one table at a time to find which one it is.',
+    (tables) => `Teler could not read ${tables}. Nothing was changed.`,
+    'Check that the login may read the whole table, then try again, or leave it out.',
   ],
   DIRECT_TABLE_TOO_SLOW: [
-    'Checking those tables took too long. Nothing was changed.',
-    'Select fewer tables at a time.',
+    (tables) => `Reading the first rows of ${tables} took too long. Nothing was changed.`,
+    'Try again with fewer tables at a time, or leave it out.',
   ],
 }
 
@@ -77,7 +79,13 @@ const DIRECT_REFUSALS: Readonly<Record<string, readonly [message: string, hint?:
 export function explainDirectRefusal(error: unknown): never {
   const own = error instanceof ApiError && error.code ? DIRECT_REFUSALS[error.code] : undefined
   if (own && error instanceof ApiError && error.code) {
-    throw new CommandError(error.code, own[0], own[1])
+    const [message, hint] = own
+    const tables = error.tables?.map(escapeHumanCell).join(', ') ?? 'one of those tables'
+    throw new CommandError(
+      error.code,
+      typeof message === 'string' ? message : message(tables),
+      hint
+    )
   }
   throw error
 }

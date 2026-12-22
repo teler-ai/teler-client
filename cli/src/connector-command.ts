@@ -307,15 +307,29 @@ export async function runConnectorCommand(
       connectorId,
       client.json(
         `${base}/refresh-streams`,
-        z.object({ updatedStreams: z.number(), missingStreams: z.array(z.string()) }).passthrough(),
+        z
+          .object({
+            updatedStreams: z.number(),
+            missingStreams: z.array(z.string()),
+            // Of a connection Teler reads directly: tables it found and could not read.
+            uncheckedStreams: z.array(z.string()).optional(),
+          })
+          .passthrough(),
         json('POST')
       )
     )
     if (output.json) emitJson(output, result)
-    else
-      output.write(
-        `${result.updatedStreams} table(s) updated${result.missingStreams.length ? `; no longer found: ${result.missingStreams.map(escapeHumanCell).join(', ')}` : ''}.\n`
-      )
+    else {
+      const { updatedStreams, missingStreams, uncheckedStreams = [] } = result
+      const names = (streams: string[]) => streams.map(escapeHumanCell).join(', ')
+      const missing = missingStreams.length ? `; no longer found: ${names(missingStreams)}` : ''
+      output.write(`${updatedStreams} table(s) updated${missing}.\n`)
+      if (uncheckedStreams.length > 0) {
+        output.write(
+          `Not updated, because Teler could not read them: ${names(uncheckedStreams)}. Check that the login may read the whole table, or take it out with \`teler connector deselect\`.\n`
+        )
+      }
+    }
   } else {
     const listed = await client.json(
       `${base}/tables`,
