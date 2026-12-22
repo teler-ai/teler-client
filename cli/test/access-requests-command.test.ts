@@ -174,6 +174,95 @@ describe('teler access-requests', () => {
     ])
   })
 
+  it('says a request was already answered instead of sending a give', async () => {
+    for (const [status, items] of [
+      ['given', []],
+      ['declined', review().items],
+    ] as const) {
+      const server = teler(() => ({ ...review({ status }), items }))
+      const result = await cli(['access-requests', 'give', requestId], server.fetch)
+      expect([status, result.exitCode, result.stdout]).toEqual([status, 1, ''])
+      expect(result.stderr).toContain('This request was already answered.')
+      expect(server.sent.map((s) => s.method)).toEqual(['GET'])
+    }
+  })
+
+  describe('when they got access another way first', () => {
+    const settled = (overrides: Record<string, unknown> = {}) =>
+      request({ status: 'given', decidedBy: null, decisionSource: 'system', ...overrides })
+    const why = 'Ana got access to the chat "Q3 sales" another way, which closed the request.'
+    const hint = `\`teler chat shares ${chatId}\` lists the people it is shared with by name`
+
+    it('gives nothing, whether the review or the give finds it settled', async () => {
+      const onReview = teler(() => ({ ...settled(), items: [] }))
+      const onGive = teler(({ method }) => (method === 'GET' ? review() : settled()))
+      for (const server of [onReview, onGive]) {
+        const given = await cli(['access-requests', 'give', requestId, '--edit'], server.fetch)
+        expect([given.exitCode, given.stdout]).toEqual([1, ''])
+        expect(given.stderr).toContain(`Nothing was given: ${why}`)
+        expect(given.stderr).toContain(hint)
+      }
+      expect(onReview.sent.map((s) => s.method)).toEqual(['GET'])
+    })
+
+    it('declines nothing, whether the decline or an earlier read settled it', async () => {
+      const onDecline = teler(() => settled())
+      const earlier = teler(({ method }) =>
+        method === 'GET' ? settled() : refusal(409, 'ALREADY_DECIDED')
+      )
+      for (const server of [onDecline, earlier]) {
+        const declined = await cli(['access-requests', 'decline', requestId], server.fetch)
+        expect([declined.exitCode, declined.stdout]).toEqual([1, ''])
+        expect(declined.stderr).toContain(`Nothing was declined: ${why}`)
+        expect(declined.stderr).toContain(hint)
+      }
+      expect(earlier.sent.map((s) => `${s.method} ${s.path}`)).toEqual([
+        `POST ${one}/decide${org}`,
+        `GET ${one}${org}`,
+      ])
+    })
+
+    it('says so for tables too, without the chat hint', async () => {
+      const server = teler(({ method }) =>
+        method === 'GET' ? { ...settled(tables), items: [] } : refusal(409, 'ALREADY_DECIDED')
+      )
+      for (const [verb, answer] of [
+        ['give', 'given'],
+        ['decline', 'declined'],
+      ] as const) {
+        const result = await cli(['access-requests', verb, requestId], server.fetch)
+        expect([verb, result.exitCode]).toEqual([verb, 1])
+        expect(result.stderr).toContain(
+          `Nothing was ${answer}: Ana got access to tables of Warehouse another way`
+        )
+        expect(result.stderr).not.toContain('teler chat shares')
+      }
+    })
+
+    it('says it was answered when a person answered it', async () => {
+      const server = teler(({ method }) =>
+        method === 'GET'
+          ? { ...request({ status: 'given', decisionSource: 'person' }), items: [] }
+          : refusal(409, 'ALREADY_DECIDED')
+      )
+      for (const verb of ['give', 'decline']) {
+        const result = await cli(['access-requests', verb, requestId], server.fetch)
+        expect([verb, result.exitCode, result.stdout]).toEqual([verb, 1, ''])
+        expect(result.stderr).toContain('This request was already answered.')
+        expect(result.stderr).not.toContain('another way')
+      }
+    })
+
+    it('keeps the refusal of a decline when the request cannot be read again', async () => {
+      const server = teler(({ method }) =>
+        method === 'GET' ? refusal(403, 'ACCESS_DENIED') : refusal(409, 'ALREADY_DECIDED')
+      )
+      const result = await cli(['access-requests', 'decline', requestId], server.fetch)
+      expect(result.exitCode).toBe(1)
+      expect(result.stderr).toContain('This request was already answered.')
+    })
+  })
+
   it('refuses a malformed ID, a bad reason or both roles before asking Teler', async () => {
     const server = teler(() => review())
     for (const argv of [
