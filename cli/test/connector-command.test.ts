@@ -188,6 +188,51 @@ describe('teler connector', () => {
     expect(result.stderr).not.toContain('reader:pw')
   })
 
+  it('takes a project slug and names the project in every check of a new connection', async () => {
+    const projectId = `prj_${suffix}`
+    const projects = {
+      projects: [
+        {
+          id: projectId,
+          slug: 'sales',
+          name: 'Sales',
+          description: null,
+          scope: 'organization',
+          isDefault: false,
+          isArchived: false,
+          createdAt: '2026-01-02T03:04:05.000Z',
+          updatedAt: '2026-01-02T03:04:05.000Z',
+        },
+      ],
+    }
+    const { fetch, sent } = server(({ path }) => {
+      if (path.startsWith('/api/projects')) return projects
+      if (path.startsWith('/api/connector?')) return { connectors: [connector] }
+      if (path.endsWith('/test-credentials')) return { success: true }
+      return Response.json({ error: 'refused', code: 'NATIVE_SETUP_FAILED' }, { status: 422 })
+    })
+    const key = await secretFile(0o600)
+    const create = ['connector', 'create', '--type', 'holded', '--name', 'Books']
+      .concat(['--api-key-file', key])
+      .concat(['--project', 'sales'])
+    expect((await cli(['connector', 'list', '--project', 'sales'], fetch)).exitCode).toBe(0)
+    expect((await cli([...create, '--check-only'], fetch)).exitCode).toBe(0)
+    expect((await cli(create, fetch)).exitCode).toBe(1)
+    const asked = sent.filter(({ path }) => !path.startsWith('/api/projects'))
+    expect(asked[0]?.path).toBe(`/api/connector?organizationId=${orgId}&projectId=${projectId}`)
+    expect(
+      asked.slice(1).map(({ path, body }) => [path, (body as { projectId?: string }).projectId])
+    ).toEqual([
+      ['/api/connector/test-credentials', projectId],
+      ['/api/connector', projectId],
+      ['/api/connector/test-credentials', projectId],
+    ])
+
+    sent.length = 0
+    const invalid = await cli(['connector', 'list', '--project', 'Not a slug'], fetch)
+    expect([invalid.exitCode, sent]).toEqual([2, []])
+  })
+
   it('names the sources that are set up in the app', async () => {
     const { fetch, sent } = server(() => connector)
     const result = await cli(['connector', 'create', '--type', 'notion', '--name', 'N'], fetch)

@@ -32,12 +32,12 @@ Usage:
   teler run python --file <code.py> --project <id|slug> --max-credits <amount> --idempotency-key <key>
              [--chat <id>] [--org <id>] [--execution-timeout <seconds>] [--capabilities <capability,...>]
              [--wait --timeout <seconds>] [--json]
-  teler connector list [--org <id>] [--project <id>] [--json]
+  teler connector list [--org <id>] [--project <id|slug>] [--json]
   teler connector show|test|discover|redetect|tables <connector-id> [--json]
   teler connector create --type <postgres|mysql|sql_server|holded> --name <name>
       [--host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure]
        | --connection-string-file <path|-> | --api-key-file <path|->]
-      [--frequency manual|hourly|daily|weekly] [--share-with-org] [--project <id>] [--org <id>] [--check-only] [--json]
+      [--frequency manual|hourly|daily|weekly] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]
   teler connector schemas <connector-id> [--set <schema,...>] [--json]
   teler connector select <connector-id> <table>... [--json]
   teler connector deselect <connector-id> <table>... --yes [--json]

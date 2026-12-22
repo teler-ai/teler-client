@@ -71,10 +71,10 @@ function about(ask: Ask): string {
   return escapeHumanCell([...new Set(words)].join(', '))
 }
 
-function emitAsks(client: TelerApiClient, output: Output, asks: Ask[]): void {
+function emitAsks(client: TelerApiClient, output: Output, asks: Ask[], none = ''): void {
   const withUrls = asks.map((ask) => ({ ...ask, answerUrl: askWebUrl(client, ask) ?? null }))
   if (output.json) return emitJson(output, { asks: withUrls })
-  if (withUrls.length === 0) return output.write('Nothing waits for your answer.\n')
+  if (withUrls.length === 0) return output.write(none)
   for (const ask of withUrls) {
     output.write(`${ask.id}\t${escapeHumanCell(ask.state)}\t${about(ask)}\n`)
     if (ask.answerUrl) output.write(`  Answer in the Teler app: ${ask.answerUrl}\n`)
@@ -107,7 +107,8 @@ export async function runAsksCommand(
     return true
   }
   if (args.length !== 0) throw new UsageError(USAGE)
-  // Without --chat: the spend and schedule approvals waiting outside any chat.
+  // Without --chat: the Agent, schedule and dashboard approvals waiting outside any chat. A run
+  // started from the CLI names its own approval in its receipt.
   const asks = chat
     ? await listChatAsks(client, organizationId, resolveChatId(chat))
     : (
@@ -116,6 +117,13 @@ export async function runAsksCommand(
           askListSchema
         )
       ).asks
-  emitAsks(client, output, asks)
+  emitAsks(
+    client,
+    output,
+    asks,
+    chat
+      ? 'Nothing in this chat waits for your answer.\n'
+      : 'No Agent, schedule or dashboard approval waits for you. `teler asks --chat <chat-id>` checks one chat.\n'
+  )
   return true
 }

@@ -347,10 +347,12 @@ to its end and prints its receipt (one JSON document with `--json`, the generate
 key included); a run that waits for someone's approval says where to give it in
 the app. `run-show`, `run-cancel` and `run-post` read, stop and post a run;
 `delivery` shows how the Agent's result emails fared and `--retry` sends failed
-ones again. `teler asks` lists the approvals that wait for you, with the app link
-where you answer each: the CLI never answers one. It takes `--project <id|slug>`, the project the run works in (without it, the
-run sees no project's tables), and `--approve <capability,...>` for what the
-Agent asks for. After it reads data, a run started this way skips anything that
+ones again. `teler asks` lists the Agent, schedule and dashboard approvals that wait
+for you outside chats, and `teler asks --chat <chat-id>` those of one chat, with the
+app link where you answer each: the CLI never answers one. A `teler run` that needs
+approval prints its own link. `agent run` takes `--project <id|slug>`, the
+project the run works in (without it, the run sees no project's tables), and
+`--approve <capability,...>` for what the Agent asks for. After it reads data, a run started this way skips anything that
 would need someone's approval, saving a File or table included, because what it
 read could steer it. After a read, only the Agent's scheduled runs may still
 create or update Files and tables, as approved for the schedule.
@@ -519,10 +521,12 @@ is permanent and cannot be undone. `teler chat archive <chat-id>` instead takes 
 out of chat lists and keeps it: `chat show` still opens it and `teler chat unarchive
 <chat-id>` brings it back.
 
-The rest of a chat's upkeep is there too, for the chat's owner:
+The rest of a chat's upkeep is there too. `search` finds chats in one organization
+that are yours or shared with you, except archived ones. Only the chat's owner can
+`rename`, `move`, `share` or `unshare` it:
 
 ```sh
-teler chat search "sales" --json                     # your chats by title
+teler chat search "sales" --json                     # chats by title
 teler chat stop <chat-id>                            # stop the reply running there
 teler chat rename <chat-id> "Q3 sales by region"
 teler chat move <chat-id> --project <id|slug>
@@ -575,9 +579,9 @@ teler connector access <connector-id> --scope org --yes   # share with the organ
 - `update` renames a connection, changes how often it syncs, or pauses and resumes it;
   `test` checks that it still reaches its source; `redetect` re-reads the chosen
   tables from the source.
-- `access` shows who may use a connection. Its owner shares it with the organization,
-  or makes it private (both ask for `--yes`), or adds and removes one person
-  by user ID (`--eligible` lists who can be added).
+- `access` shows who may use a connection. Its owner shares it with the organization
+  (asks for `--yes`), makes it private (asks for `--yes` when someone loses access),
+  or adds and removes one person by user ID (`--eligible` lists who can be added).
 - Deleting a connection, a table's column settings, and sources that sign in with a
   provider are in the Teler app.
 
@@ -1159,5 +1163,6 @@ not a complete secret detector.
 
 Supported candidates include CSV/TSV, Excel/ODS, JSON/JSONL/NDJSON, text/Markdown,
 PDF, DOCX, HTML/RTF, and PNG/JPEG/WebP; server support and quotas are authoritative.
-Archives are excluded in this first iteration. There is no deletion mirroring,
-downloading, or two-way conflict resolution.
+Archives are excluded in this first iteration. Deleting a local file changes nothing in
+Teler unless the folder uses `--mirror`. There is no downloading or two-way conflict
+resolution.
