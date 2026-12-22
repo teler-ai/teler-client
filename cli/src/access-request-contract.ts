@@ -43,6 +43,8 @@ export const accessRequestSchema = z
     createdAt: z.string(),
     decidedAt: z.string().nullable().optional(),
     decidedBy: personSchema.nullable().optional(),
+    /** `system` when nobody answered: they got access another way. */
+    decisionSource: z.string().optional(),
     declineReason: z.string().nullable().optional(),
     grantedCount: z.number().optional(),
   })

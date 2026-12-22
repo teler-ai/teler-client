@@ -174,9 +174,12 @@ describe('teler access-requests', () => {
     ])
   })
 
-  it('says a request was already answered instead of sending a give without items', async () => {
-    for (const status of ['given', 'declined']) {
-      const server = teler(() => ({ ...review({ status }), items: [] }))
+  it('says a request was already answered instead of sending a give', async () => {
+    for (const [status, items] of [
+      ['given', []],
+      ['declined', review().items],
+    ] as const) {
+      const server = teler(() => ({ ...review({ status }), items }))
       const result = await cli(['access-requests', 'give', requestId], server.fetch)
       expect([status, result.exitCode, result.stdout]).toEqual([status, 1, ''])
       expect(result.stderr).toContain('This request was already answered.')
@@ -185,7 +188,7 @@ describe('teler access-requests', () => {
   })
 
   it('claims no answer of yours when they got access another way first', async () => {
-    const settled = request({ status: 'given', decidedBy: null })
+    const settled = request({ status: 'given', decidedBy: null, decisionSource: 'system' })
     const server = teler(({ method }) => (method === 'GET' ? review() : settled))
     const declined = await cli(['access-requests', 'decline', requestId], server.fetch)
     expect([declined.exitCode, declined.stdout]).toEqual([1, ''])

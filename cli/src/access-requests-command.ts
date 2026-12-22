@@ -130,9 +130,9 @@ async function show(client: TelerApiClient, output: Output, id: string, organiza
 
 const decidedSchema = accessRequestSchema
 
-/** They got access another way first: Teler settles the request as given, with nobody's answer. */
+/** They got access another way first: Teler itself settled the request as given. */
 function settledItself(decided: AccessRequest): boolean {
-  return decided.status === 'given' && decided.decidedBy === null
+  return decided.status === 'given' && decided.decisionSource === 'system'
 }
 
 /** The command that lists who a chat is shared with; other kinds are managed in the app. */
@@ -154,7 +154,7 @@ async function give(
     client.json(`/api/access/requests/${id}/review?${query}`, accessReviewSchema),
     REFUSALS
   )
-  // An answered request lists no items, and Teler refuses a give without any as malformed.
+  // A given request lists no items, and Teler refuses a give without any as malformed.
   if (review.status !== 'pending')
     throw new CommandError('ALREADY_DECIDED', 'This request was already answered.')
   if (cliRoles(review).length === 0)
