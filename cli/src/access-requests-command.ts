@@ -130,6 +130,18 @@ async function show(client: TelerApiClient, output: Output, id: string, organiza
 
 const decidedSchema = accessRequestSchema
 
+/** They got access another way first: Teler settles the request as given, with nobody's answer. */
+function settledItself(decided: AccessRequest): boolean {
+  return decided.status === 'given' && decided.decidedBy === null
+}
+
+/** The command that lists who a chat is shared with; other kinds are managed in the app. */
+function sharesHint({ group }: AccessRequest): string | undefined {
+  return group.kind === 'chat'
+    ? `\`teler chat shares ${escapeHumanCell(group.id)}\` lists who it is shared with, and with what role.`
+    : undefined
+}
+
 async function give(
   client: TelerApiClient,
   output: Output,
@@ -142,6 +154,9 @@ async function give(
     client.json(`/api/access/requests/${id}/review?${query}`, accessReviewSchema),
     REFUSALS
   )
+  // An answered request lists no items, and Teler refuses a give without any as malformed.
+  if (review.status !== 'pending')
+    throw new CommandError('ALREADY_DECIDED', 'This request was already answered.')
   if (cliRoles(review).length === 0)
     throw new CommandError(
       'GIVE_IN_APP',
@@ -160,6 +175,15 @@ async function give(
     }),
     REFUSALS
   )
+  if (settledItself(decided)) {
+    if (output.json) return emitJson(output, decided)
+    output.write(
+      `${requesterName(decided)} already has access to ${asksFor(decided)}; this changed nothing.\n`
+    )
+    const hint = sharesHint(decided)
+    if (hint) output.write(`${hint}\n`)
+    return
+  }
   if (output.json) return emitJson(output, { ...decided, permission })
   output.write(
     `Gave ${requesterName(decided)} ${asksFor(decided)}: they can ${edit ? 'view and write in' : 'view'} it.\n`
@@ -181,6 +205,12 @@ async function decline(
     }),
     REFUSALS
   )
+  if (settledItself(decided))
+    throw new CommandError(
+      'ALREADY_HAS_ACCESS',
+      `Nothing was declined: ${requesterName(decided)} already has access to ${asksFor(decided)}.`,
+      sharesHint(decided)
+    )
   if (output.json) return emitJson(output, decided)
   output.write(`Declined ${requesterName(decided)}'s request for ${asksFor(decided)}.\n`)
 }

@@ -251,7 +251,9 @@ When a colleague asks for something of yours (a chat they can't open, a connecti
 or Files), `teler notifications` names the request ID. Only the person who can give it answers
 a request. The CLI gives a chat, as `teler chat share` does, and declines any request; tables and
 Files are given on Home in the Teler app, where you pick what to give. Asking for access is done
-in the app. This needs a server that offers access requests to the CLI; an older one refuses them.
+in the app. When they got access another way before your answer, the command says so, and `decline`
+fails because nothing was declined. This needs a server that offers access requests to the CLI; an
+older one refuses them.
 
 ## Teler Files
 

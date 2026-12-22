@@ -174,6 +174,36 @@ describe('teler access-requests', () => {
     ])
   })
 
+  it('says a request was already answered instead of sending a give without items', async () => {
+    for (const status of ['given', 'declined']) {
+      const server = teler(() => ({ ...review({ status }), items: [] }))
+      const result = await cli(['access-requests', 'give', requestId], server.fetch)
+      expect([status, result.exitCode, result.stdout]).toEqual([status, 1, ''])
+      expect(result.stderr).toContain('This request was already answered.')
+      expect(server.sent.map((s) => s.method)).toEqual(['GET'])
+    }
+  })
+
+  it('claims no answer of yours when they got access another way first', async () => {
+    const settled = request({ status: 'given', decidedBy: null })
+    const server = teler(({ method }) => (method === 'GET' ? review() : settled))
+    const declined = await cli(['access-requests', 'decline', requestId], server.fetch)
+    expect([declined.exitCode, declined.stdout]).toEqual([1, ''])
+    expect(declined.stderr).toContain(
+      'Nothing was declined: Ana already has access to the chat "Q3 sales".'
+    )
+
+    const given = await cli(['access-requests', 'give', requestId, '--edit'], server.fetch)
+    expect([given.exitCode, given.stdout]).toEqual([
+      0,
+      'Ana already has access to the chat "Q3 sales"; this changed nothing.\n' +
+        `\`teler chat shares ${chatId}\` lists who it is shared with, and with what role.\n`,
+    ])
+    const json = await cli(['access-requests', 'give', requestId, '--edit', '--json'], server.fetch)
+    expect(JSON.parse(json.stdout)).toMatchObject({ status: 'given' })
+    expect(JSON.parse(json.stdout)).not.toHaveProperty('permission')
+  })
+
   it('refuses a malformed ID, a bad reason or both roles before asking Teler', async () => {
     const server = teler(() => review())
     for (const argv of [
