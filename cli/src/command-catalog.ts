@@ -6,6 +6,9 @@ import {
   listProjectsInputJsonSchema,
 } from './data-contract'
 import { RESOURCE_COMMANDS } from './command-catalog-resources'
+import { AGENT_SETUP_COMMANDS } from './command-catalog-agent-setup'
+import { CONNECTOR_COMMANDS } from './command-catalog-connectors'
+import { HOUSEKEEPING_COMMANDS, UPKEEP_COMMANDS } from './command-catalog-housekeeping'
 import { CODE_FILE_COMMANDS } from './command-catalog-code'
 import { LINK_COMMANDS } from './command-catalog-link'
 import { command, type CliCommand } from './command-entry'
@@ -73,9 +76,12 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'project.list',
-    'project list [--org <id>] [--json]',
-    'List the projects visible to you in the organization.',
-    { inputSchema: listProjectsInputJsonSchema, flags: { organizationId: '--org' } }
+    'project list [--archived] [--org <id>] [--json]',
+    'List the projects visible to you in the organization, or with --archived the archived ones you can restore.',
+    {
+      inputSchema: listProjectsInputJsonSchema,
+      flags: { organizationId: '--org', archived: '--archived' },
+    }
   ),
   command(
     'project.create',
@@ -229,6 +235,56 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     'Report each chat turn, Agent run or notification as it starts or ends.'
   ),
   command(
+    'members',
+    'members [list] [--org <id>] [--json]',
+    "List an organization's members: ID, role, name and email."
+  ),
+  command(
+    'members.invitations',
+    'members invitations [--org <id>] [--json]',
+    "List an organization's pending invitations."
+  ),
+  command(
+    'members.invite',
+    'members invite <email> [--org <id>] [--json]',
+    "Invite a colleague on the organization's own email domains as a member. Anyone else, an admin role, invite links, role changes and removals are done in the Teler app."
+  ),
+  command(
+    'members.cancel-invite',
+    'members cancel-invite <invitation-id> [--json]',
+    'Cancel a pending invitation.'
+  ),
+  command(
+    'asks',
+    'asks [--chat <chat-id-or-url>] [--org <id>] [--json]',
+    "List what waits for your answer and where to give it in the Teler app: one chat's asks with --chat, otherwise the spend and schedule approvals waiting outside chats. The CLI never answers an ask."
+  ),
+  command(
+    'asks.show',
+    'asks show <ask-id> [--org <id>] [--json]',
+    'Show one ask and where to answer it in the Teler app.'
+  ),
+  command(
+    'access-requests',
+    'access-requests [list] [--org <id>] [--json]',
+    'List the access requests waiting for your answer (a colleague asking for a chat, tables or Files of yours) and your own.'
+  ),
+  command(
+    'access-requests.show',
+    'access-requests show <request-id> [--org <id>] [--json]',
+    'Show one access request: who asks, for what and why, and how you can answer it.'
+  ),
+  command(
+    'access-requests.give',
+    'access-requests give <request-id> [--view|--edit] [--org <id>] [--json]',
+    'Give a colleague the chat they asked for: they can view it, or also write in it with --edit. Tables and Files are given in the Teler app.'
+  ),
+  command(
+    'access-requests.decline',
+    'access-requests decline <request-id> [--reason not-needed|sensitive|ask-for-summary|not-now] [--org <id>] [--json]',
+    'Decline an access request; the colleague sees the reason you pick.'
+  ),
+  command(
     'notifications',
     'notifications [--org <id>] [--all] [--limit <count>] [--json]',
     "List an organization's unread notifications, or all of them with --all."
@@ -332,5 +388,9 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   ...LINK_COMMANDS,
   ...RESOURCE_COMMANDS,
+  ...AGENT_SETUP_COMMANDS,
+  ...CONNECTOR_COMMANDS,
+  ...HOUSEKEEPING_COMMANDS,
+  ...UPKEEP_COMMANDS,
   ...CODE_FILE_COMMANDS,
 ]

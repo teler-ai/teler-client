@@ -55,6 +55,10 @@ export const describeDataTableInputSchema = z.strictObject({
 
 export const listProjectsInputSchema = z.strictObject({
   organizationId: dataOrganizationIdSchema.optional(),
+  archived: z
+    .boolean()
+    .optional()
+    .describe('List the archived projects you can restore instead of the ones in use.'),
 })
 
 export const createProjectInputSchema = z.strictObject({

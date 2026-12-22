@@ -31,7 +31,7 @@ interface OrganizationOption {
 }
 
 /** A time the server gave, to the minute, in UTC. */
-function minute(value: string): string {
+export function minute(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`

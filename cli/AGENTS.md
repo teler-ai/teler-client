@@ -57,7 +57,16 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   user-folder copies an older setup wrote before the next command, once per version (a
   marker in the state folder), silently; it keeps changed copies and hints once on a
   terminal without `--json`. Project copies are not recorded. `TELER_NO_SKILL_SYNC` turns it off.
-- Data and runs: `project list|create`, `data list|describe|query`, `run python|get|wait|cancel`,
+- Members: `members [list]|invitations|invite|cancel-invite` (`src/members-command.ts`) call
+  Better Auth's organization routes; the server lets a CLI token invite only a member on the
+  organization's own email domains, and a refused invite names the app's Members page.
+- Connections: `connector list|show|create|test|schemas|discover|select|deselect|redetect|tables|sync|update|access`
+  (`src/connector-command.ts`, `connector-create.ts`, `connector-selection.ts`,
+  `connector-access.ts`). A secret is read only from a private file or standard input
+  (`src/connector-secret.ts`), never from argv, and is never printed. Teler saves a table
+  selection whole, so `select` sends back the tables already chosen with their stored sync
+  settings. Deleting a connection stays in the app.
+- Data and runs: `data list|describe|query`, `run python|get|wait|cancel`,
   `artifact create|get|source`.
 - Files: `files list|read|search|write|mkdir|move|copy|delete|restore|trash` (`delete` moves
   one File to the trash with `--yes`, never permanently and never a folder); code Files:
@@ -74,18 +83,46 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   already did stays recorded (the rate limit, a trash's count toward the hourly hold), and a
   `sync --once` run that loses the lease fails with `SYNC_WORKER_TOOK_OVER`.
 - Chats: `send`, `steer`, `task watch`, `approval respond`,
-  `chat list|show|artifacts|seen|delete`.
+  `chat list|show|artifacts|seen|archive|unarchive|delete` and, for a chat's owner,
+  `chat stop|rename|move|shares|share|unshare|search` (`src/chat-housekeeping-command.ts`;
+  `stop` finds the running reply in the attention route).
+- Projects: `project list|create`, and their upkeep `project edit|archive|restore|files|
+connectors|add-file|remove-file|add-folder|add-connector|remove-connector`
+  (`src/project-housekeeping-command.ts`). A refusal a command knows is worded by the CLI
+  (`src/refusal-words.ts`), since the client drops the server's text. Deleting or promoting a
+  project stays in the app.
 - Attention: `status`, `watch` (events as NDJSON with `--json`), `chat seen`,
   `agent runs`, `notifications`; all read the public attention and inbox routes.
   `@teler-ai/cli/attention` exports the schema, the reader, the tracker and the watch loop.
+- Access requests: `access-requests [list]|show|give|decline` (`src/access-requests-command.ts`)
+  read `/api/access/activity` and one request's review, and answer it. The CLI gives only a chat
+  (Viewer, or Editor with `--edit`) and declines any request; tables and Files are given in the
+  app. `teler notifications` prints the request ID of an access notice.
+- Small upkeep (`src/upkeep-command.ts`): `notifications read|read-all`, `skill submit|disable|
+enable` (`--everyone` needs `--yes`; the personal and the organization-wide switch-off are separate, so the success line
+  says what was changed, not that the entry is now used). `dashboard duplicate|update-widget|remove-widget` are
+  entries of `DASHBOARD_ACTIONS` in `src/resource-actions.ts`. Deciding a Knowledge review stays
+  in the app.
 - Dashboards and posts: `dashboard …` and `post …` (list, get, create, update,
   delete, move, visibility, sharing, public links, templates, comments, export);
   `src/resource-actions.ts` holds the actions beyond the basic ones. Dashboard
   refresh settings are `manual`, `on_change` or an interval; the server enforces
   plan minimums and explains refusals in a `hint`.
 - Teler Agents and schedules: `agent list|get|create|update|delete`, the owner's
-  `agent run|spend-cap|allow-and-rerun|apply-skipped` (`src/agent-owner-command.ts`; `run` needs
-  `--idempotency-key`, raising a spend cap needs `--yes`),
+  `agent run|spend-cap|allow-and-rerun|apply-skipped` (`src/agent-owner-command.ts`; `run` makes
+  an idempotency key when none is given and names it when the answer may be lost, raising a spend
+  cap needs `--yes`), `agent run-show|run-cancel|run-post|delivery` (`src/agent-run-follow.ts`;
+  `run --wait` and `run-show --wait` follow a run to its end and print one receipt, one JSON
+  document with `--json`), the read-only `asks [show]` (`src/asks-command.ts`; an ask is answered
+  in the app, never by the CLI), the Agent page's settings
+  (`src/agent-config-command.ts`: `agent enable`, `disable`, `run-cap`, `versions`,
+  `restore-version`, and the read-only `approvals` and `sends`; a run-cap change and enabling
+  for everyone need `--yes`) and `agent tests` (`src/agent-tests-command.ts`: show, `add-run`,
+  `run` and `limit`, the last two with `--yes`; making a waiting version live or discarding it
+  stays in the app), and the deleted-Agent commands
+  `agent archived|restore|delete-permanently` (`src/agent-archive-command.ts`; `delete-permanently`
+  only previews until `--confirm <fingerprint>`, which it sends as given and never re-reads, so
+  the deletion binds to the preview the person saw; each takes `--project <id|slug>`),
   `schedule create|approve|list|update|pause|resume|history|delete`. The list reads
   `alert_opened` starts and leaves out a start kind it does not know; `update|pause|resume|approve`
   report one instead of failing. A File that alerts keeps its rule: `--output` needs `--alert-rule`.

@@ -24,8 +24,11 @@ async function resolveOrganization(client: TelerApiClient, option: string | unde
   )
 }
 
-async function fetchProjects(client: TelerApiClient, organizationId: string) {
-  const search = new URLSearchParams({ organizationId })
+async function fetchProjects(client: TelerApiClient, organizationId: string, archived = false) {
+  const search = new URLSearchParams({
+    organizationId,
+    ...(archived ? { status: 'archived' } : {}),
+  })
   return await client.json(`/api/projects?${search}`, projectListResponseSchema)
 }
 
@@ -39,25 +42,29 @@ export async function listProjects(
   output: Output
 ): Promise<void> {
   const organizationOption = takeOption(args, '--org')
+  const archived = takeFlag(args, '--archived')
   assertNoFlags(args)
   if (args.length !== 0) {
-    throw new UsageError('Usage: teler project list [--org <id>]')
+    throw new UsageError('Usage: teler project list [--archived] [--org <id>]')
   }
   const input = parseControlInput(
     listProjectsInputSchema,
-    { organizationId: organizationOption },
+    { organizationId: organizationOption, ...(archived ? { archived } : {}) },
     'project list options'
   )
   const result = await fetchProjects(
     client,
-    await resolveOrganization(client, input.organizationId)
+    await resolveOrganization(client, input.organizationId),
+    input.archived
   )
 
   if (output.json) {
     emitJson(output, result)
     return
   }
-  if (result.projects.length === 0) return output.write('No projects found.\n')
+  if (result.projects.length === 0) {
+    return output.write(archived ? 'No archived projects.\n' : 'No projects found.\n')
+  }
   for (const project of result.projects) writeProjectLine(output, project)
 }
 

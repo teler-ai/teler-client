@@ -1,0 +1,139 @@
+import { command, type CliCommand } from './command-entry'
+
+/** The upkeep of chats and projects, as their owner does it in the app, for `teler schema`. */
+export const HOUSEKEEPING_COMMANDS: readonly CliCommand[] = [
+  command(
+    'chat.stop',
+    'chat stop <chat-id-or-url> [<task-id>] [--json]',
+    'Stop the reply running in a chat, as Stop does in the app. Without a task ID it stops the reply of yours that teler status shows running in a chat of your own; name the task ID in a chat shared with you.'
+  ),
+  command(
+    'chat.rename',
+    'chat rename <chat-id-or-url> <title> [--json]',
+    'Give one of your own chats a new title.'
+  ),
+  command(
+    'chat.unarchive',
+    'chat unarchive <chat-id-or-url> [--json]',
+    'Bring an archived chat of yours back into chat lists.'
+  ),
+  command(
+    'chat.move',
+    'chat move <chat-id-or-url> --project <id|slug> [--org <id>] [--json]',
+    'Move one of your own chats to another project of its organization. A slug is looked up in --org, or in your active organization.'
+  ),
+  command(
+    'chat.shares',
+    'chat shares <chat-id-or-url> [--json]',
+    'List who a chat is shared with: user ID, what they can do, email and name.'
+  ),
+  command(
+    'chat.share',
+    'chat share <chat-id-or-url> <email> [--view] [--json]',
+    'Share one of your own chats with a member of its organization, by their email address. They can read and write in it; --view lets them only read.'
+  ),
+  command(
+    'chat.unshare',
+    'chat unshare <chat-id-or-url> <user-id> [--json]',
+    'Stop sharing a chat with one person; chat shares lists their user IDs.'
+  ),
+  command(
+    'chat.search',
+    'chat search <text> [--project <id|slug>] [--limit <count>] [--offset <count>] [--org <id>] [--json]',
+    'Find the chats you can see in an organization (yours, and those shared with you or with everyone) whose title contains the text, up to 50 at a time. Archived chats are left out.'
+  ),
+  command(
+    'project.edit',
+    'project edit <id|slug> [--name <name>] [--description <text>] [--org <id>] [--json]',
+    'Rename a project or change its description: your own project, or as an owner or admin one shared with the organization.'
+  ),
+  command(
+    'project.archive',
+    'project archive <id|slug> [--org <id>] [--json]',
+    'Archive a project: it leaves the project list and keeps its chats and Files. project restore brings it back; deleting one for good is done in the Teler app.'
+  ),
+  command(
+    'project.restore',
+    'project restore <project-id> [--org <id>] [--json]',
+    'Bring an archived project back, by its ID; project list --archived shows the archived ones.'
+  ),
+  command(
+    'project.files',
+    'project files <id|slug> [--limit <count>] [--org <id>] [--json]',
+    'List the Files and folders in a project: ID, type and path.'
+  ),
+  command(
+    'project.connectors',
+    'project connectors <id|slug> [--limit <count>] [--org <id>] [--json]',
+    'List the data connections in a project: ID, type, status and name.'
+  ),
+  command(
+    'project.add-file',
+    'project add-file <id|slug> <file-id> [--org <id>] [--json]',
+    'Put a File or folder you can see in a project, by its ID, so chats and Agents there can read it.'
+  ),
+  command(
+    'project.remove-file',
+    'project remove-file <id|slug> <file-id> [--org <id>] [--json]',
+    'Take a File or folder out of a project. The File itself is kept.'
+  ),
+  command(
+    'project.add-folder',
+    'project add-folder <id|slug> <folder-path> [--personal] [--org <id>] [--json]',
+    "Put a folder in a project by its path in the organization's Files, or in your own Files with --personal."
+  ),
+  command(
+    'project.add-connector',
+    'project add-connector <id|slug> <connector-id> [--org <id>] [--json]',
+    'Put a data connection you can use in a project, so chats and Agents there can read its tables.'
+  ),
+  command(
+    'project.remove-connector',
+    'project remove-connector <id|slug> <connector-id> [--org <id>] [--json]',
+    'Take a data connection out of a project. The connection itself is kept.'
+  ),
+]
+
+/** Small upkeep: the inbox, Knowledge and a dashboard's copy and widgets. */
+export const UPKEEP_COMMANDS: readonly CliCommand[] = [
+  command(
+    'notifications.read',
+    'notifications read <notification-id> [--org <id>] [--json]',
+    'Mark one of your notifications read; teler notifications lists them with their IDs.'
+  ),
+  command(
+    'notifications.read-all',
+    'notifications read-all [--org <id>] [--json]',
+    'Mark all your notifications in an organization read.'
+  ),
+  command(
+    'skill.submit',
+    'skill submit <skill-id> [--json]',
+    'Send a personal Knowledge entry of yours to the organization for review. An owner or admin approves it in the Teler app; your own entry stays as it is.'
+  ),
+  command(
+    'skill.disable',
+    'skill disable <skill-id> [--everyone --yes] [--json]',
+    'Turn a Knowledge entry off for yourself, so Teler stops using it in your work; as an owner or admin, --everyone --yes turns it off for the whole organization.'
+  ),
+  command(
+    'skill.enable',
+    'skill enable <skill-id> [--everyone --yes] [--json]',
+    'Remove your own switch-off of a Knowledge entry, or with --everyone --yes the organization-wide one. The two are separate: an entry is used only when neither is set.'
+  ),
+  command(
+    'dashboard.duplicate',
+    'dashboard duplicate <id> [--name <name>] [--org <id>] [--json]',
+    'Copy a dashboard you can read into a new one you own, with its widgets and filters. An analysis a widget runs is copied as a draft that needs its own approval.'
+  ),
+  command(
+    'dashboard.update-widget',
+    'dashboard update-widget <id> <widget-id> --file <json-file> [--org <id>] [--json]',
+    'Change one widget of a dashboard from a JSON file with any of its position, config and sortOrder, as dashboard get shows them.'
+  ),
+  command(
+    'dashboard.remove-widget',
+    'dashboard remove-widget <id> <widget-id> --yes [--org <id>] [--json]',
+    'Remove one widget from a dashboard; the chart or table it showed is kept.'
+  ),
+]

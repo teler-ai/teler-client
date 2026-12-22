@@ -7,22 +7,22 @@ for typed commands, its input schema.
 
 ## What it can do
 
-| Area                             | Commands                                                                                                                                                            | Section                                                                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Sign-in, updates, discovery      | `auth login\|status\|logout`, `org list`, `update`, `--version`, `schema`                                                                                           | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
-| Coding agents                    | `agent setup`                                                                                                                                                       | [Coding agents](#coding-agents)                                                                            |
-| Data and SQL                     | `project list\|create`, `data list\|describe\|query`                                                                                                                | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
-| Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                     | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
-| Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                        | [Teler Files](#teler-files)                                                                                |
-| Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                           | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
-| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|artifacts\|seen\|archive\|delete`                                                              | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
-| What runs and waits for you      | `status`, `watch`, `notifications`, `agent runs`                                                                                                                    | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
-| Dashboards                       | `dashboard list\|get\|create\|add-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                                              | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
-| Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                            | [Posts and sharing](#posts-and-sharing)                                                                    |
-| Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
-| Code Files and File schedules    | `files save-code\|run\|result\|runs\|output`, `schedule file create\|show\|quote\|approve\|pause\|resume\|re-pin\|runs\|latest\|delete`                             | [Code Files and File schedules](#code-files-and-file-schedules)                                            |
-| Personal knowledge               | `skill list\|get\|create\|update\|delete\|pull`, `memory list\|get\|create\|update\|delete`                                                                         | [Personal Knowledge](#personal-knowledge)                                                                  |
-| Agent Access                     | `agent-access show\|set`                                                                                                                                            | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
+| Area                             | Commands                                                                                                                                                                                                   | Section                                                                                                    |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Sign-in, updates, discovery      | `auth login\|status\|logout`, `org list`, `members`, `update`, `--version`, `schema`                                                                                                                       | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
+| Coding agents                    | `agent setup`                                                                                                                                                                                              | [Coding agents](#coding-agents)                                                                            |
+| Data and SQL                     | `project list\|create\|edit\|archive\|…`, `data list\|describe\|query`, `connector list\|show\|create\|…`                                                                                                  | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
+| Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                                                            | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
+| Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                                                               | [Teler Files](#teler-files)                                                                                |
+| Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                                                                  | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
+| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|search\|stop\|rename\|move\|share\|…`                                                                                                 | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
+| What runs and waits for you      | `status`, `watch`, `notifications [read\|read-all]`, `agent runs`, `access-requests [show\|give\|decline]`                                                                                                 | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
+| Dashboards                       | `dashboard list\|get\|create\|duplicate\|add-widget\|update-widget\|remove-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                                            | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
+| Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                                                                   | [Posts and sharing](#posts-and-sharing)                                                                    |
+| Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|archived\|restore\|delete-permanently\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
+| Code Files and File schedules    | `files save-code\|run\|result\|runs\|output`, `schedule file create\|show\|quote\|approve\|pause\|resume\|re-pin\|runs\|latest\|delete`                                                                    | [Code Files and File schedules](#code-files-and-file-schedules)                                            |
+| Personal knowledge               | `skill list\|get\|create\|update\|delete\|submit\|disable\|enable\|pull`, `memory list\|get\|create\|update\|delete`                                                                                       | [Personal Knowledge](#personal-knowledge)                                                                  |
+| Agent Access                     | `agent-access show\|set`                                                                                                                                                                                   | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
 
 ## Install and update
 
@@ -89,6 +89,20 @@ the active one with `*`; `--json` gives `{ "organizations": [...],
 "activeOrganizationId": ... }`. Both need a server that returns the organizations:
 with an older one `auth status` is unchanged and `org list` fails with
 `ORGANIZATIONS_UNSUPPORTED`.
+
+```sh
+teler members --json                     # members: ID, role, name and email
+teler members invitations --json         # pending invitations
+teler members invite alex@example.com    # invite a colleague as a member
+teler members cancel-invite <invitation-id>
+```
+
+`members invite` invites only an address on the organization's own email domains
+(those of its members' verified emails, public providers such as gmail.com left
+out) and only as a member. Anyone else, an admin role, invite links, role
+changes and removing a member are done on the Members page of the Teler app;
+a refused invite names that page. Inviting and cancelling need an owner or
+admin, as in the app.
 
 Agent Access is your policy for what agents may do on your behalf without asking,
 such as changing tables or files. `teler agent-access show --json` reads it,
@@ -212,6 +226,8 @@ teler watch --json --timeout 600            # NDJSON: a `status` record, then `c
 teler chat seen <chat-id>                   # the finished turn no longer waits for you
 teler agent runs --org <org-id> --active    # the member's Agent runs (`--agent <id>` filters)
 teler notifications --org <org-id> [--all]  # the unread notifications of one organization
+teler notifications read <notification-id>  # mark one read
+teler notifications read-all                # mark all of an organization's read
 ```
 
 `status` and `watch` read `GET /api/attention`, one cheap owner-scoped read. `watch` reads every
@@ -221,6 +237,21 @@ and ends between two reads is still reported; nothing is reported twice. `send -
 A turn that stopped to ask for your approval shows the state `awaiting_approval` instead of
 `completed` (`awaitingApproval: true` in JSON) until you answer it or the approval expires.
 A server without this read answers 404: update it first.
+
+### Access requests
+
+```sh
+teler access-requests --org <org-id>                    # waiting for your answer, and your own
+teler access-requests show <request-id>                 # who asks, for what and why, and how to answer
+teler access-requests give <request-id> [--edit]        # a chat: they can view it, or also write with --edit
+teler access-requests decline <request-id> [--reason not-needed|sensitive|ask-for-summary|not-now]
+```
+
+When a colleague asks for something of yours (a chat they can't open, a connection's tables
+or Files), `teler notifications` names the request ID. Only the person who can give it answers
+a request. The CLI gives a chat, as `teler chat share` does, and declines any request; tables and
+Files are given on Home in the Teler app, where you pick what to give. Asking for access is done
+in the app. This needs a server that offers access requests to the CLI; an older one refuses them.
 
 ## Teler Files
 
@@ -282,25 +313,73 @@ teler agent delete <agent-id> --yes --json
 Schedule an Agent with `teler schedule create` (below).
 
 ```sh
-teler agent run <agent-id> --idempotency-key <key> --prompt "Only last week" --json
+teler agent run <agent-id> --prompt "Only last week" --wait --json
+teler agent run-show <run-id> [--wait [--timeout <seconds>]] --json
+teler agent run-cancel <run-id>
+teler agent run-post <run-id>
+teler agent delivery <agent-id> [--retry] --org <org-id>
+teler asks [--chat <chat-id>] --org <org-id>
 teler agent spend-cap <agent-id> --monthly-credits 50 --yes --json
+teler agent enable|disable <agent-id> [--org-wide] --json
+teler agent run-cap <agent-id> [--monthly-credits <n> --yes | --suggested --yes] --json
+teler agent versions <agent-id> [--before <revision>] --json
+teler agent restore-version <agent-id> <revision> --json
+teler agent tests <agent-id> --json
+teler agent tests add-run|run|limit <agent-id> ... --json
+teler agent approvals|sends <agent-id> --json
 teler agent runs --agent <agent-id> --json
 teler agent allow-and-rerun <run-id> --json
 teler agent apply-skipped <run-id> <n> --json
+teler agent archived --json
+teler agent restore <agent-id> --json
+teler agent delete-permanently <agent-id> --json
+teler agent delete-permanently <agent-id> --confirm <fingerprint> --json
 ```
 
 `agent run` starts an Agent now, as Run now in the app does, and costs credits
-the same way. It needs `--idempotency-key <key>` (16 to 128 characters): the
-same key sent again starts nothing new, so retry a lost answer with the same
-key. It takes `--project <id|slug>`, the project the run works in (without it, the
+the same way. `--idempotency-key <key>` (16 to 128 characters) makes a retry
+safe: the same key sent again starts nothing new. Without one the CLI makes a
+key and, when the answer may have been lost, names it so the retry reuses it; a
+script that retries on its own should pass its own key. `--wait` follows the run
+to its end and prints its receipt (one JSON document with `--json`, the generated
+key included); a run that waits for someone's approval says where to give it in
+the app. `run-show`, `run-cancel` and `run-post` read, stop and post a run;
+`delivery` shows how the Agent's result emails fared and `--retry` sends failed
+ones again. `teler asks` lists the approvals that wait for you, with the app link
+where you answer each: the CLI never answers one. It takes `--project <id|slug>`, the project the run works in (without it, the
 run sees no project's tables), and `--approve <capability,...>` for what the
 Agent asks for. After it reads data, a run started this way skips anything that
 would need someone's approval, saving a File or table included, because what it
 read could steer it. After a read, only the Agent's scheduled runs may still
 create or update Files and tables, as approved for the schedule.
+`agent enable` and `agent disable` turn an Agent on or off for you, or with
+`--org-wide` for everyone (admins; enabling for everyone also needs `--yes`). A
+starter schedule an Agent proposes is accepted in the app. `agent run-cap`
+reads the most credits the Agent's runs may use a month, sets it with
+`--monthly-credits <n> --yes`, or goes back to Teler's suggested cap with
+`--suggested --yes`. `agent versions` lists its recorded versions (`--before`
+pages back) and `agent restore-version` makes one the definition again (with
+tests, as a version that waits for them). `agent tests` shows the Agent's Tests;
+`tests add-run` adds a finished run as an example, `tests run --yes` runs a round
+(it costs credits; `--waiting` tests the waiting version) and `tests limit
+--credits <n> --yes` caps a round. Making a waiting version live or discarding it
+stays in the app. `agent approvals` and `agent sends` show its approvals and
+where it posts and emails; changing them stays in the app.
 `agent spend-cap` reads, or with `--monthly-credits <n> --yes` or `--none` sets,
 how many credits a month of File schedule spend your personal Agent may approve
 for you.
+
+`agent archived` lists the deleted Agents you can still restore, newest first, with
+when each can be restored until (or `deleting`). `agent restore <agent-id>` brings
+one back; its schedules stay paused, so resume them in the app. `agent
+delete-permanently <agent-id>` only previews: what it would delete (run chats,
+files, dashboards, schedules), what it keeps because it is used elsewhere, what
+blocks it, and a fingerprint of that preview. Run it again with `--confirm
+<fingerprint>` to delete the Agent for good; this cannot be undone, and it
+refuses if the Agent changed since the preview. All three take `--project
+<id|slug>` for an Agent in a managed project; `archived` also takes `--org <id>`, and
+the others take it only to look up a `--project` slug (without one, it is refused). They need a server
+that allows these routes for CLI sign-ins; older servers answer 403 Forbidden.
 
 A scheduled run that needed something it asks for first, with nobody there,
 skips it and goes on. `agent runs --json` lists those in each run's
@@ -319,9 +398,14 @@ a server supporting the `organizationId` query on memory endpoints.
 
 The `skill` commands manage Knowledge entries: how to do a kind of task. `skill create`
 creates personal Knowledge entries (`--scope personal`). Organization Knowledge
-entries require a reviewed copy: create a personal entry, then submit it for
-review from Knowledge in the Teler app. Existing organization entries remain
-available to the read and update commands according to the member's permissions.
+entries require a reviewed copy: create a personal entry, then send it for review
+with `teler skill submit <skill-id>`; an owner or admin approves it in the Teler app.
+Existing organization entries remain available to the read and update commands
+according to the member's permissions. `teler skill disable <skill-id>` stops Teler
+from using an entry in your own work and `skill enable` brings it back; an owner or
+admin adds `--everyone --yes` to do the same for the whole organization. The two
+switches are separate and an entry is used only when neither is off: `skill enable`
+removes your own switch-off, not one an admin set for everyone, and the other way round.
 
 ### Project Knowledge
 
@@ -385,6 +469,26 @@ teler run cancel <run-id> --json
 same name and scope when one exists instead of creating a duplicate; with `--json` the
 result is `{ "project": {...}, "created": false }` (`true` when it created one).
 
+A project's upkeep. Editing or archiving a project shared with the organization takes an
+owner or admin; any member who sees a project can list it and put in it what they can see:
+
+```sh
+teler project edit <id|slug> --name "Finance" --description "Monthly close"
+teler project archive <id|slug>            # hidden; its chats and Files are kept
+teler project list --archived              # the archived ones, with their IDs
+teler project restore <project-id>
+teler project files <id|slug>              # the Files and folders in it
+teler project connectors <id|slug>         # the data connections in it
+teler project add-file <id|slug> <file-id>
+teler project add-folder <id|slug> sales/2026
+teler project add-connector <id|slug> <connector-id>
+teler project remove-file <id|slug> <file-id>            # the File itself is kept
+teler project remove-connector <id|slug> <connector-id>  # so is the connection
+```
+
+Deleting a project for good, and sharing a personal one with the organization, are done
+in the Teler app.
+
 SQL and Python execute directly in a fresh sandbox, using the current member's
 project data access. Each task needs an explicit credit maximum (greater than
 zero, at most 100) and a stable 16–128 character idempotency key. Preflight checks
@@ -410,8 +514,23 @@ without `--all` it filters the page it read, and the next page is still named. U
 chat in the same project; otherwise each run creates a private analysis chat.
 Delete chats you no longer need with `teler chat delete <chat-id> --yes`; deletion
 is permanent and cannot be undone. `teler chat archive <chat-id>` instead takes a chat
-out of chat lists and keeps it: `chat show` still opens it. The CLI cannot unarchive a
-chat yet.
+out of chat lists and keeps it: `chat show` still opens it and `teler chat unarchive
+<chat-id>` brings it back.
+
+The rest of a chat's upkeep is there too, for the chat's owner:
+
+```sh
+teler chat search "sales" --json                     # your chats by title
+teler chat stop <chat-id>                            # stop the reply running there
+teler chat rename <chat-id> "Q3 sales by region"
+teler chat move <chat-id> --project <id|slug>
+teler chat share <chat-id> ana@acme.example --view   # a member of the chat's organization
+teler chat shares <chat-id>                          # who it is shared with
+teler chat unshare <chat-id> <user-id>
+```
+
+Without `--view` the colleague can also write in the chat. Copying or continuing a chat
+is done in the Teler app.
 
 Python can use Teler's chart helpers and read the project's data through DuckDB:
 
@@ -425,6 +544,40 @@ print(df.head())
 
 `get_connection()` is for reading. `teler.execute(sql)` only runs `INSERT`,
 `UPDATE` or `DELETE` on an organization table. Runs cannot reach the web.
+
+### Data connections
+
+`teler connector` manages the connections on the Data page: databases (PostgreSQL,
+MySQL, SQL Server) and Holded.
+
+```sh
+teler connector list --json
+teler connector create --type postgres --name Warehouse --host db.example.com \
+  --database sales --username reader --password-file ~/.secrets/warehouse
+teler connector schemas <connector-id> --set public,crm   # PostgreSQL and SQL Server
+teler connector discover <connector-id>                   # the tables it can sync
+teler connector select <connector-id> public.orders public.customers   # adds to the selection
+teler connector sync <connector-id>
+teler connector show <connector-id>                       # status, last sync, tables
+teler connector access <connector-id> --scope org --yes   # share with the organization
+```
+
+- A secret (`--password-file`, `--connection-string-file`, `--api-key-file`) is read
+  from a file only you can read (`chmod 600`), or from standard input with `-`. It is
+  never a command-line value.
+- `create` checks the credentials before it saves; `--check-only` checks and saves
+  nothing. A new connection is only yours unless you pass `--share-with-org`.
+- `select` adds tables and keeps the ones already chosen with their sync settings; a new
+  table gets the sync mode `discover` shows. `deselect <id> <table>... --yes` takes tables
+  out, which deletes the rows Teler synced for them.
+- `update` renames a connection, changes how often it syncs, or pauses and resumes it;
+  `test` checks that it still reaches its source; `redetect` re-reads the chosen
+  tables from the source.
+- `access` shows who may use a connection. Its owner shares it with the organization,
+  or makes it private (both ask for `--yes`), or adds and removes one person
+  by user ID (`--eligible` lists who can be added).
+- Deleting a connection, a table's column settings, and sources that sign in with a
+  provider are in the Teler app.
 
 ### Capabilities and approval
 
@@ -556,8 +709,16 @@ teler dashboard add-widget <dashboard-id> --schedule <schedule-id> --slot result
 teler dashboard update <dashboard-id> --refresh-interval on_change --json
 teler dashboard list --org <org-id> --limit 20 --json   # next page: --cursor <nextCursor>
 teler dashboard get <dashboard-id> --org <org-id> --json
+teler dashboard duplicate <dashboard-id> --name "Board review" --json   # a copy you own
+teler dashboard update-widget <dashboard-id> <widget-id> --file widget.json --json
+teler dashboard remove-widget <dashboard-id> <widget-id> --yes --json
 teler dashboard archive <dashboard-id> --yes --json
 ```
+
+`update-widget` reads a JSON object with any of the widget's `position`, `config` and
+`sortOrder`, as `dashboard get` shows them. Removing a widget keeps the chart or table it
+showed. A copy carries the widgets and filters; an analysis a widget runs is copied as a
+draft, so it needs its own approval before it runs in the copy.
 
 A widget added with `--schedule` follows a scheduled code File: each successful run of the
 schedule, or its owner's Run now, redraws its chart. Only the schedule's owner can add one, to

@@ -80,6 +80,7 @@ const notificationsSchema = z.object({
         title: z.string(),
         body: z.string().nullable(),
         agentLabel: z.string().nullable().optional(),
+        accessRequestId: z.string().nullable().optional(),
         read: z.boolean(),
         createdAt: z.string(),
       })
