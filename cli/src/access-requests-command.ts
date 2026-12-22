@@ -130,16 +130,25 @@ async function show(client: TelerApiClient, output: Output, id: string, organiza
 
 const decidedSchema = accessRequestSchema
 
-/** They got access another way first: Teler itself settled the request as given. */
-function settledItself(decided: AccessRequest): boolean {
-  return decided.status === 'given' && decided.decisionSource === 'system'
+/** They got access another way: Teler itself settled the request as given, and they still have it. */
+function hasAccessAnyway({ status, decisionSource, group }: AccessRequest): boolean {
+  return status === 'given' && decisionSource === 'system' && !group.restrictedCount
 }
 
-/** The command that lists who a chat is shared with; other kinds are managed in the app. */
+/** Where the owner of a chat sees who reads it; other kinds are managed in the app. */
 function sharesHint({ group }: AccessRequest): string | undefined {
   return group.kind === 'chat'
-    ? `\`teler chat shares ${escapeHumanCell(group.id)}\` lists who it is shared with, and with what role.`
+    ? `\`teler chat shares ${escapeHumanCell(group.id)}\` lists the people it is shared with by name; a chat open to the whole organization has more readers.`
     : undefined
+}
+
+function writeHasAccess(output: Output, request: AccessRequest): void {
+  if (output.json) return emitJson(output, request)
+  const hint = sharesHint(request)
+  output.write(
+    `${requesterName(request)} already has access to ${asksFor(request)}; what they can do did not change.\n` +
+      (hint ? `${hint}\n` : '')
+  )
 }
 
 async function give(
@@ -154,6 +163,8 @@ async function give(
     client.json(`/api/access/requests/${id}/review?${query}`, accessReviewSchema),
     REFUSALS
   )
+  // Reading it settles it when they already have access, so this is where that usually shows.
+  if (hasAccessAnyway(review)) return writeHasAccess(output, review)
   // A given request lists no items, and Teler refuses a give without any as malformed.
   if (review.status !== 'pending')
     throw new CommandError('ALREADY_DECIDED', 'This request was already answered.')
@@ -175,19 +186,32 @@ async function give(
     }),
     REFUSALS
   )
-  if (settledItself(decided)) {
-    if (output.json) return emitJson(output, decided)
-    output.write(
-      `${requesterName(decided)} already has access to ${asksFor(decided)}; this changed nothing.\n`
-    )
-    const hint = sharesHint(decided)
-    if (hint) output.write(`${hint}\n`)
-    return
-  }
+  if (hasAccessAnyway(decided)) return writeHasAccess(output, decided)
   if (output.json) return emitJson(output, { ...decided, permission })
   output.write(
     `Gave ${requesterName(decided)} ${asksFor(decided)}: they can ${edit ? 'view and write in' : 'view'} it.\n`
   )
+}
+
+/** Declines it; when it is no longer waiting because they have access, the request as it is now. */
+async function sendDecline(
+  client: TelerApiClient,
+  id: string,
+  query: URLSearchParams,
+  reason: string | null
+): Promise<AccessRequest> {
+  const path = `/api/access/requests/${id}`
+  try {
+    return await client.json(`${path}/decide?${query}`, decidedSchema, {
+      method: 'POST',
+      body: JSON.stringify({ decision: 'declined', reason }),
+    })
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== 'ALREADY_DECIDED') throw error
+    const current = await client.json(`${path}?${query}`, accessRequestSchema).catch(() => null)
+    if (current && hasAccessAnyway(current)) return current
+    throw error
+  }
 }
 
 async function decline(
@@ -198,14 +222,8 @@ async function decline(
   organization?: string
 ) {
   const { query } = await scope(client, organization)
-  const decided = await inOwnWords(
-    client.json(`/api/access/requests/${id}/decide?${query}`, decidedSchema, {
-      method: 'POST',
-      body: JSON.stringify({ decision: 'declined', reason }),
-    }),
-    REFUSALS
-  )
-  if (settledItself(decided))
+  const decided = await inOwnWords(sendDecline(client, id, query, reason), REFUSALS)
+  if (hasAccessAnyway(decided))
     throw new CommandError(
       'ALREADY_HAS_ACCESS',
       `Nothing was declined: ${requesterName(decided)} already has access to ${asksFor(decided)}.`,
