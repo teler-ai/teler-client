@@ -188,35 +188,21 @@ describe('teler access-requests', () => {
   })
 
   describe('when they got access another way first', () => {
-    const settled = (restrictedCount = 0) =>
-      request({
-        group: { ...request().group, restrictedCount },
-        status: 'given',
-        decidedBy: null,
-        decisionSource: 'system',
-      })
-    const hint =
-      `\`teler chat shares ${chatId}\` lists the people it is shared with by name; ` +
-      'a chat open to the whole organization has more readers.'
-    const has = 'Ana already has access to the chat "Q3 sales"'
+    const settled = (overrides: Record<string, unknown> = {}) =>
+      request({ status: 'given', decidedBy: null, decisionSource: 'system', ...overrides })
+    const why = 'Ana got access to the chat "Q3 sales" another way, which closed the request.'
+    const hint = `\`teler chat shares ${chatId}\` lists the people it is shared with by name`
 
     it('gives nothing, whether the review or the give finds it settled', async () => {
       const onReview = teler(() => ({ ...settled(), items: [] }))
       const onGive = teler(({ method }) => (method === 'GET' ? review() : settled()))
       for (const server of [onReview, onGive]) {
         const given = await cli(['access-requests', 'give', requestId, '--edit'], server.fetch)
-        expect([given.exitCode, given.stdout]).toEqual([
-          0,
-          `${has}; what they can do did not change.\n${hint}\n`,
-        ])
-        const json = await cli(
-          ['access-requests', 'give', requestId, '--edit', '--json'],
-          server.fetch
-        )
-        expect(JSON.parse(json.stdout)).toMatchObject({ status: 'given' })
-        expect(JSON.parse(json.stdout)).not.toHaveProperty('permission')
+        expect([given.exitCode, given.stdout]).toEqual([1, ''])
+        expect(given.stderr).toContain(`Nothing was given: ${why}`)
+        expect(given.stderr).toContain(hint)
       }
-      expect(onReview.sent.map((s) => s.method)).toEqual(['GET', 'GET'])
+      expect(onReview.sent.map((s) => s.method)).toEqual(['GET'])
     })
 
     it('declines nothing, whether the decline or an earlier read settled it', async () => {
@@ -227,7 +213,7 @@ describe('teler access-requests', () => {
       for (const server of [onDecline, earlier]) {
         const declined = await cli(['access-requests', 'decline', requestId], server.fetch)
         expect([declined.exitCode, declined.stdout]).toEqual([1, ''])
-        expect(declined.stderr).toContain(`Nothing was declined: ${has}.`)
+        expect(declined.stderr).toContain(`Nothing was declined: ${why}`)
         expect(declined.stderr).toContain(hint)
       }
       expect(earlier.sent.map((s) => `${s.method} ${s.path}`)).toEqual([
@@ -236,17 +222,34 @@ describe('teler access-requests', () => {
       ])
     })
 
-    it('says only that it was answered once that access was taken back, or a person answered', async () => {
-      for (const answered of [settled(1), request({ status: 'given', decisionSource: 'person' })]) {
-        const server = teler(({ method }) =>
-          method === 'GET' ? { ...answered, items: [] } : refusal(409, 'ALREADY_DECIDED')
+    it('says so for tables too, without the chat hint', async () => {
+      const server = teler(({ method }) =>
+        method === 'GET' ? { ...settled(tables), items: [] } : refusal(409, 'ALREADY_DECIDED')
+      )
+      for (const [verb, answer] of [
+        ['give', 'given'],
+        ['decline', 'declined'],
+      ] as const) {
+        const result = await cli(['access-requests', verb, requestId], server.fetch)
+        expect([verb, result.exitCode]).toEqual([verb, 1])
+        expect(result.stderr).toContain(
+          `Nothing was ${answer}: Ana got access to tables of Warehouse another way`
         )
-        for (const verb of ['give', 'decline']) {
-          const result = await cli(['access-requests', verb, requestId], server.fetch)
-          expect([verb, result.exitCode, result.stdout]).toEqual([verb, 1, ''])
-          expect(result.stderr).toContain('This request was already answered.')
-          expect(result.stderr).not.toContain('already has access')
-        }
+        expect(result.stderr).not.toContain('teler chat shares')
+      }
+    })
+
+    it('says it was answered when a person answered it', async () => {
+      const server = teler(({ method }) =>
+        method === 'GET'
+          ? { ...request({ status: 'given', decisionSource: 'person' }), items: [] }
+          : refusal(409, 'ALREADY_DECIDED')
+      )
+      for (const verb of ['give', 'decline']) {
+        const result = await cli(['access-requests', verb, requestId], server.fetch)
+        expect([verb, result.exitCode, result.stdout]).toEqual([verb, 1, ''])
+        expect(result.stderr).toContain('This request was already answered.')
+        expect(result.stderr).not.toContain('another way')
       }
     })
 
