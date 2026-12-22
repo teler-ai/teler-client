@@ -216,6 +216,10 @@ export async function reconcile(
       store.saveFile(file)
     } catch (error) {
       if (unsavedSnapshot) await unlink(unsavedSnapshot).catch(() => undefined)
+      const limited = error instanceof ApiError && error.status === 429
+      const until = limited ? Date.now() + (error.retryAfterMs ?? DEFAULT_THROTTLE_MS) : 0
+      // Kept before honoring a stop: refused requests count against the server's window.
+      if (limited) store.throttle(until)
       signal?.throwIfAborted()
       if (error instanceof ApiError && error.code === 'SYNC_STAGE_EXPIRED') {
         store.saveFile({
@@ -228,11 +232,9 @@ export async function reconcile(
         })
         continue
       }
-      if (error instanceof ApiError && error.status === 429) {
+      if (limited) {
         // The server counts refused requests against the limit too, so stop
         // every request, not just this file's, and don't grow its backoff.
-        const until = Date.now() + (error.retryAfterMs ?? DEFAULT_THROTTLE_MS)
-        store.throttle(until)
         store.saveFile({ ...file, status: 'retrying', retryAt: until, error: errorCode(error) })
         continue
       }

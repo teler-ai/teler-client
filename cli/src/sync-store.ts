@@ -128,9 +128,10 @@ export class SyncStore {
    * After Teler trashed `trashed`'s File at `at`: counts it for the mass-delete hold (keeping only
    * the last hour) and forgets its row, in one transaction. Both record what Teler already did, so
    * they are written even when this connection's lease is gone: a row kept for a trashed File
-   * would be counted again by the next worker. The row is forgotten only while it still holds the
-   * trashed revision and no upload of a restored file: `missingSince` is cleared once a scan finds
-   * the file again, and from then on its staged upload and snapshot belong to the next worker.
+   * would be counted again by the next worker. A row that no longer holds the trashed revision (a
+   * restored file the next worker uploaded) stays as it is. A restored file whose upload is staged
+   * (`missingSince` is cleared once a scan finds the file again) uploads as a new File instead:
+   * the revision it expects is in the trash. Its snapshot stays, since a request may be reading it.
    * Returns the forgotten row's snapshot, for the caller to remove, and whether the lease was lost.
    */
   recordTrashed(
@@ -151,8 +152,24 @@ export class SyncStore {
             .query('UPDATE registrations SET value=? WHERE id=?')
             .run(JSON.stringify({ ...current, trashedAt }), id)
           const row = this.files(id).find((file) => file.relativePath === trashed.relativePath)
-          const restoredUpload = row?.pendingHash != null && row.missingSince == null
-          if (row && row.revision === trashed.revision && !restoredUpload) {
+          const matches = row?.revision === trashed.revision
+          if (row && matches && row.pendingHash != null && row.missingSince == null) {
+            const asNew: SyncFile = {
+              ...row,
+              hash: null,
+              revision: null,
+              pendingHash: null,
+              requestId: null,
+              jobId: null,
+              status: 'pending',
+              attempts: 0,
+              retryAt: 0,
+              error: null,
+            }
+            this.db
+              .query('UPDATE files SET value=? WHERE registration=? AND path=?')
+              .run(JSON.stringify(asNew), id, trashed.relativePath)
+          } else if (row && matches) {
             snapshotPath = row.snapshotPath
             this.db
               .query('DELETE FROM files WHERE registration=? AND path=?')

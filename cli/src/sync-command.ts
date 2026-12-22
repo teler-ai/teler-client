@@ -310,7 +310,7 @@ async function resetConflicts(store: SyncStore, id: string, failed: boolean) {
     throw new CommandError(
       'SYNC_WORKER_RUNNING',
       'A sync worker is running; conflicts were not reset.',
-      `Stop it with \`teler sync stop\`, then run \`teler sync retry ${id} --conflicts\` again.`
+      `Stop it with \`teler sync stop\`, then run \`teler sync retry ${id} --conflicts${failed ? ' --failed' : ''}\` again.`
     )
   // Only after the commit: the reset rows no longer name these snapshots.
   for (const snapshot of released) await unlink(snapshot).catch(() => undefined)

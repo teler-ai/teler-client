@@ -191,6 +191,11 @@ test('sync retry --conflicts is refused while a sync worker holds the lease, and
   expect(await exists(snapshot)).toBe(true)
   expect(store.owns('worker')).toBe(true)
 
+  // Followed as written, the hint repeats the whole command.
+  err = ''
+  expect(await main(['sync', 'retry', id, '--conflicts', '--failed'], deps)).not.toBe(0)
+  expect(err).toContain(`teler sync retry ${id} --conflicts --failed`)
+
   // Once the worker stops, the reset applies and frees the old snapshot.
   store.release('worker')
   expect(await main(['sync', 'retry', id, '--conflicts', '--json'], deps)).toBe(0)
@@ -460,7 +465,7 @@ test('a sync worker that loses its lease mid-pass writes nothing more', async ()
   // The run did not finish: it fails instead of reporting the folder's stale status.
   expect(await main(sync, deps)).not.toBe(0)
   expect(JSON.parse(out)).toMatchObject({
-    error: { code: 'SYNC_WORKER_TOOK_OVER', hint: expect.stringContaining('teler sync status') },
+    error: { code: 'SYNC_WORKER_TOOK_OVER', hint: expect.stringContaining('run this again') },
   })
   expect(state.sent).toEqual([['data.csv', 'old-revision']])
   const after = new SyncStore(database)
@@ -816,49 +821,92 @@ test('sync --once does not wait for trashes a folder-wide wait holds past its de
 test.each([
   ['staged again with new bytes', { requestId: 'request-2', pendingHash: 'restored', jobId: null }],
   [
-    'resumed as the upload it had started',
+    'resuming the upload it had started',
     { requestId: 'request-1', pendingHash: 'staged', jobId: 'job-1' },
   ],
-])('a trash reported after a takeover keeps a restored file %s', async (_case, upload) => {
-  const { root, database, id } = await mirroredDeletes()
-  const snapshot = join(root, 'a.snapshot')
-  await writeFile(snapshot, 'staged')
-  const setup = new SyncStore(database)
-  const deleted = setup.files(id).find((file) => file.relativePath === 'a.csv')
-  if (!deleted) throw new Error('a.csv missing')
-  const before = { requestId: 'request-1', pendingHash: 'staged', jobId: 'job-1' }
-  setup.saveFile({ ...deleted, ...before, snapshotPath: snapshot })
-  setup.close()
-  const worker = new SyncStore(database)
-  expect(worker.acquire('worker')).toBe(true)
-  const restored: SyncFile = {
-    ...deleted,
-    ...upload,
-    snapshotPath: snapshot,
-    status: 'pending',
-    missingSince: null,
+  ['with nothing staged', { requestId: null, pendingHash: null, jobId: null }],
+])(
+  'a trash reported after a takeover: a restored file %s uploads as a new File',
+  async (_case, upload) => {
+    const { root, database, id } = await mirroredDeletes()
+    const snapshot = join(root, 'a.snapshot')
+    await writeFile(snapshot, 'staged')
+    const setup = new SyncStore(database)
+    const deleted = setup.files(id).find((file) => file.relativePath === 'a.csv')
+    if (!deleted) throw new Error('a.csv missing')
+    const before = { requestId: 'request-1', pendingHash: 'staged', jobId: 'job-1' }
+    setup.saveFile({ ...deleted, ...before, snapshotPath: snapshot })
+    setup.close()
+    const worker = new SyncStore(database)
+    expect(worker.acquire('worker')).toBe(true)
+    const remote: SyncRemote = {
+      accountId: async () => 'user',
+      transfer: async () => noUploads(),
+      trash: async () => {
+        takeOver(database)
+        // The file came back: the next worker's upload is not committed, so its revision is still old.
+        const successor = new SyncStore(database)
+        successor.saveFile({
+          ...deleted,
+          ...upload,
+          snapshotPath: upload.pendingHash ? snapshot : null,
+          status: 'pending',
+          missingSince: null,
+        })
+        successor.close()
+        return { result: 'trashed' }
+      },
+    }
+
+    await expect(trashDeleted(worker, id, remote, 200_000)).rejects.toThrow('Sync lease lost')
+    worker.close()
+
+    // The snapshot may be in use by the next worker's request: only its own pass removes it.
+    const after = new SyncStore(database)
+    expect(after.get(id)?.trashedAt).toEqual([200_000])
+    if (upload.pendingHash) expect(await exists(snapshot)).toBe(true)
+
+    // The old File is in the trash, so an upload that expects its revision could only conflict.
+    await writeSynced(join(root, 'source'), 'a.csv', 'restored\n')
+    const sent: Array<[string, string | null]> = []
+    const next: SyncRemote = {
+      accountId: async () => 'user',
+      transfer: async (_registration, file) => {
+        sent.push([file.relativePath, file.revision])
+        return { status: 'ready', revision: 'new-revision' }
+      },
+    }
+    await reconcile(after, id, next, join(root, 'snapshots'), 0)
+    expect(sent).toEqual([['a.csv', null]])
+    expect(after.files(id).find((file) => file.relativePath === 'a.csv')).toMatchObject({
+      status: 'ready',
+      revision: 'new-revision',
+      snapshotPath: null,
+    })
+    if (upload.pendingHash) expect(await exists(snapshot)).toBe(false)
+    after.close()
   }
+)
+
+test("an upload's Retry-After is kept even when the run is stopped", async () => {
+  const { root, database, id } = await mirroredDeletes()
+  const store = new SyncStore(database)
+  await writeSynced(join(root, 'source'), 'new.csv', 'n\n')
+  const stop = new AbortController()
   const remote: SyncRemote = {
     accountId: async () => 'user',
-    transfer: async () => noUploads(),
-    trash: async () => {
-      takeOver(database)
-      // The file came back: the next worker's upload is not committed, so its revision is still old.
-      const successor = new SyncStore(database)
-      successor.saveFile(restored)
-      successor.close()
-      return { result: 'trashed' }
+    transfer: async () => {
+      stop.abort()
+      throw new ApiError('rate limited', 429, 'RATE_LIMITED', 300_000)
     },
   }
 
-  await expect(trashDeleted(worker, id, remote, 200_000)).rejects.toThrow('Sync lease lost')
+  await expect(
+    reconcile(store, id, remote, join(root, 'snapshots'), 0, undefined, stop.signal)
+  ).rejects.toThrow()
 
-  worker.close()
-  const after = new SyncStore(database)
-  expect(after.files(id).find((file) => file.relativePath === 'a.csv')).toEqual(restored)
-  expect(after.get(id)?.trashedAt).toEqual([200_000])
-  after.close()
-  expect(await exists(snapshot)).toBe(true)
+  expect(store.throttledUntil()).toBeGreaterThan(Date.now() + 200_000)
+  store.close()
 })
 
 test('a trash wait saved while a deleted file is checked on disk holds its trash too', async () => {
