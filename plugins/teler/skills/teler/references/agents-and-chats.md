@@ -58,7 +58,7 @@ teler watch --json --timeout 600    # NDJSON: chat.started|finished, agent_run.s
 teler notifications --json
 teler notifications read <notification-id> --json   # or: teler notifications read-all --json
 teler agent runs --active --json
-teler asks --json                   # what waits for the person's OK, with answerUrl
+teler asks --json                   # what waits for the person's OK outside chats, with answerUrl; --chat <chat-id> for one chat's
 teler access-requests --json        # colleagues' access requests waiting for the person, and theirs
 teler access-requests show <request-id> --json
 ```

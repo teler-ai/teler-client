@@ -32,7 +32,7 @@ Usage:
   teler run python --file <code.py> --project <id|slug> --max-credits <amount> --idempotency-key <key>
              [--chat <id>] [--org <id>] [--execution-timeout <seconds>] [--capabilities <capability,...>]
              [--wait --timeout <seconds>] [--json]
-  teler connector list [--org <id>] [--project <id>] [--json]
+  teler connector list [--org <id>] [--project <id|slug>] [--json]
   teler connector show|test|discover|redetect|tables <connector-id> [--json]
   teler connector create --type <postgres|mysql|sql_server|holded> --name <name>
       [--host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure]
