@@ -173,10 +173,11 @@ async function discover(client: TelerApiClient, output: Output, base: string) {
   const found = await client.json(`${base}/discover`, discoveredSchema, json('POST'))
   if (output.json) return emitJson(output, found)
   if (found.streams.length === 0) return output.write('No tables found.\n')
+  // A connection read directly has no sync mode, whatever the source suggests.
+  const direct = readsDirectly(await client.json(base, connectorSchema.partial()))
   for (const stream of found.streams) {
-    output.write(
-      `${escapeHumanCell(stream.name)}${stream.autoDetected ? `\t${escapeHumanCell(stream.autoDetected.syncMode)}` : ''}\n`
-    )
+    const mode = direct ? undefined : stream.autoDetected?.syncMode
+    output.write(`${escapeHumanCell(stream.name)}${mode ? `\t${escapeHumanCell(mode)}` : ''}\n`)
   }
 }
 

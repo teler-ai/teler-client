@@ -123,7 +123,7 @@ export async function changeSelection(
       throw new CommandError(
         'TABLE_NOT_FOUND',
         `The source has no table named ${unknown.map(escapeHumanCell).join(', ')}.`,
-        `\`teler connector discover ${connectorId}\` lists the tables it can sync.`
+        `\`teler connector discover ${connectorId}\` lists the tables it has.`
       )
     }
     next = [

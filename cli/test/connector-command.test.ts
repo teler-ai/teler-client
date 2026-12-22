@@ -748,6 +748,20 @@ describe('teler connector read directly', () => {
     expect((await cli(['connector', 'tables', connectorId], fetch)).stdout).toBe(lines)
   })
 
+  it('lists what a direct source offers without a sync mode', async () => {
+    const { fetch } = server(({ path }) =>
+      path.endsWith('/discover')
+        ? {
+            streams: [
+              { name: 'public.orders', autoDetected: { syncMode: 'full_refresh_overwrite' } },
+            ],
+          }
+        : direct
+    )
+    const listed = await cli(['connector', 'discover', connectorId], fetch)
+    expect(listed.stdout).toBe('public.orders\n')
+  })
+
   it('says a direct connection has nothing to sync', async () => {
     const { fetch } = server(() =>
       Response.json({ error: 'x', code: 'CONNECTOR_READS_DIRECTLY' }, { status: 409 })

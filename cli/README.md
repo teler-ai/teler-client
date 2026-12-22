@@ -561,7 +561,7 @@ teler connector list --json
 teler connector create --type postgres --name Warehouse --host db.example.com \
   --database sales --username reader --password-file ~/.secrets/warehouse
 teler connector schemas <connector-id> --set public,crm   # PostgreSQL and SQL Server
-teler connector discover <connector-id>                   # the tables it can sync
+teler connector discover <connector-id>                   # the tables it has
 teler connector select <connector-id> public.orders public.customers   # adds to the selection
 teler connector sync <connector-id>
 teler connector show <connector-id>                       # status, last sync, tables
