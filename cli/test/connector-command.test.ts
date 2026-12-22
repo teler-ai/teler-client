@@ -642,3 +642,159 @@ describe('teler connector live data', () => {
     expect(updated.stderr).toContain('This Teler server does not offer live data yet.')
   })
 })
+
+describe('teler connector read directly', () => {
+  const direct = { ...connector, syncFrequency: 'manual', liveReads: false, dataMode: 'direct' }
+  const create = (type: string, path: string, ...flags: string[]) => [
+    'connector',
+    'create',
+    '--type',
+    type,
+    '--name',
+    'Warehouse',
+    ...database,
+    '--password-file',
+    path,
+    '--data-mode',
+    ...flags,
+  ]
+
+  it('creates a PostgreSQL connection that Teler reads directly', async () => {
+    const { fetch, sent } = server(() => direct)
+    const result = await cli(create('postgres', await secretFile(0o600), 'direct'), fetch)
+    expect(result.exitCode).toBe(0)
+    expect(sent.map(({ path }) => path)).toEqual(['/api/connector'])
+    expect(sent[0]?.body).toMatchObject({ type: 'postgres', dataMode: 'direct' })
+    expect(result.stdout).toBe(
+      `Created Warehouse (${connectorId}), only yours, read directly.\n` +
+        `Next: \`teler connector discover ${connectorId}\`, then \`teler connector select ${connectorId} <table>...\`.\n`
+    )
+  })
+
+  it('sends nothing about it unless asked, so an older server still creates a synced copy', async () => {
+    const { fetch, sent } = server(() => connector)
+    const path = await secretFile(0o600)
+    expect((await cli(create('postgres', path, 'direct').slice(0, -2), fetch)).exitCode).toBe(0)
+    expect(sent[0]?.body).not.toHaveProperty('dataMode')
+    expect((await cli(create('mysql', path, 'copy'), fetch)).exitCode).toBe(0)
+    expect(sent[1]?.body).toMatchObject({ dataMode: 'copy' })
+  })
+
+  it('checks a direct login without saving, and says what is wrong with a refused one', async () => {
+    const { fetch, sent } = server(({ path }) =>
+      path.endsWith('/test-credentials')
+        ? { success: false, message: 'This login can reach more than your tables.' }
+        : Response.json({ error: 'x', code: 'NATIVE_SETUP_FAILED' }, { status: 422 })
+    )
+    const path = await secretFile(0o600)
+    const checked = await cli(create('postgres', path, 'direct', '--check-only'), fetch)
+    const refused = await cli(create('postgres', path, 'direct'), fetch)
+    for (const result of [checked, refused]) {
+      expect(result.exitCode).toBe(1)
+      expect(result.stderr).toContain('This login can reach more than your tables.')
+    }
+    const checks = sent.filter((request) => request.path.endsWith('/test-credentials'))
+    expect(checks).toHaveLength(2)
+    for (const { body } of checks) expect(body).toMatchObject({ dataMode: 'direct' })
+  })
+
+  it('refuses what cannot be read directly before reading a secret or calling Teler', async () => {
+    const { fetch, sent } = server(() => direct)
+    const missing = join(tmpdir(), 'teler-no-such-secret')
+    const refusals: [string[], string][] = [
+      [create('mysql', missing, 'direct'), 'only for PostgreSQL connections'],
+      [create('postgres', missing, 'direct', '--live-data'), 'keeps no synced copy'],
+      [create('postgres', missing, 'direct', '--frequency', 'daily'), 'keeps no synced copy'],
+      [create('postgres', missing, 'mirror'), '--data-mode must be copy or direct'],
+    ]
+    for (const [argv, words] of refusals) {
+      const result = await cli(argv, fetch)
+      expect([words, result.exitCode]).toEqual([words, 2])
+      expect(result.stderr).toContain(words)
+    }
+    expect(sent).toEqual([])
+  })
+
+  it('fails loudly when an older server made a synced copy connection instead', async () => {
+    const { fetch } = server(() => connector)
+    const argv = create('postgres', await secretFile(0o600), 'direct', '--json')
+    const result = await cli(argv, fetch)
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout).toBe('')
+    const { error } = JSON.parse(result.stderr) as {
+      error: { code: string; message: string; hint: string }
+    }
+    expect(error.code).toBe('DIRECT_UNAVAILABLE')
+    expect(error.message).toContain('Nothing was copied')
+    expect(error.hint).toContain('Delete')
+  })
+
+  it('shows a direct connection and its tables without a schedule or a sync', async () => {
+    const tables = [
+      {
+        ...{ id: 't1', streamName: 'public.orders', direct: true, readable: true },
+        ...{ rowCount: null, lastSyncAt: null },
+      },
+      { id: 't2', streamName: 'public.people', direct: true, readable: false },
+    ]
+    const { fetch } = server(({ path }) =>
+      path.endsWith('/tables') ? { tables } : { ...direct, tables }
+    )
+    const lines =
+      'public.orders\tread directly\n' + 'public.people\tread directly, every column left out\n'
+    expect((await cli(['connector', 'show', connectorId], fetch)).stdout).toBe(
+      `${connectorId}\tpostgres\tready\tread directly\tprivate\tWarehouse\n${lines}`
+    )
+    expect((await cli(['connector', 'tables', connectorId], fetch)).stdout).toBe(lines)
+  })
+
+  it('says a direct connection has nothing to sync', async () => {
+    const { fetch } = server(() =>
+      Response.json({ error: 'x', code: 'CONNECTOR_READS_DIRECTLY' }, { status: 409 })
+    )
+    for (const argv of [
+      ['connector', 'sync', connectorId],
+      ['connector', 'update', connectorId, '--frequency', 'hourly'],
+      ['connector', 'update', connectorId, '--pause'],
+    ]) {
+      const result = await cli(argv, fetch)
+      expect(result.exitCode).toBe(1)
+      expect(result.stderr).toContain('reads this connection directly, so it has nothing to sync')
+    }
+  })
+
+  it('says why a table cannot be read directly, in its own words', async () => {
+    const codes = { DIRECT_TABLE_UNREADABLE: 'may read', DIRECT_TABLE_TOO_SLOW: 'too long' }
+    for (const [code, words] of Object.entries(codes)) {
+      const { fetch } = server((request) =>
+        request.method === 'PUT'
+          ? Response.json({ error: 'public.secret_plans', code }, { status: 422 })
+          : request.path.endsWith('/tables')
+            ? { tables: [] }
+            : { streams: [{ name: 'public.orders' }] }
+      )
+      const result = await cli(['connector', 'select', connectorId, 'public.orders'], fetch)
+      expect(result.exitCode).toBe(1)
+      expect(result.stderr).toContain(words)
+      expect(result.stderr).not.toContain('secret_plans')
+    }
+  })
+
+  it('takes a direct table out without speaking of synced rows', async () => {
+    const tables = ['public.orders', 'public.people'].map((streamName) => ({
+      ...{ streamName, syncMode: 'full_refresh_overwrite', direct: true },
+    }))
+    const { fetch, sent } = server(({ method }) =>
+      method === 'PUT' ? { selectedStreams: 1 } : { tables }
+    )
+    const argv = ['connector', 'deselect', connectorId, 'public.people']
+    const asked = await cli(argv, fetch)
+    expect(asked.exitCode).toBe(1)
+    expect(asked.stderr).toContain('--yes')
+    expect(asked.stderr).not.toContain('synced')
+    expect((await cli([...argv, '--yes'], fetch)).exitCode).toBe(0)
+    expect(sent.at(-1)?.body).toEqual({
+      streams: [{ name: 'public.orders', syncMode: 'full_refresh_overwrite' }],
+    })
+  })
+})

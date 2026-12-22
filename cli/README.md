@@ -580,6 +580,12 @@ teler connector access <connector-id> --scope org --yes   # share with the organ
   (PostgreSQL, on `create` or `update`; `--no-live-data` turns it off), questions,
   dashboards and schedules also read the rows the source added since the last sync,
   with a small read-only query on your database each time.
+- `--data-mode direct` (PostgreSQL, only on `create`) keeps no synced copy: every question,
+  dashboard and schedule runs on your database, read-only. There is nothing to sync, so it
+  takes no `--frequency` or `--live-data`, and it cannot change later. It needs PostgreSQL 14
+  or later and a login that can only read. `select` checks a sample of each table for personal
+  data and leaves those columns out; change that in the Teler app. Results you save as a table
+  or File are kept in Teler.
 - `update` renames a connection, changes how often it syncs, or pauses and resumes it;
   `test` checks that it still reaches its source; `redetect` re-reads the chosen
   tables from the source.

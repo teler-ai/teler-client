@@ -10,6 +10,7 @@ import {
   testConnection,
   CONNECTOR_CREATE_USAGE,
 } from './connector-create'
+import { explainDirectRefusal, readsDirectly } from './connector-data-mode'
 import {
   checkFrequency,
   explainSettingRefusal,
@@ -43,6 +44,9 @@ const tableSchema = z
     lastSyncAt: z.string().nullable().optional(),
     syncMode: z.string().optional(),
     sourceRef: z.string().nullable().optional(),
+    /** Read from the source itself: there is no copy, row count or sync time. */
+    direct: z.boolean().optional(),
+    readable: z.boolean().optional(),
   })
   .passthrough()
 
@@ -54,7 +58,10 @@ function json(method: string, body?: unknown): RequestInit {
   }
 }
 
-/** A sync or re-detect that met one already running: the same request works once it ends. */
+/**
+ * A sync or re-detect that met one already running: the same request works once it ends. What a
+ * direct connection refuses is explained too.
+ */
 async function unlessSyncing<T>(connectorId: string, request: Promise<T>): Promise<T> {
   try {
     return await request
@@ -69,17 +76,22 @@ async function unlessSyncing<T>(connectorId: string, request: Promise<T>): Promi
         `\`teler connector show ${connectorId}\` shows when it ends; then try again.`
       )
     }
-    throw error
+    return explainDirectRefusal(error)
   }
 }
 
 function connectorLine(connector: z.infer<typeof connectorSchema>): string {
-  const state = connector.syncPaused ? 'paused' : (connector.syncFrequency ?? '')
+  const schedule = connector.syncPaused ? 'paused' : (connector.syncFrequency ?? '')
+  const state = readsDirectly(connector) ? 'read directly' : schedule
   const shared = connector.sharingScope === 'org' ? 'org' : 'private'
   return `${connector.id}\t${escapeHumanCell(connector.type)}\t${escapeHumanCell(connector.status)}\t${state}${liveDataNote(connector)}\t${shared}\t${escapeHumanCell(connector.name)}\n`
 }
 
 function tableLine(table: z.infer<typeof tableSchema>): string {
+  if (table.direct) {
+    const leftOut = table.readable === false ? ', every column left out' : ''
+    return `${escapeHumanCell(table.streamName)}\tread directly${leftOut}\n`
+  }
   const rows = table.rowCount === null || table.rowCount === undefined ? '-' : table.rowCount
   return `${escapeHumanCell(table.streamName)}\t${rows} rows\t${table.lastSyncAt ? `synced ${table.lastSyncAt}` : 'not synced yet'}${table.sourceRef ? `\t${escapeHumanCell(table.sourceRef)}` : ''}\n`
 }
@@ -186,6 +198,7 @@ async function update(client: TelerApiClient, output: Output, base: string, args
   const saved = await client
     .json(base, connectorSchema, json('PATCH', patch))
     .catch(explainSettingRefusal)
+    .catch(explainDirectRefusal)
   // A server from before live data neither keeps the setting nor sends it back.
   if (liveData !== undefined && saved.liveReads === undefined) {
     const others = Object.keys(patch).length > 1 ? ' The other changes were saved.' : ''

@@ -5,7 +5,7 @@ export const CONNECTOR_COMMANDS: readonly CliCommand[] = [
   command(
     'connector.list',
     'connector list [--org <id>] [--project <id|slug>] [--json]',
-    'List the data connections you may use: ID, type, status, sync frequency (and live data), sharing and name.'
+    'List the data connections you may use: ID, type, status, sync frequency (and live data) or `read directly`, sharing and name.'
   ),
   command(
     'connector.show',
@@ -14,8 +14,8 @@ export const CONNECTOR_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'connector.create',
-    'connector create --type <postgres|mysql|sql_server|holded> --name <name> [--host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure] | --connection-string-file <path|-> | --api-key-file <path|->] [--frequency manual|every_10_minutes|hourly|daily|weekly] [--live-data] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]',
-    'Create a database or Holded connection. The secret is read from a file only you can read, or from standard input with -, never from the command line. It starts as only yours; --check-only tests the credentials and saves nothing. Databases can sync every 10 minutes. --live-data (PostgreSQL) makes questions, dashboards and schedules also read the rows the source added since the last sync, with a small read-only query each time. Sources that sign in with a provider are set up in the Teler app.'
+    'connector create --type <postgres|mysql|sql_server|holded> --name <name> [--host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure] | --connection-string-file <path|-> | --api-key-file <path|->] [--data-mode copy|direct] [--frequency manual|every_10_minutes|hourly|daily|weekly] [--live-data] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]',
+    'Create a database or Holded connection. The secret is read from a file only you can read, or from standard input with -, never from the command line. It starts as only yours; --check-only tests the credentials and saves nothing. Databases can sync every 10 minutes. --live-data (PostgreSQL) makes questions, dashboards and schedules also read the rows the source added since the last sync, with a small read-only query each time. --data-mode direct (PostgreSQL) keeps no synced copy: they run on the database itself, so it takes no --frequency or --live-data, needs no sync, and cannot change later. Sources that sign in with a provider are set up in the Teler app.'
   ),
   command(
     'connector.test',
@@ -35,27 +35,27 @@ export const CONNECTOR_COMMANDS: readonly CliCommand[] = [
   command(
     'connector.select',
     'connector select <connector-id> <table>... [--json]',
-    'Add tables to the ones a connection syncs, by the names `connector discover` gives, with the sync mode Teler detects. Tables already chosen keep their settings.'
+    'Add tables to the ones a connection syncs, by the names `connector discover` gives, with the sync mode Teler detects. Tables already chosen keep their settings. On a connection that is read directly, Teler checks a sample of each new table for personal data and leaves those columns out.'
   ),
   command(
     'connector.deselect',
     'connector deselect <connector-id> <table>... --yes [--json]',
-    'Take tables out of a connection. Teler deletes the rows it synced for them, so this needs --yes.'
+    'Take tables out of a connection. Teler deletes the rows it synced for them (or, read directly, forgets their column choices), so this needs --yes.'
   ),
   command(
     'connector.redetect',
     'connector redetect <connector-id> [--json]',
-    "Re-read the chosen tables' keys and cursors from the source, and name the ones no longer found."
+    "Re-read the chosen tables' keys and cursors from the source, and name the ones no longer found. Read directly, it re-reads their columns and checks them for personal data again."
   ),
   command(
     'connector.tables',
     'connector tables <connector-id> [--json]',
-    "List a connection's chosen tables with their row counts and last sync."
+    "List a connection's chosen tables with their row counts and last sync, or `read directly`."
   ),
   command(
     'connector.sync',
     'connector sync <connector-id> [--table <name>] [--json]',
-    'Start a sync of a connection now, or of one of its tables.'
+    'Start a sync of a connection now, or of one of its tables. A connection that is read directly has nothing to sync.'
   ),
   command(
     'connector.update',
