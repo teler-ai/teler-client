@@ -80,6 +80,11 @@ Usage:
   teler asks [--chat <chat-id-or-url>] [--org <id>] [--json]
   teler asks show <ask-id> [--org <id>] [--json]
   The CLI lists asks and links to them; you answer them in the Teler app or on the iPhone.
+  teler access-requests [list] [--org <id>] [--json]
+  teler access-requests show <request-id> [--org <id>] [--json]
+  teler access-requests give <request-id> [--view|--edit] [--org <id>] [--json]
+  teler access-requests decline <request-id> [--reason not-needed|sensitive|ask-for-summary|not-now] [--org <id>] [--json]
+  The CLI gives a chat and declines any request; tables and Files are given in the Teler app.
   teler chat list [--limit <count>] [--json]
   teler chat seen <chat-id-or-url> [--json]
   teler chat show <chat-id-or-url> [--json]

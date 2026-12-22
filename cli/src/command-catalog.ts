@@ -265,6 +265,26 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     'Show one ask and where to answer it in the Teler app.'
   ),
   command(
+    'access-requests',
+    'access-requests [list] [--org <id>] [--json]',
+    'List the access requests waiting for your answer (a colleague asking for a chat, tables or Files of yours) and your own.'
+  ),
+  command(
+    'access-requests.show',
+    'access-requests show <request-id> [--org <id>] [--json]',
+    'Show one access request: who asks, for what and why, and how you can answer it.'
+  ),
+  command(
+    'access-requests.give',
+    'access-requests give <request-id> [--view|--edit] [--org <id>] [--json]',
+    'Give a colleague the chat they asked for: they can view it, or also write in it with --edit. Tables and Files are given in the Teler app.'
+  ),
+  command(
+    'access-requests.decline',
+    'access-requests decline <request-id> [--reason not-needed|sensitive|ask-for-summary|not-now] [--org <id>] [--json]',
+    'Decline an access request; the colleague sees the reason you pick.'
+  ),
+  command(
     'notifications',
     'notifications [--org <id>] [--all] [--limit <count>] [--json]',
     "List an organization's unread notifications, or all of them with --all."

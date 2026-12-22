@@ -16,7 +16,7 @@ for typed commands, its input schema.
 | Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                                                               | [Teler Files](#teler-files)                                                                                |
 | Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                                                                  | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
 | Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|search\|stop\|rename\|move\|share\|…`                                                                                                 | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
-| What runs and waits for you      | `status`, `watch`, `notifications [read\|read-all]`, `agent runs`                                                                                                                                          | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
+| What runs and waits for you      | `status`, `watch`, `notifications [read\|read-all]`, `agent runs`, `access-requests [show\|give\|decline]`                                                                                                 | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
 | Dashboards                       | `dashboard list\|get\|create\|duplicate\|add-widget\|update-widget\|remove-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                                            | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
 | Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                                                                   | [Posts and sharing](#posts-and-sharing)                                                                    |
 | Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|archived\|restore\|delete-permanently\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
@@ -237,6 +237,21 @@ and ends between two reads is still reported; nothing is reported twice. `send -
 A turn that stopped to ask for your approval shows the state `awaiting_approval` instead of
 `completed` (`awaitingApproval: true` in JSON) until you answer it or the approval expires.
 A server without this read answers 404: update it first.
+
+### Access requests
+
+```sh
+teler access-requests --org <org-id>                    # waiting for your answer, and your own
+teler access-requests show <request-id>                 # who asks, for what and why, and how to answer
+teler access-requests give <request-id> [--edit]        # a chat: they can view it, or also write with --edit
+teler access-requests decline <request-id> [--reason not-needed|sensitive|ask-for-summary|not-now]
+```
+
+When a colleague asks for something of yours (a chat they can't open, a connection's tables
+or Files), `teler notifications` names the request ID. Only the person who can give it answers
+a request. The CLI gives a chat, as `teler chat share` does, and declines any request; tables and
+Files are given on Home in the Teler app, where you pick what to give. Asking for access is done
+in the app. This needs a server that offers access requests to the CLI; an older one refuses them.
 
 ## Teler Files
 
