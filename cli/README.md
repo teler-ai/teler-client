@@ -1043,8 +1043,8 @@ failures retry with bounded backoff. Pending jobs survive daemon restarts.
 A stopped daemon's lease can take up to 30 seconds to expire after a crash.
 A worker that loses its lease (for example after stalling for longer than that) writes
 nothing more and stops; a `sync --once` run then fails with `SYNC_WORKER_TOOK_OVER`,
-and its pending work is kept: the worker that took the lease continues it, or run the
-command again if none did.
+and its pending work is kept: run the command again to finish it. The daemon, when it is
+the worker that took the lease, finishes it too.
 
 Login services are not installed automatically. After logout/reboot, run any
 normal registration command or `sync resume <id>` to start the daemon again.

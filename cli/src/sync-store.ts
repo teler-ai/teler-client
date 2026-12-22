@@ -132,6 +132,8 @@ export class SyncStore {
    * restored file the next worker uploaded) stays as it is. A restored file whose upload is staged
    * (`missingSince` is cleared once a scan finds the file again) uploads as a new File instead:
    * the revision it expects is in the trash. Its snapshot stays, since a request may be reading it.
+   * A worker that already read that row in its current pass writes its own copy back; the file then
+   * ends as a conflict, which `sync retry --conflicts` uploads as a new File.
    * Returns the forgotten row's snapshot, for the caller to remove, and whether the lease was lost.
    */
   recordTrashed(

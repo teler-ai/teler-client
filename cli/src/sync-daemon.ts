@@ -27,7 +27,7 @@ function tookOver() {
   return new CommandError(
     'SYNC_WORKER_TOOK_OVER',
     'This sync run lost its lease before it finished; another worker may have taken over.',
-    'Pending work is kept. If `teler sync status` shows no worker running, run this again.'
+    'Pending work is kept; run this again to finish it. `teler sync status` shows what is left.'
   )
 }
 export async function runSyncWorker(deps: SyncRemoteDeps, onceId?: string, timeoutMs = 120_000) {
