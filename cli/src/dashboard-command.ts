@@ -15,6 +15,7 @@ import {
   followMutationResponseSchema,
   REFRESH_CHOICES,
   refreshIntervalSchema,
+  updatedDashboardSchema,
   widgetMutationResponseSchema,
 } from './dashboard-contract'
 import { takeApprovedCapabilities } from './capability-approval'
@@ -33,9 +34,14 @@ function takeRefreshSetting(args: string[]) {
   return parseControlInput(refreshIntervalSchema, value, '--refresh-interval')
 }
 
-/** When a dashboard refreshes, in words. */
-function refreshWords(setting: string): string {
+/**
+ * When a dashboard refreshes, in words. Where a widget `readsDirect`ly from a database, on_change
+ * goes by the clock: Teler keeps no copy there that would show a change.
+ */
+function refreshWords(setting: string, readsDirect: boolean): string {
   if (setting === 'manual') return 'refreshes only when asked'
+  if (setting === 'on_change' && readsDirect)
+    return "refreshes up to once an hour, using credits each time; it reads a database directly, so Teler can't see when its data changes"
   if (setting === 'on_change') return 'refreshes when its data changes'
   return `refreshes every ${setting}`
 }
@@ -165,12 +171,16 @@ export async function runDashboardCommand(
     if (args.length !== 1 || refreshInterval === undefined)
       throw new UsageError(`Usage: teler dashboard update <id> ${REFRESH_USAGE}`)
     const id = parseControlInput(dashboardIdSchema, args[0], 'dashboard ID')
-    const result = await client.json(`/api/dashboard/${id}`, dashboardMutationResponseSchema, {
-      method: 'PATCH',
-      body: JSON.stringify({ refreshInterval }),
-    })
-    if (output.json) emitJson(output, result)
-    else output.write(`Updated ${result.dashboardId}: ${refreshWords(result.refreshInterval)}\n`)
+    const { dashboard, readsDirect } = await client.json(
+      `/api/dashboard/${id}`,
+      updatedDashboardSchema,
+      { method: 'PATCH', body: JSON.stringify({ refreshInterval }) }
+    )
+    if (output.json) emitJson(output, dashboard)
+    else
+      output.write(
+        `Updated ${dashboard.dashboardId}: ${refreshWords(dashboard.refreshInterval, readsDirect)}\n`
+      )
     return
   }
   if (action === 'live-updates') return runDashboardLiveUpdates(client, output, args)

@@ -64,6 +64,9 @@ teler dashboard archive <dashboard-id> --yes --json
   person, then `teler dashboard update <dashboard-id> --refresh-interval <setting> --json`:
   `manual`, `on_change` (only after its data changes), or `15m`, `30m`, `1h`, `4h`, `5h`, `1d`.
   The plan sets the shortest interval; a refusal's `hint` names the settings it allows.
+- Teler can't see when data changes in a database it reads directly (`readsDirect: true` on a
+  widget in `get`). There `on_change` refreshes up to once an hour and a live widget updates every
+  5 minutes at the soonest, changed or not, and each time is charged. Say so before setting either.
 - A widget with `config.live: true` in `get` is live: while its dashboard is open, Teler checks its
   live data every few seconds and reruns it when there are new rows, charged like a refresh.
   `live-updates <dashboard-id> <widget-id> seconds|1m|5m|15m|1h|off` slows it down or turns it

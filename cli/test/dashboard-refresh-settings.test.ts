@@ -91,6 +91,22 @@ describe('dashboard refresh settings', () => {
     }
   })
 
+  it('says a dashboard that reads a database directly goes by the clock', async () => {
+    const update = (setting: string, ...rest: string[]) =>
+      run(['dashboard', 'update', dashboardId, '--refresh-interval', setting, ...rest], (body) =>
+        Response.json({
+          ...dashboard((body as { refreshInterval: string }).refreshInterval),
+          widgets: [{ config: {} }, { config: {}, readsDirect: true }],
+        })
+      )
+    expect((await update('on_change')).stdout).toBe(
+      `Updated ${dashboardId}: refreshes up to once an hour, using credits each time; it reads a database directly, so Teler can't see when its data changes\n`
+    )
+    expect((await update('1d')).stdout).toBe(`Updated ${dashboardId}: refreshes every 1d\n`)
+    const json = JSON.parse((await update('on_change', '--json')).stdout) as object
+    expect(json).not.toHaveProperty('widgets')
+  })
+
   it('describes the settings in `teler schema`, leaving plan rules to the server', () => {
     for (const name of ['dashboard.create', 'dashboard.update']) {
       const entry = CLI_SCHEMA_REGISTRY.find((candidate) => candidate.name === name)
