@@ -603,6 +603,7 @@ describe('teler connector live data', () => {
     const paused = await update('--frequency', 'every_10_minutes', '--pause')
     expect(paused).toContain('Warning: syncs are paused.')
     expect(paused).toContain(`teler connector update ${connectorId} --resume\``)
+    expect(await update('--resume')).toContain('Warning: it syncs daily.')
 
     // Nothing to warn about: the fastest sync, no live data, or a change that is not about either.
     expect(await update('--frequency', 'every_10_minutes')).not.toContain('Warning')
