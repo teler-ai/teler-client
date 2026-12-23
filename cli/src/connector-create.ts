@@ -199,7 +199,13 @@ export async function createConnector(
   const organizationId = await resolveOrganizationId(client, organization)
   const projectId = await resolveProjectReference(client, project, organizationId)
   // An organization that manages access by project checks a connection only within a project.
-  const check = { organizationId, type, credentials, ...(projectId ? { projectId } : {}), ...(dataMode ? { dataMode } : {}) }
+  const check = {
+    organizationId,
+    type,
+    credentials,
+    ...(projectId ? { projectId } : {}),
+    ...(dataMode ? { dataMode } : {}),
+  }
 
   if (checkOnly) {
     await testConnection(client, '/api/connector/test-credentials', check)

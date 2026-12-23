@@ -36,12 +36,12 @@ function takeRefreshSetting(args: string[]) {
 
 /**
  * When a dashboard refreshes, in words. Where a widget `readsDirect`ly from a database, on_change
- * goes by the clock: Teler keeps no copy there that would show a change.
+ * reruns that widget by the clock: Teler keeps no copy there that would show a change.
  */
 function refreshWords(setting: string, readsDirect: boolean): string {
   if (setting === 'manual') return 'refreshes only when asked'
   if (setting === 'on_change' && readsDirect)
-    return "refreshes up to once an hour, using credits each time; it reads a database directly, so Teler can't see when its data changes"
+    return "refreshes when its data changes, and up to once an hour the charts that read a database directly, where Teler can't see changes; each refresh uses credits"
   if (setting === 'on_change') return 'refreshes when its data changes'
   return `refreshes every ${setting}`
 }

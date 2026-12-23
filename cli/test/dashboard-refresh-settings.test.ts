@@ -100,7 +100,7 @@ describe('dashboard refresh settings', () => {
         })
       )
     expect((await update('on_change')).stdout).toBe(
-      `Updated ${dashboardId}: refreshes up to once an hour, using credits each time; it reads a database directly, so Teler can't see when its data changes\n`
+      `Updated ${dashboardId}: refreshes when its data changes, and up to once an hour the charts that read a database directly, where Teler can't see changes; each refresh uses credits\n`
     )
     expect((await update('1d')).stdout).toBe(`Updated ${dashboardId}: refreshes every 1d\n`)
     const json = JSON.parse((await update('on_change', '--json')).stdout) as object

@@ -747,8 +747,8 @@ dashboard's refresh. It needs a server with live widgets and refuses any other w
 
 Teler can't see when data changes in a database it reads directly (`--data-mode direct`). A
 widget that reads one has `readsDirect: true` in `dashboard get`: live, it reruns every 5
-minutes at the soonest, and with `on_change` its dashboard refreshes up to once an hour,
-changed or not. Each time is charged.
+minutes at the soonest, and with `on_change` it refreshes up to once an hour, changed or not.
+Each time is charged.
 
 A widget added with `--schedule` follows a scheduled code File: each successful run of the
 schedule, or its owner's Run now, redraws its chart. Only the schedule's owner can add one, to
