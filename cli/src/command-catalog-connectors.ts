@@ -4,7 +4,7 @@ import { command, type CliCommand } from './command-entry'
 export const CONNECTOR_COMMANDS: readonly CliCommand[] = [
   command(
     'connector.list',
-    'connector list [--org <id>] [--project <id>] [--json]',
+    'connector list [--org <id>] [--project <id|slug>] [--json]',
     'List the data connections you may use: ID, type, status, sync frequency (and live data), sharing and name.'
   ),
   command(
@@ -14,7 +14,7 @@ export const CONNECTOR_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'connector.create',
-    'connector create --type <postgres|mysql|sql_server|holded> --name <name> [--host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure] | --connection-string-file <path|-> | --api-key-file <path|->] [--frequency manual|every_10_minutes|hourly|daily|weekly] [--live-data] [--share-with-org] [--project <id>] [--org <id>] [--check-only] [--json]',
+    'connector create --type <postgres|mysql|sql_server|holded> --name <name> [--host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure] | --connection-string-file <path|-> | --api-key-file <path|->] [--frequency manual|every_10_minutes|hourly|daily|weekly] [--live-data] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]',
     'Create a database or Holded connection. The secret is read from a file only you can read, or from standard input with -, never from the command line. It starts as only yours; --check-only tests the credentials and saves nothing. Databases can sync every 10 minutes. --live-data (PostgreSQL) makes questions, dashboards and schedules also read the rows the source added since the last sync, with a small read-only query each time. Sources that sign in with a provider are set up in the Teler app.'
   ),
   command(

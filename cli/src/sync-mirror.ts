@@ -1,7 +1,7 @@
 import { lstat, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ApiError } from './errors'
-import type { SyncStore } from './sync-store'
+import { SyncLeaseLost, type SyncStore } from './sync-store'
 import type { SyncFile, SyncRegistration, SyncRemote, SyncSkipped } from './sync-types'
 
 /** A deleted file is trashed only when a scan this long after the first still misses it. */
@@ -182,7 +182,9 @@ export async function trashDeleted(
   id: string,
   remote: SyncRemote,
   now: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** The time a 429 is answered, for its Retry-After. */
+  clock: () => number = () => now
 ) {
   const registration = store.get(id)
   if (!registration?.mirror || registration.paused || !remote.trash) return
@@ -190,22 +192,30 @@ export async function trashDeleted(
   for (const file of hold) store.saveFile({ ...file, status: 'trash-held' })
   for (const [index, file] of trash.entries()) {
     signal?.throwIfAborted()
-    const current = store.get(id)
-    if (!current?.mirror || current.paused) return
     // The scan ran before this pass's uploads: a file restored since then is left for the
     // next scan, and a root that went away trashes nothing.
-    if (!(await rootPresent(current.localPath))) return
-    if (await exists(join(current.localPath, file.relativePath))) continue
+    if (!(await rootPresent(registration.localPath))) return
+    if (await exists(join(registration.localPath, file.relativePath))) continue
+    // Read after the disk checks, right before the request: another worker's 429 saved during
+    // them holds every trash in the folder too, and a pause or a stop meanwhile still counts.
+    signal?.throwIfAborted()
+    const current = store.get(id)
+    if (!current?.mirror || current.paused) return
+    if ((current.trashWaitUntil ?? 0) > Math.max(now, clock())) return
     try {
       await remote.trash(current, file)
-      store.removeFile(id, file.relativePath)
-      store.recordTrash(id, now)
-      if (file.snapshotPath) await unlink(file.snapshotPath).catch(() => undefined)
+      const { snapshotPath, leaseLost } = store.recordTrashed(id, file, now)
+      if (snapshotPath) await unlink(snapshotPath).catch(() => undefined)
+      if (leaseLost) throw new SyncLeaseLost()
     } catch (error) {
+      if (error instanceof SyncLeaseLost) throw error
+      const limited = error instanceof ApiError && error.status === 429
+      // Kept before honoring a stop: refused requests count against the server's window.
+      const retryAt = limited ? clock() + (error.retryAfterMs ?? DEFAULT_THROTTLE_MS) : 0
+      if (limited) store.waitToTrash(id, retryAt)
       signal?.throwIfAborted()
-      if (error instanceof ApiError && error.status === 429) {
+      if (limited) {
         // Rate limited: the rest of this pass waits for Retry-After too.
-        const retryAt = now + (error.retryAfterMs ?? DEFAULT_THROTTLE_MS)
         for (const waiting of trash.slice(index))
           store.saveFile({ ...waiting, status: 'trash-retrying', retryAt, error: 'RATE_LIMITED' })
         return

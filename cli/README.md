@@ -16,7 +16,7 @@ for typed commands, its input schema.
 | Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                                                               | [Teler Files](#teler-files)                                                                                |
 | Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                                                                  | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
 | Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|search\|stop\|rename\|move\|share\|…`                                                                                                 | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
-| What runs and waits for you      | `status`, `watch`, `notifications [read\|read-all]`, `agent runs`                                                                                                                                          | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
+| What runs and waits for you      | `status`, `watch`, `notifications [read\|read-all]`, `agent runs`, `access-requests [show\|give\|decline]`                                                                                                 | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
 | Dashboards                       | `dashboard list\|get\|create\|duplicate\|add-widget\|update-widget\|live-updates\|remove-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                              | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
 | Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                                                                   | [Posts and sharing](#posts-and-sharing)                                                                    |
 | Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|archived\|restore\|delete-permanently\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
@@ -238,6 +238,23 @@ A turn that stopped to ask for your approval shows the state `awaiting_approval`
 `completed` (`awaitingApproval: true` in JSON) until you answer it or the approval expires.
 A server without this read answers 404: update it first.
 
+### Access requests
+
+```sh
+teler access-requests --org <org-id>                    # waiting for your answer, and your own
+teler access-requests show <request-id>                 # who asks, for what and why, and how to answer
+teler access-requests give <request-id> [--edit]        # a chat: they can view it, or also write with --edit
+teler access-requests decline <request-id> [--reason not-needed|sensitive|ask-for-summary|not-now]
+```
+
+When a colleague asks for something of yours (a chat they can't open, a connection's tables
+or Files), `teler notifications` names the request ID. Only the person who can give it answers
+a request. The CLI gives a chat, as `teler chat share` does, and declines any request; tables and
+Files are given on Home in the Teler app, where you pick what to give. Asking for access is done
+in the app. When they got access another way before your answer, the request is already closed:
+`give` and `decline` say so and fail. This needs a server that offers access requests to the CLI;
+an older one refuses them.
+
 ## Teler Files
 
 ```sh
@@ -330,10 +347,12 @@ to its end and prints its receipt (one JSON document with `--json`, the generate
 key included); a run that waits for someone's approval says where to give it in
 the app. `run-show`, `run-cancel` and `run-post` read, stop and post a run;
 `delivery` shows how the Agent's result emails fared and `--retry` sends failed
-ones again. `teler asks` lists the approvals that wait for you, with the app link
-where you answer each: the CLI never answers one. It takes `--project <id|slug>`, the project the run works in (without it, the
-run sees no project's tables), and `--approve <capability,...>` for what the
-Agent asks for. After it reads data, a run started this way skips anything that
+ones again. `teler asks` lists the Agent, schedule and dashboard approvals that wait
+for you outside chats, and `teler asks --chat <chat-id>` those of one chat, with the
+app link where you answer each: the CLI never answers one. A `teler run` that needs
+approval prints its own link. `agent run` takes `--project <id|slug>`, the
+project the run works in (without it, the run sees no project's tables), and
+`--approve <capability,...>` for what the Agent asks for. After it reads data, a run started this way skips anything that
 would need someone's approval, saving a File or table included, because what it
 read could steer it. After a read, only the Agent's scheduled runs may still
 create or update Files and tables, as approved for the schedule.
@@ -502,10 +521,12 @@ is permanent and cannot be undone. `teler chat archive <chat-id>` instead takes 
 out of chat lists and keeps it: `chat show` still opens it and `teler chat unarchive
 <chat-id>` brings it back.
 
-The rest of a chat's upkeep is there too, for the chat's owner:
+The rest of a chat's upkeep is there too. `search` finds chats in one organization
+that are yours or shared with you, except archived ones. Only the chat's owner can
+`rename`, `move`, `share` or `unshare` it:
 
 ```sh
-teler chat search "sales" --json                     # your chats by title
+teler chat search "sales" --json                     # chats by title
 teler chat stop <chat-id>                            # stop the reply running there
 teler chat rename <chat-id> "Q3 sales by region"
 teler chat move <chat-id> --project <id|slug>
@@ -562,9 +583,9 @@ teler connector access <connector-id> --scope org --yes   # share with the organ
 - `update` renames a connection, changes how often it syncs, or pauses and resumes it;
   `test` checks that it still reaches its source; `redetect` re-reads the chosen
   tables from the source.
-- `access` shows who may use a connection. Its owner shares it with the organization,
-  or makes it private (both ask for `--yes`), or adds and removes one person
-  by user ID (`--eligible` lists who can be added).
+- `access` shows who may use a connection. Its owner shares it with the organization
+  (asks for `--yes`), makes it private (asks for `--yes` when someone loses access),
+  or adds and removes one person by user ID (`--eligible` lists who can be added).
 - Deleting a connection, a table's column settings, and sources that sign in with a
   provider are in the Teler app.
 
@@ -991,7 +1012,7 @@ teler sync list
 teler sync status --json
 teler sync pause <registration-id>
 teler sync resume <registration-id>
-teler sync retry <registration-id> [--failed]
+teler sync retry <registration-id> [--failed] [--conflicts]
 teler sync ./reports --to /personal/reports --mirror
 teler sync confirm-deletes <registration-id> [--count <n>]
 teler sync remove <registration-id>
@@ -1012,7 +1033,18 @@ backoff (up to about four minutes); `sync status --json` shows each waiting
 file's `retryAt` and `error` code, and `sync retry <id>` tries them on the next
 pass (after any rate limit). A file that failed for good (for example an upload that
 was interrupted, or processing that failed) stays failed while its content is
-unchanged; `sync retry <id> --failed` uploads such files again. When
+unchanged; `sync retry <id> --failed` uploads such files again. A conflict (the
+File in Teler changed since it was synced, or no longer fits the file, such as a
+CSV whose columns changed: `SYNC_INCOMPATIBLE_SCHEMA`) is never uploaded over that
+File. After you move the File in Teler out of the way (trash, rename or move it),
+`sync retry <id> --conflicts` uploads the local file as a new File at its path;
+while a File is still there it stays a conflict. The reset file no longer belongs
+to its old File, so `--mirror` never trashes that File for it. The command resets
+the conflicts itself, so it is refused (`SYNC_WORKER_RUNNING`) while the CLI's sync
+worker (its daemon or a `sync --once` run) is running: stop it with `teler sync stop`
+first; the command starts the daemon again afterwards. It covers only folders the
+CLI syncs: Teler Desktop keeps its folders in its own sync state, which this command
+does not see. When
 Teler rate-limits uploads (HTTP 429), sync sends no further upload request, not even the
 commit of an upload that already started, until its `Retry-After` has passed
 (`throttledUntil`), because refused requests count against the limit. Credentials stay in the configured credential store;
@@ -1028,6 +1060,10 @@ reingesting unchanged content. Transient
 failures retry with bounded backoff. Pending jobs survive daemon restarts.
 `status --json` includes `daemonRunning`, registration status, and per-file state.
 A stopped daemon's lease can take up to 30 seconds to expire after a crash.
+A worker that loses its lease (for example after stalling for longer than that) writes
+nothing more and stops; a `sync --once` run then fails with `SYNC_WORKER_TOOK_OVER`,
+and its pending work is kept: run the command again to finish it. The daemon, when it is
+the worker that took the lease, finishes it too.
 
 Login services are not installed automatically. After logout/reboot, run any
 normal registration command or `sync resume <id>` to start the daemon again.
@@ -1140,5 +1176,6 @@ not a complete secret detector.
 
 Supported candidates include CSV/TSV, Excel/ODS, JSON/JSONL/NDJSON, text/Markdown,
 PDF, DOCX, HTML/RTF, and PNG/JPEG/WebP; server support and quotas are authoritative.
-Archives are excluded in this first iteration. There is no deletion mirroring,
-downloading, or two-way conflict resolution.
+Archives are excluded in this first iteration. Deleting a local file changes nothing in
+Teler unless the folder uses `--mirror`. There is no downloading or two-way conflict
+resolution.

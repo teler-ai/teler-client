@@ -22,8 +22,9 @@ import { changeSelection, discoveredSchema } from './connector-selection'
 import { parseControlInput } from './control-args'
 import { ApiError, CommandError, UsageError } from './errors'
 import { escapeHumanCell } from './human-cell'
+import { assertProjectReference, resolveProjectReference } from './project-reference'
 
-const USAGE = `Usage: teler connector list [--org <id>] [--project <id>] [--json]
+const USAGE = `Usage: teler connector list [--org <id>] [--project <id|slug>] [--json]
        teler connector show|test|discover|redetect|tables <connector-id> [--json]
        teler connector create --type <type> --name <name> ... (see \`teler connector create\`)
        teler connector schemas <connector-id> [--set <schema,...>] [--json]
@@ -88,10 +89,11 @@ async function list(client: TelerApiClient, output: Output, args: string[]) {
   const project = takeOption(args, '--project')
   assertNoFlags(args)
   if (args.length > 0) throw new UsageError(USAGE)
-  const query = new URLSearchParams({
-    organizationId: await resolveOrganizationId(client, organization),
-  })
-  if (project) query.set('projectId', project)
+  assertProjectReference(project)
+  const organizationId = await resolveOrganizationId(client, organization)
+  const projectId = await resolveProjectReference(client, project, organizationId)
+  const query = new URLSearchParams({ organizationId })
+  if (projectId) query.set('projectId', projectId)
   const listed = await client.json(
     `/api/connector?${query}`,
     z.object({ connectors: z.array(connectorSchema), total: z.number().optional() }).passthrough()

@@ -12,11 +12,12 @@ import {
 import { readSecret, type ReadStdin } from './connector-secret'
 import { ApiError, CommandError, UsageError } from './errors'
 import { escapeHumanCell } from './human-cell'
+import { assertProjectReference, resolveProjectReference } from './project-reference'
 
 export const CONNECTOR_CREATE_USAGE = `Usage: teler connector create --type <postgres|mysql|sql_server> --name <name> --host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure] [options]
        teler connector create --type <postgres|mysql|sql_server> --name <name> --connection-string-file <path|-> [options]
        teler connector create --type holded --name <name> --api-key-file <path|-> [options]
-Options: [--frequency ${FREQUENCIES.join('|')}] [--live-data] [--share-with-org] [--project <id>] [--org <id>] [--check-only] [--json]
+Options: [--frequency ${FREQUENCIES.join('|')}] [--live-data] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]
   every_10_minutes is for databases; --live-data for PostgreSQL.`
 
 const DATABASES = ['postgres', 'mysql', 'sql_server'] as const
@@ -169,6 +170,7 @@ export async function createConnector(
   if (liveData && type !== 'postgres') {
     throw new UsageError('--live-data is only for PostgreSQL connections')
   }
+  assertProjectReference(project)
   let credentials: Record<string, unknown>
   if (type === 'holded') {
     const apiKeyFile = takeOption(args, '--api-key-file')
@@ -184,13 +186,12 @@ export async function createConnector(
   assertNoFlags(args)
   if (args.length > 0) throw new UsageError(CONNECTOR_CREATE_USAGE)
   const organizationId = await resolveOrganizationId(client, organization)
+  const projectId = await resolveProjectReference(client, project, organizationId)
+  // An organization that manages access by project checks a connection only within a project.
+  const check = { organizationId, type, credentials, ...(projectId ? { projectId } : {}) }
 
   if (checkOnly) {
-    await testConnection(client, '/api/connector/test-credentials', {
-      organizationId,
-      type,
-      credentials,
-    })
+    await testConnection(client, '/api/connector/test-credentials', check)
     if (output.json) return emitJson(output, { success: true })
     return output.write('The credentials work. Nothing was saved.\n')
   }
@@ -199,18 +200,15 @@ export async function createConnector(
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        organizationId,
-        type,
+        ...check,
         name,
-        credentials,
         sharingScope: shareWithOrg ? 'org' : 'private',
         ...(frequency ? { syncFrequency: frequency } : {}),
         ...(liveData ? { liveReads: true } : {}),
-        ...(project ? { projectId: project } : {}),
       }),
     })
     .catch(explainSettingRefusal)
-    .catch((error: unknown) => explainRefusal(client, error, { organizationId, type, credentials }))
+    .catch((error: unknown) => explainRefusal(client, error, check))
   // A server from before live data neither keeps the setting nor sends it back.
   if (liveData && created.liveReads === undefined) {
     throw new CommandError(

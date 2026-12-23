@@ -105,7 +105,16 @@ describe('noticeText', () => {
     )
     expect(
       noticeText({ type: 'access_requested', title: 'Access requested', agentLabel: null })
-    ).toBe('Someone asked you for access')
+    ).toBe('Someone asked you for access: teler access-requests')
+    const requestId = 'access_req_01m2k72d22fqe8ww472ycs3px3'
+    const asked = { type: 'access_requested', title: 'Access requested', agentLabel: null }
+    expect(noticeText({ ...asked, accessRequestId: requestId })).toBe(
+      `Someone asked you for access: teler access-requests show ${requestId}`
+    )
+    // An odd ID never reaches the printed command.
+    expect(noticeText({ ...asked, accessRequestId: 'access_req_x; rm -rf ~' })).toBe(
+      'Someone asked you for access: teler access-requests'
+    )
     expect(noticeText({ type: 'brand_new', title: 'Something new', agentLabel: null })).toBe(
       'Something new'
     )

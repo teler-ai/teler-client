@@ -32,12 +32,12 @@ Usage:
   teler run python --file <code.py> --project <id|slug> --max-credits <amount> --idempotency-key <key>
              [--chat <id>] [--org <id>] [--execution-timeout <seconds>] [--capabilities <capability,...>]
              [--wait --timeout <seconds>] [--json]
-  teler connector list [--org <id>] [--project <id>] [--json]
+  teler connector list [--org <id>] [--project <id|slug>] [--json]
   teler connector show|test|discover|redetect|tables <connector-id> [--json]
   teler connector create --type <postgres|mysql|sql_server|holded> --name <name>
       [--host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure]
        | --connection-string-file <path|-> | --api-key-file <path|->]
-      [--frequency manual|every_10_minutes|hourly|daily|weekly] [--live-data] [--share-with-org] [--project <id>] [--org <id>] [--check-only] [--json]
+      [--frequency manual|every_10_minutes|hourly|daily|weekly] [--live-data] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]
   teler connector schemas <connector-id> [--set <schema,...>] [--json]
   teler connector select <connector-id> <table>... [--json]
   teler connector deselect <connector-id> <table>... --yes [--json]
@@ -81,6 +81,11 @@ Usage:
   teler asks [--chat <chat-id-or-url>] [--org <id>] [--json]
   teler asks show <ask-id> [--org <id>] [--json]
   The CLI lists asks and links to them; you answer them in the Teler app or on the iPhone.
+  teler access-requests [list] [--org <id>] [--json]
+  teler access-requests show <request-id> [--org <id>] [--json]
+  teler access-requests give <request-id> [--view|--edit] [--org <id>] [--json]
+  teler access-requests decline <request-id> [--reason not-needed|sensitive|ask-for-summary|not-now] [--org <id>] [--json]
+  The CLI gives a chat and declines any request; tables and Files are given in the Teler app.
   teler chat list [--limit <count>] [--json]
   teler chat seen <chat-id-or-url> [--json]
   teler chat show <chat-id-or-url> [--json]
@@ -97,6 +102,8 @@ Usage:
   chat delete is permanent and cannot be undone; chat archive hides a chat and keeps it.
   teler sync <folder> --to <remote-path> [--org <id>] [--project <id|slug>] [--mirror|--no-mirror] [--once] [--dry-run] [--json]
   teler sync list|status|pause|resume|retry|confirm-deletes|remove|stop|daemon [id] [--json]
+  teler sync retry <id> [--failed] [--conflicts] [--json]
+  sync retry --conflicts covers folders the CLI syncs (not Teler Desktop's) and needs its sync worker stopped.
   teler link pair <code> [--name <name>] [--json]
   teler link [start]
   teler link status|unpair [--json]
