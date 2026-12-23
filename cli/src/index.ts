@@ -202,6 +202,7 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
       (action === 'add-widget' ||
         action === 'archive' ||
         action === 'approve-refresh' ||
+        action === 'live-updates' ||
         ((action === 'create' || action === 'update') && !args.includes('--file')))
     ) {
       await runDashboardCommand(client, output, action, args)

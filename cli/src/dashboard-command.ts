@@ -18,6 +18,7 @@ import {
   widgetMutationResponseSchema,
 } from './dashboard-contract'
 import { takeApprovedCapabilities } from './capability-approval'
+import { runDashboardLiveUpdates } from './dashboard-live-updates'
 import { UsageError } from './errors'
 import { lazy, resolveProjectReference } from './project-reference'
 
@@ -172,6 +173,7 @@ export async function runDashboardCommand(
     else output.write(`Updated ${result.dashboardId}: ${refreshWords(result.refreshInterval)}\n`)
     return
   }
+  if (action === 'live-updates') return runDashboardLiveUpdates(client, output, args)
   if (action === 'archive') {
     const confirmed = takeFlag(args, '--yes')
     assertNoFlags(args)
@@ -211,6 +213,6 @@ export async function runDashboardCommand(
     return
   }
   throw new UsageError(
-    'Unknown dashboard command. Use list, get, create, add-widget, update, approve-refresh or archive.'
+    'Unknown dashboard command. Use list, get, create, add-widget, update, live-updates, approve-refresh or archive.'
   )
 }

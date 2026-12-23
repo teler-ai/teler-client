@@ -1,4 +1,5 @@
 import { command, type CliCommand } from './command-entry'
+import { LIVE_UPDATES_USAGE } from './dashboard-live-updates'
 
 /** The upkeep of chats and projects, as their owner does it in the app, for `teler schema`. */
 export const HOUSEKEEPING_COMMANDS: readonly CliCommand[] = [
@@ -130,6 +131,11 @@ export const UPKEEP_COMMANDS: readonly CliCommand[] = [
     'dashboard.update-widget',
     'dashboard update-widget <id> <widget-id> --file <json-file> [--org <id>] [--json]',
     'Change one widget of a dashboard from a JSON file with any of its position, config and sortOrder, as dashboard get shows them.'
+  ),
+  command(
+    'dashboard.live-updates',
+    LIVE_UPDATES_USAGE,
+    "Choose how often a live widget updates while its dashboard is open, as Live updates does in the app: Teler checks its live data every few seconds and reruns it when there are new rows. seconds (the default) reruns each time, 1m to 1h at most that often, and off leaves it to the dashboard's refresh. Each rerun is charged like a refresh; only a widget Teler made live has this (dashboard get shows config.live)."
   ),
   command(
     'dashboard.remove-widget',

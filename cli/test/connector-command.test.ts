@@ -510,3 +510,135 @@ describe('teler connector', () => {
     expect(sent).toEqual([])
   })
 })
+
+describe('teler connector live data', () => {
+  const live = { ...connector, syncFrequency: 'every_10_minutes', liveReads: true }
+
+  it('creates a PostgreSQL connection that syncs every 10 minutes and reads live data', async () => {
+    const { fetch, sent } = server(() => live)
+    const path = await secretFile(0o600)
+    const result = await cli(
+      ['connector', 'create', '--type', 'postgres', '--name', 'Warehouse', ...database].concat([
+        '--password-file',
+        path,
+        '--frequency',
+        'every_10_minutes',
+        '--live-data',
+      ]),
+      fetch
+    )
+    expect(result.exitCode).toBe(0)
+    expect(sent[0]?.body).toMatchObject({ syncFrequency: 'every_10_minutes', liveReads: true })
+    expect(result.stdout).toContain(
+      `Created Warehouse (${connectorId}), only yours, with live data.`
+    )
+  })
+
+  it('refuses what a source cannot have before reading a secret or calling Teler', async () => {
+    const { fetch, sent } = server(() => live)
+    const path = await secretFile(0o600)
+    const mysql = await cli(
+      ['connector', 'create', '--type', 'mysql', '--name', 'Shop', ...database].concat([
+        '--password-file',
+        path,
+        '--live-data',
+      ]),
+      fetch
+    )
+    expect(mysql.exitCode).toBe(2)
+    expect(mysql.stderr).toContain('--live-data is only for PostgreSQL connections')
+    const holded = await cli(
+      ['connector', 'create', '--type', 'holded', '--name', 'Books', '--api-key-file', path].concat(
+        ['--frequency', 'every_10_minutes']
+      ),
+      fetch
+    )
+    expect(holded.exitCode).toBe(2)
+    expect(holded.stderr).toContain('every_10_minutes is only for database connections')
+    expect(sent).toEqual([])
+  })
+
+  it('turns live data on and off, and syncs every 10 minutes', async () => {
+    const { fetch, sent } = server(({ body }) => ({
+      ...live,
+      liveReads: (body as { liveReads?: boolean }).liveReads ?? true,
+    }))
+    const on = await cli(
+      ['connector', 'update', connectorId, '--frequency', 'every_10_minutes', '--live-data'],
+      fetch
+    )
+    const off = await cli(['connector', 'update', connectorId, '--no-live-data'], fetch)
+    expect(sent).toEqual([
+      { method: 'PATCH', path: one, body: { syncFrequency: 'every_10_minutes', liveReads: true } },
+      { method: 'PATCH', path: one, body: { liveReads: false } },
+    ])
+    expect(on.stdout).toBe(
+      `${connectorId}\tpostgres\tready\tevery_10_minutes, live data\tprivate\tWarehouse\n`
+    )
+    expect(off.stdout).toBe(
+      `${connectorId}\tpostgres\tready\tevery_10_minutes\tprivate\tWarehouse\n`
+    )
+    const both = await cli(
+      ['connector', 'update', connectorId, '--live-data', '--no-live-data'],
+      fetch
+    )
+    expect(both.exitCode).toBe(2)
+    expect(sent).toHaveLength(2)
+  })
+
+  it('lists which connections read live data', async () => {
+    const { fetch } = server(() => ({ connectors: [live] }))
+    const result = await cli(['connector', 'list'], fetch)
+    expect(result.stdout).toBe(
+      `${connectorId}\tpostgres\tready\tevery_10_minutes, live data\tprivate\tWarehouse\n`
+    )
+  })
+
+  it('says live data is only for PostgreSQL when Teler refuses it', async () => {
+    const { fetch } = server(() =>
+      Response.json(
+        { error: 'Live reads are only for PostgreSQL connectors.', code: 'LIVE_READS_NOT_ALLOWED' },
+        { status: 400 }
+      )
+    )
+    const result = await cli(['connector', 'update', connectorId, '--live-data'], fetch)
+    expect(result.exitCode).not.toBe(0)
+    expect(result.stderr).toContain('Live data is only for PostgreSQL connections.')
+  })
+
+  it('says every 10 minutes is only for databases when Teler refuses it', async () => {
+    const { fetch } = server(() =>
+      Response.json(
+        { error: 'internal words', code: 'SYNC_FREQUENCY_NOT_ALLOWED' },
+        { status: 400 }
+      )
+    )
+    const result = await cli(
+      ['connector', 'update', connectorId, '--frequency', 'every_10_minutes'],
+      fetch
+    )
+    expect(result.exitCode).not.toBe(0)
+    expect(result.stderr).toContain('every_10_minutes is only for database connections.')
+    expect(result.stderr).not.toContain('internal words')
+  })
+
+  it('says so when the Teler server does not offer live data yet', async () => {
+    const { fetch } = server(() => connector)
+    const path = await secretFile(0o600)
+    const created = await cli(
+      ['connector', 'create', '--type', 'postgres', '--name', 'Warehouse', ...database].concat([
+        '--password-file',
+        path,
+        '--live-data',
+      ]),
+      fetch
+    )
+    expect(created.exitCode).not.toBe(0)
+    expect(created.stderr).toContain(
+      `Created Warehouse (${connectorId}) without live data: this Teler server does not offer it yet.`
+    )
+    const updated = await cli(['connector', 'update', connectorId, '--live-data'], fetch)
+    expect(updated.exitCode).not.toBe(0)
+    expect(updated.stderr).toContain('This Teler server does not offer live data yet.')
+  })
+})

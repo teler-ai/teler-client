@@ -17,7 +17,7 @@ for typed commands, its input schema.
 | Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                                                                  | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
 | Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|search\|stop\|rename\|move\|share\|…`                                                                                                 | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
 | What runs and waits for you      | `status`, `watch`, `notifications [read\|read-all]`, `agent runs`, `access-requests [show\|give\|decline]`                                                                                                 | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
-| Dashboards                       | `dashboard list\|get\|create\|duplicate\|add-widget\|update-widget\|remove-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                                            | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
+| Dashboards                       | `dashboard list\|get\|create\|duplicate\|add-widget\|update-widget\|live-updates\|remove-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                              | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
 | Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                                                                   | [Posts and sharing](#posts-and-sharing)                                                                    |
 | Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|archived\|restore\|delete-permanently\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
 | Code Files and File schedules    | `files save-code\|run\|result\|runs\|output`, `schedule file create\|show\|quote\|approve\|pause\|resume\|re-pin\|runs\|latest\|delete`                                                                    | [Code Files and File schedules](#code-files-and-file-schedules)                                            |
@@ -576,6 +576,10 @@ teler connector access <connector-id> --scope org --yes   # share with the organ
 - `select` adds tables and keeps the ones already chosen with their sync settings; a new
   table gets the sync mode `discover` shows. `deselect <id> <table>... --yes` takes tables
   out, which deletes the rows Teler synced for them.
+- Databases can sync every 10 minutes (`--frequency every_10_minutes`). With `--live-data`
+  (PostgreSQL, on `create` or `update`; `--no-live-data` turns it off), questions,
+  dashboards and schedules also read the rows the source added since the last sync,
+  with a small read-only query on your database each time.
 - `update` renames a connection, changes how often it syncs, or pauses and resumes it;
   `test` checks that it still reaches its source; `redetect` re-reads the chosen
   tables from the source.
@@ -717,6 +721,7 @@ teler dashboard list --org <org-id> --limit 20 --json   # next page: --cursor <n
 teler dashboard get <dashboard-id> --org <org-id> --json
 teler dashboard duplicate <dashboard-id> --name "Board review" --json   # a copy you own
 teler dashboard update-widget <dashboard-id> <widget-id> --file widget.json --json
+teler dashboard live-updates <dashboard-id> <widget-id> 15m --json
 teler dashboard remove-widget <dashboard-id> <widget-id> --yes --json
 teler dashboard archive <dashboard-id> --yes --json
 ```
@@ -725,6 +730,14 @@ teler dashboard archive <dashboard-id> --yes --json
 `sortOrder`, as `dashboard get` shows them. Removing a widget keeps the chart or table it
 showed. A copy carries the widgets and filters; an analysis a widget runs is copied as a
 draft, so it needs its own approval before it runs in the copy.
+
+A live widget (`config.live: true` in `dashboard get`) shows what is happening now on a
+connection with live data. While its dashboard is open, Teler checks that data every few seconds
+and reruns the widget when there are new rows; each rerun is charged like a refresh.
+`dashboard live-updates` sets its pace, like Live updates in the app's widget menu: `seconds`
+(the default), at most every `1m`, `5m`, `15m` or `1h`, or `off`, which leaves it to the
+dashboard's refresh. It needs a server with live widgets and refuses any other widget with
+`WIDGET_NOT_LIVE`.
 
 A widget added with `--schedule` follows a scheduled code File: each successful run of the
 schedule, or its owner's Run now, redraws its chart. Only the schedule's owner can add one, to

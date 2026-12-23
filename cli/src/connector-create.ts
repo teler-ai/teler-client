@@ -3,6 +3,12 @@ import type { TelerApiClient } from './api'
 import type { Output } from './chats'
 import { assertNoFlags, takeFlag, takeOption } from './command-args'
 import { emitJson, resolveOrganizationId } from './command-output'
+import {
+  checkFrequency,
+  explainSettingRefusal,
+  FAST_FREQUENCY,
+  FREQUENCIES,
+} from './connector-live-data'
 import { readSecret, type ReadStdin } from './connector-secret'
 import { ApiError, CommandError, UsageError } from './errors'
 import { escapeHumanCell } from './human-cell'
@@ -11,10 +17,10 @@ import { assertProjectReference, resolveProjectReference } from './project-refer
 export const CONNECTOR_CREATE_USAGE = `Usage: teler connector create --type <postgres|mysql|sql_server> --name <name> --host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure] [options]
        teler connector create --type <postgres|mysql|sql_server> --name <name> --connection-string-file <path|-> [options]
        teler connector create --type holded --name <name> --api-key-file <path|-> [options]
-Options: [--frequency manual|hourly|daily|weekly] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]`
+Options: [--frequency ${FREQUENCIES.join('|')}] [--live-data] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]
+  every_10_minutes is for databases; --live-data for PostgreSQL.`
 
 const DATABASES = ['postgres', 'mysql', 'sql_server'] as const
-const FREQUENCIES = ['manual', 'hourly', 'daily', 'weekly'] as const
 
 export const connectorSchema = z
   .object({
@@ -27,6 +33,8 @@ export const connectorSchema = z
     sharingScope: z.string().optional(),
     lastSyncAt: z.string().nullable().optional(),
     lastSyncError: z.string().nullable().optional(),
+    /** Live data; absent from servers that do not offer it. */
+    liveReads: z.boolean().optional(),
   })
   .passthrough()
 
@@ -137,7 +145,9 @@ async function databaseCredentials(args: string[], readStdin?: ReadStdin) {
  * `teler connector create`: a database or Holded connection from credentials read from a private
  * file or standard input. It starts as only yours (`--share-with-org` shares it with the
  * organization); Teler checks the credentials before saving it. `--check-only` checks them and
- * saves nothing. Sign-in providers and SAP SuccessFactors are set up in the Teler app.
+ * saves nothing. `--live-data` (PostgreSQL) makes questions, dashboards and schedules also read the
+ * rows the source added since the last sync. Sign-in providers and SAP SuccessFactors are set up in
+ * the Teler app.
  */
 export async function createConnector(
   client: TelerApiClient,
@@ -147,14 +157,18 @@ export async function createConnector(
 ): Promise<void> {
   const type = takeOption(args, '--type')
   const name = takeOption(args, '--name')
-  const frequency = takeOption(args, '--frequency')
+  const frequency = checkFrequency(takeOption(args, '--frequency'))
+  const liveData = takeFlag(args, '--live-data')
   const project = takeOption(args, '--project')
   const organization = takeOption(args, '--org')
   const shareWithOrg = takeFlag(args, '--share-with-org')
   const checkOnly = takeFlag(args, '--check-only')
   if (!type || (!name && !checkOnly)) throw new UsageError(CONNECTOR_CREATE_USAGE)
-  if (frequency && !FREQUENCIES.some((value) => value === frequency)) {
-    throw new UsageError(`--frequency must be one of ${FREQUENCIES.join(', ')}`)
+  if (frequency === FAST_FREQUENCY && type === 'holded') {
+    throw new UsageError(`--frequency ${FAST_FREQUENCY} is only for database connections`)
+  }
+  if (liveData && type !== 'postgres') {
+    throw new UsageError('--live-data is only for PostgreSQL connections')
   }
   assertProjectReference(project)
   let credentials: Record<string, unknown>
@@ -190,12 +204,22 @@ export async function createConnector(
         name,
         sharingScope: shareWithOrg ? 'org' : 'private',
         ...(frequency ? { syncFrequency: frequency } : {}),
+        ...(liveData ? { liveReads: true } : {}),
       }),
     })
+    .catch(explainSettingRefusal)
     .catch((error: unknown) => explainRefusal(client, error, check))
+  // A server from before live data neither keeps the setting nor sends it back.
+  if (liveData && created.liveReads === undefined) {
+    throw new CommandError(
+      'LIVE_DATA_UNAVAILABLE',
+      `Created ${escapeHumanCell(created.name)} (${created.id}) without live data: this Teler server does not offer it yet.`,
+      `Turn it on with \`teler connector update ${created.id} --live-data\` once it does.`
+    )
+  }
   if (output.json) return emitJson(output, created)
   output.write(
-    `Created ${escapeHumanCell(created.name)} (${created.id}), ${shareWithOrg ? 'shared with the organization' : 'only yours'}.\n` +
+    `Created ${escapeHumanCell(created.name)} (${created.id}), ${shareWithOrg ? 'shared with the organization' : 'only yours'}${created.liveReads ? ', with live data' : ''}.\n` +
       `Next: \`teler connector discover ${created.id}\`, then \`teler connector select ${created.id} <table>...\` and \`teler connector sync ${created.id}\`.\n`
   )
 }

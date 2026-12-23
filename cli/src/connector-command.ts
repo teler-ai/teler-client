@@ -10,6 +10,13 @@ import {
   testConnection,
   CONNECTOR_CREATE_USAGE,
 } from './connector-create'
+import {
+  checkFrequency,
+  explainSettingRefusal,
+  FREQUENCIES,
+  liveDataNote,
+  takeLiveData,
+} from './connector-live-data'
 import type { ReadStdin } from './connector-secret'
 import { changeSelection, discoveredSchema } from './connector-selection'
 import { parseControlInput } from './control-args'
@@ -24,7 +31,7 @@ const USAGE = `Usage: teler connector list [--org <id>] [--project <id|slug>] [-
        teler connector select <connector-id> <table>... [--json]
        teler connector deselect <connector-id> <table>... --yes [--json]
        teler connector sync <connector-id> [--table <name>] [--json]
-       teler connector update <connector-id> [--name <name>] [--frequency manual|hourly|daily|weekly] [--pause | --resume] [--json]
+       teler connector update <connector-id> [--name <name>] [--frequency ${FREQUENCIES.join('|')}] [--live-data | --no-live-data] [--pause | --resume] [--json]
        teler connector access <connector-id> [...] (see \`teler connector access\`)`
 
 const connectorIdSchema = z.string().regex(/^conn_[0-9a-hjkmnp-tv-z]{26}$/)
@@ -38,7 +45,6 @@ const tableSchema = z
     sourceRef: z.string().nullable().optional(),
   })
   .passthrough()
-const FREQUENCIES = ['manual', 'hourly', 'daily', 'weekly']
 
 function json(method: string, body?: unknown): RequestInit {
   return {
@@ -70,7 +76,7 @@ async function unlessSyncing<T>(connectorId: string, request: Promise<T>): Promi
 function connectorLine(connector: z.infer<typeof connectorSchema>): string {
   const state = connector.syncPaused ? 'paused' : (connector.syncFrequency ?? '')
   const shared = connector.sharingScope === 'org' ? 'org' : 'private'
-  return `${connector.id}\t${escapeHumanCell(connector.type)}\t${escapeHumanCell(connector.status)}\t${state}\t${shared}\t${escapeHumanCell(connector.name)}\n`
+  return `${connector.id}\t${escapeHumanCell(connector.type)}\t${escapeHumanCell(connector.status)}\t${state}${liveDataNote(connector)}\t${shared}\t${escapeHumanCell(connector.name)}\n`
 }
 
 function tableLine(table: z.infer<typeof tableSchema>): string {
@@ -164,21 +170,30 @@ async function discover(client: TelerApiClient, output: Output, base: string) {
 
 async function update(client: TelerApiClient, output: Output, base: string, args: string[]) {
   const name = takeOption(args, '--name')
-  const frequency = takeOption(args, '--frequency')
+  const frequency = checkFrequency(takeOption(args, '--frequency'))
+  const liveData = takeLiveData(args)
   const pause = takeFlag(args, '--pause')
   const resume = takeFlag(args, '--resume')
   assertNoFlags(args)
   if (args.length > 0 || (pause && resume)) throw new UsageError(USAGE)
-  if (frequency && !FREQUENCIES.includes(frequency)) {
-    throw new UsageError(`--frequency must be one of ${FREQUENCIES.join(', ')}`)
-  }
   const patch = {
     ...(name ? { name } : {}),
     ...(frequency ? { syncFrequency: frequency } : {}),
+    ...(liveData === undefined ? {} : { liveReads: liveData }),
     ...(pause || resume ? { syncPaused: pause } : {}),
   }
   if (Object.keys(patch).length === 0) throw new UsageError(USAGE)
-  const saved = await client.json(base, connectorSchema, json('PATCH', patch))
+  const saved = await client
+    .json(base, connectorSchema, json('PATCH', patch))
+    .catch(explainSettingRefusal)
+  // A server from before live data neither keeps the setting nor sends it back.
+  if (liveData !== undefined && saved.liveReads === undefined) {
+    const others = Object.keys(patch).length > 1 ? ' The other changes were saved.' : ''
+    throw new CommandError(
+      'LIVE_DATA_UNAVAILABLE',
+      `This Teler server does not offer live data yet.${others}`
+    )
+  }
   if (output.json) return emitJson(output, saved)
   output.write(connectorLine(saved))
 }
