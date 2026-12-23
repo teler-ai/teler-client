@@ -586,6 +586,47 @@ describe('teler connector live data', () => {
     expect(sent).toHaveLength(2)
   })
 
+  it('warns when syncs are too far apart for live data, with the command that fixes it', async () => {
+    const saved = { ...connector, syncFrequency: 'daily', liveReads: true }
+    const { fetch } = server(({ body }) => ({ ...saved, ...(body as object) }))
+    const update = async (...flags: string[]) =>
+      (await cli(['connector', 'update', connectorId, ...flags], fetch)).stdout
+    const fix = `teler connector update ${connectorId} --frequency every_10_minutes`
+
+    const on = await update('--live-data')
+    expect(on).toContain('Warning: it syncs daily.')
+    expect(on).toContain('more than about 200,000 new rows')
+    expect(on).toContain(fix)
+    expect(on).toContain('use more credits')
+    expect(await update('--frequency', 'manual')).toContain('only when someone starts it')
+
+    const paused = await update('--frequency', 'every_10_minutes', '--pause')
+    expect(paused).toContain('Warning: syncs are paused.')
+    expect(paused).toContain(`teler connector update ${connectorId} --resume\``)
+
+    // Nothing to warn about: the fastest sync, no live data, or a change that is not about either.
+    expect(await update('--frequency', 'every_10_minutes')).not.toContain('Warning')
+    expect(await update('--no-live-data')).not.toContain('Warning')
+    expect(await update('--name', 'Orders')).not.toContain('Warning')
+  })
+
+  it('warns on create too, and keeps --json output to the connection alone', async () => {
+    const saved = { ...connector, syncFrequency: 'daily', liveReads: true }
+    const { fetch } = server(() => saved)
+    const create = async (...flags: string[]) =>
+      cli(
+        ['connector', 'create', '--type', 'postgres', '--name', 'Warehouse', ...database].concat([
+          '--password-file',
+          await secretFile(0o600),
+          '--live-data',
+          ...flags,
+        ]),
+        fetch
+      )
+    expect((await create()).stdout).toContain('Warning: it syncs daily.')
+    expect(JSON.parse((await create('--json')).stdout)).toEqual(saved)
+  })
+
   it('lists which connections read live data', async () => {
     const { fetch } = server(() => ({ connectors: [live] }))
     const result = await cli(['connector', 'list'], fetch)

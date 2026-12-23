@@ -579,7 +579,11 @@ teler connector access <connector-id> --scope org --yes   # share with the organ
 - Databases can sync every 10 minutes (`--frequency every_10_minutes`). With `--live-data`
   (PostgreSQL, on `create` or `update`; `--no-live-data` turns it off), questions,
   dashboards and schedules also read the rows the source added since the last sync,
-  with a small read-only query on your database each time.
+  with a small read-only query on your database each time. When more than about 200,000 rows
+  arrive in a table between syncs, Teler reads its last synced copy alone, so use live data
+  with a sync every 10 minutes; `create` and `update` warn when it is slower. Dashboards and
+  Agents set to run when data changes can run after every sync, so a faster one can use more
+  credits.
 - `update` renames a connection, changes how often it syncs, or pauses and resumes it;
   `test` checks that it still reaches its source; `redetect` re-reads the chosen
   tables from the source.

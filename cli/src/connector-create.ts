@@ -8,6 +8,7 @@ import {
   explainSettingRefusal,
   FAST_FREQUENCY,
   FREQUENCIES,
+  slowSyncWarning,
 } from './connector-live-data'
 import { readSecret, type ReadStdin } from './connector-secret'
 import { ApiError, CommandError, UsageError } from './errors'
@@ -220,6 +221,7 @@ export async function createConnector(
   if (output.json) return emitJson(output, created)
   output.write(
     `Created ${escapeHumanCell(created.name)} (${created.id}), ${shareWithOrg ? 'shared with the organization' : 'only yours'}${created.liveReads ? ', with live data' : ''}.\n` +
-      `Next: \`teler connector discover ${created.id}\`, then \`teler connector select ${created.id} <table>...\` and \`teler connector sync ${created.id}\`.\n`
+      `Next: \`teler connector discover ${created.id}\`, then \`teler connector select ${created.id} <table>...\` and \`teler connector sync ${created.id}\`.\n` +
+      slowSyncWarning(created)
   )
 }

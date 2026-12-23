@@ -40,7 +40,10 @@ teler connector sync <connector-id>
   `--pause`/`--resume`.
 - Databases can sync `--frequency every_10_minutes`. `--live-data` (PostgreSQL, on `create` or
   `update`) makes every read also take the rows added since the last sync, with a small read-only
-  query on the person's database each time.
+  query on the person's database each time. Turn it on together with
+  `--frequency every_10_minutes`: a table that gets more than about 200,000 new rows between syncs
+  is read from its last synced copy alone. Say first that dashboards and Agents set to run when data
+  changes can then run more often and use more credits.
 - `connector access <id>` shows who may use it; `--scope org|private`, `--add`/`--remove <user-id>`
   change it. Sharing with the whole organization or making it private needs `--yes`: ask the
   person first.
