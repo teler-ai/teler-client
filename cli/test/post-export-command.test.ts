@@ -78,6 +78,7 @@ describe('post export without --file', () => {
       ['post_1', '--output', output],
       [postId, '--output', output, '--language', 'xx'],
       [postId, '--output', output, '--timezone', '../zone'],
+      [postId, '--output', output, '--timezone', 'Nowhere/City'],
       [postId, '--output', output, '--yes'],
     ])
       expect((await cli(['post', 'export', ...args], fetch)).exitCode).toBe(2)
@@ -118,7 +119,7 @@ describe('post export without --file', () => {
     ['FORMAT_UNSUPPORTED', 409, false, 'kind of post', undefined],
     ['PDF_RENDER_FAILED', 422, false, 'chart', 'Teler app'],
     ['PDF_RENDERER_NOT_CONFIGURED', 503, false, 'cannot make PDFs', 'administrator'],
-    ['PDF_RENDERER_BUSY', 503, true, 'another PDF', 'half a minute'],
+    ['PDF_RENDERER_BUSY', 503, true, 'cannot make this PDF just now', 'half a minute'],
   ])('says what %s means', async (code, status, retryable, message, hint) => {
     const directory = await temporary()
     const args = ['post', 'export', postId, '--output', join(directory, 'post.pdf'), '--json']

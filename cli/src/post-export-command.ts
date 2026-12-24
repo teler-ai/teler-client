@@ -27,9 +27,18 @@ const REFUSALS: RefusalWords = {
     'This Teler server cannot make PDFs.',
     'The administrator of the server can set that up.',
   ],
-  PDF_RENDERER_BUSY: ['Teler is making another PDF just now.'],
+  PDF_RENDERER_BUSY: ['Teler cannot make this PDF just now, usually because it is making another.'],
 }
 const USAGE = 'export <post-id> --output <file.pdf> [--language <language>] [--timezone <zone>]'
+
+/** A zone this computer knows too: Teler refuses another without saying which part is wrong. */
+const knownTimeZoneSchema = timeZoneSchema.refine((timeZone) => {
+  try {
+    return Boolean(new Intl.DateTimeFormat('en', { timeZone }))
+  } catch {
+    return false
+  }
+}, 'unknown time zone')
 
 /** This computer's time zone, which the dates in the PDF are then in; none when it has no name. */
 const localTimeZone = () =>
@@ -70,7 +79,7 @@ export async function runPostExportCommand(
   const timeZone =
     timeZoneOption === undefined
       ? localTimeZone()
-      : parseControlInput(timeZoneSchema, timeZoneOption, '--timezone', {
+      : parseControlInput(knownTimeZoneSchema, timeZoneOption, '--timezone', {
           hint: 'use an IANA zone such as Europe/Madrid',
         })
   await assertNewFile(destination)
