@@ -21,7 +21,7 @@ export const HOUSEKEEPING_COMMANDS: readonly CliCommand[] = [
   command(
     'chat.inbox',
     'chat inbox [--section open|snoozed|closed|shared] [--offset <count>] [--project <id|slug>] [--org <id>] [--json]',
-    'List the chats of an organization by inbox section, as the app does: your open, snoozed and closed ones, and those shared with you, saying which open ones ask you something or wait for your approval. A chat that is quiet for a week closes by itself; archived chats are left out. --offset pages --section closed and --section shared. In JSON a section is { chats, total, hasMore }, and without --section the closed one is called settled.'
+    'List the chats of an organization by inbox section, as the app does: your open, snoozed and closed ones, and those shared with you, saying which open ones ask you something or wait for your approval. A chat that is quiet for a week closes by itself; archived chats are left out. --project narrows it to a project and the projects inside it. --offset pages --section closed and --section shared. In JSON a section is { chats, total, hasMore }, and without --section the closed one is called settled.'
   ),
   command(
     'chat.snooze',

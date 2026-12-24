@@ -251,10 +251,10 @@ teler chat reopen <chat-id>
 ```
 
 These are the app's Snooze, Wake now, Close and Reopen, for your own chats. `inbox` says which open
-chats ask you something or wait for your approval, and takes `--project <id|slug>`. With `--json` a
-section is `{ chats, total, hasMore }`; without `--section` the answer holds all four, the closed
-one as `settled`. A snooze ends at most 366 days ahead, and a chat that is still running cannot be
-snoozed or closed.
+chats ask you something or wait for your approval, and takes `--project <id|slug>`, which also lists
+the chats of the projects inside it. With `--json` a section is `{ chats, total, hasMore }`; without
+`--section` the answer holds all four, the closed one as `settled`. A snooze ends at most 366 days
+ahead, and a chat that is still running cannot be snoozed or closed.
 
 A new message wakes a snoozed chat and reopens a closed one, and so do `chat rename`, `chat archive`
 and `chat unarchive`: rename first, then close. A chat that is quiet for a week closes by itself.

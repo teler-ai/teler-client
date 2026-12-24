@@ -202,13 +202,13 @@ describe('teler chat inbox', () => {
     )
     expect(closed.stdout).toBe(
       `${chatId}\tclosed\tsince ${NOW}\tSales\n` +
-        '30 chats are closed; --section closed --offset 26 shows the next ones.\n'
+        '30 chats are closed; --section closed --offset 26 with the same --org shows the next ones.\n'
     )
     await cli(['chat', 'inbox', '--section', 'shared', '--project', projectId], teler.fetch)
     expect(teler.sent.map(({ path }) => path)).toEqual([
       `/api/chat-inbox?organizationId=${orgId}`,
       `/api/chat-inbox/settled?organizationId=${orgId}&offset=25`,
-      `/api/chat-inbox/shared?organizationId=${orgId}&projectId=${projectId}`,
+      `/api/chat-inbox/shared?organizationId=${orgId}&projectId=${projectId}&inside=include`,
     ])
   })
 
@@ -235,8 +235,23 @@ describe('teler chat inbox', () => {
     await cli(['chat', 'inbox', '--project', 'reports'], teler.fetch)
     expect(teler.sent.map(({ path }) => path)).toEqual([
       `/api/projects?organizationId=${orgId}`,
-      `/api/chat-inbox?organizationId=${orgId}&projectId=${projectId}`,
+      `/api/chat-inbox?organizationId=${orgId}&projectId=${projectId}&inside=include`,
     ])
+  })
+
+  it('names the options the next page needs again', async () => {
+    const teler = server(({ path }) =>
+      path.includes('/shared?') ? page([listed('Team')], 9) : inbox
+    )
+    const project = ['chat', 'inbox', '--project', projectId]
+    const both = await cli([...project, '--org', orgId], teler.fetch)
+    expect(both.stdout).toContain(
+      '--section closed --offset 1 with the same --org and --project shows the next ones.\n'
+    )
+    const shared = await cli([...project, '--section', 'shared'], teler.fetch)
+    expect(shared.stdout).toContain(
+      '--section shared --offset 1 with the same --project shows the next ones.\n'
+    )
   })
 
   it('says when there is nothing, and when open chats are more than Teler lists', async () => {
@@ -245,6 +260,13 @@ describe('teler chat inbox', () => {
     expect((await cli(['chat', 'inbox'], none.fetch)).stdout).toBe('No chats in your inbox.\n')
     expect((await cli(['chat', 'inbox', '--section', 'open'], none.fetch)).stdout).toBe(
       'No open chats.\n'
+    )
+    const project = ['chat', 'inbox', '--project', projectId]
+    expect((await cli(project, none.fetch)).stdout).toBe(
+      'No chats in your inbox for this project.\n'
+    )
+    expect((await cli([...project, '--section', 'open'], none.fetch)).stdout).toBe(
+      'No open chats for this project.\n'
     )
     const many = server(() => ({ ...empty, open: page([listed('Plan')], 140) }))
     expect((await cli(['chat', 'inbox', '--section', 'open'], many.fetch)).stdout).toBe(

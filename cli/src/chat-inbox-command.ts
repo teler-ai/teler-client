@@ -172,18 +172,26 @@ function detail({ needsYou, snoozedUntil, settledAt }: InboxState): string {
   return needsYou === null ? '' : (NEEDS.get(needsYou) ?? 'needs you')
 }
 
-function writeSection(output: Output, section: Section, page: Page, offset: number) {
+interface Asked {
+  offset: number
+  /** The end of an empty answer: only the chats of one project were asked for. */
+  scope: string
+  /** The options the next page needs again. */
+  again: string
+}
+
+function writeSection(output: Output, section: Section, page: Page, asked: Asked) {
   for (const chat of page.chats) {
     output.write(
       `${chat.id}\t${section}\t${detail(chat.inbox)}\t${escapeHumanCell(chat.title ?? 'Untitled')}\n`
     )
   }
   if (!page.hasMore) return
-  const listed = offset + page.chats.length
+  const listed = asked.offset + page.chats.length
   output.write(
     `${page.total} chats are ${section}; ` +
       (PAGED.has(section)
-        ? `--section ${section} --offset ${listed} shows the next ones.\n`
+        ? `--section ${section} --offset ${listed}${asked.again} shows the next ones.\n`
         : `only the first ${listed} are listed.\n`)
   )
 }
@@ -214,8 +222,18 @@ async function inbox(client: TelerApiClient, output: Output, args: string[]) {
   const organizationId = await resolveOrganizationId(client, organizationOption)
   const projectId = await resolveProjectReference(client, reference, organizationId)
   const query = new URLSearchParams({ organizationId })
-  if (projectId) query.set('projectId', projectId)
+  if (projectId) {
+    query.set('projectId', projectId)
+    // With the chats of the projects inside it, as the app lists them; most projects hold none.
+    query.set('inside', 'include')
+  }
   if (offset > 0) query.set('offset', String(offset))
+  const given = [organizationOption && '--org', reference && '--project'].filter(Boolean)
+  const asked = {
+    offset,
+    scope: reference ? ' for this project' : '',
+    again: given.length > 0 ? ` with the same ${given.join(' and ')}` : '',
+  }
   if (section && paged) {
     const page = await inOwnWords(
       openedToCli(
@@ -226,26 +244,26 @@ async function inbox(client: TelerApiClient, output: Output, args: string[]) {
       ),
       INBOX_REFUSALS
     )
-    return writePage(output, section, page, offset)
+    return writePage(output, section, page, asked)
   }
   const all = await inOwnWords(
     openedToCli(client.json(`/api/chat-inbox?${query}`, inboxSchema)),
     INBOX_REFUSALS
   )
-  if (section) return writePage(output, section, all[SECTIONS[section]], 0)
+  if (section) return writePage(output, section, all[SECTIONS[section]], asked)
   if (output.json) return emitJson(output, all)
-  for (const each of sectionSchema.options) writeSection(output, each, all[SECTIONS[each]], 0)
+  for (const each of sectionSchema.options) writeSection(output, each, all[SECTIONS[each]], asked)
   if (sectionSchema.options.every((each) => all[SECTIONS[each]].chats.length === 0)) {
-    output.write('No chats in your inbox.\n')
+    output.write(`No chats in your inbox${asked.scope}.\n`)
   }
 }
 
-function writePage(output: Output, section: Section, page: Page, offset: number) {
+function writePage(output: Output, section: Section, page: Page, asked: Asked) {
   if (output.json) return emitJson(output, page)
   if (page.chats.length === 0) {
-    return output.write(`No ${offset > 0 ? 'more ' : ''}${section} chats.\n`)
+    return output.write(`No ${asked.offset > 0 ? 'more ' : ''}${section} chats${asked.scope}.\n`)
   }
-  writeSection(output, section, page, offset)
+  writeSection(output, section, page, asked)
 }
 
 /**

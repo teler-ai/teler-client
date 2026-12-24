@@ -43,7 +43,8 @@ teler chat delete <chat-id> --yes --json   # permanent: cannot be undone
 teler chat shares <chat-id> --json
 teler chat share <chat-id> <email> --json  # a member of its organization; --view to only read
 teler chat unshare <chat-id> <user-id> --json
-teler chat inbox --json                    # open, snoozed, closed (`settled`) and shared; --section <one>
+teler chat inbox --json                    # open, snoozed, closed (`settled`) and shared; --section <one>;
+                                           # --project <id|slug> includes the projects inside it
 teler chat snooze <chat-id> --for 3h --json   # or --until 2026-01-05T09:00+01:00; chat wake ends it
 teler chat close <chat-id> --json          # done with it, nothing deleted; chat reopen undoes it
 ```
