@@ -25,7 +25,8 @@ const state = {
   own: null,
   organization: { documentId: fileId, name: 'House \u001b[31mstyle' },
   css: '.x{}',
-  globals: '',
+  globals: '@font-face{}',
+  page: { background: '#ffffff', ink: '#111111' },
   files: [{ documentId: fileId, name: 'House \u001b[31mstyle' }],
 }
 const own = {
@@ -45,7 +46,11 @@ describe('post style', () => {
         `Style Files you can use:\n${fileId}\tHouse \\x1b[31mstyle\n`
     )
     const json = await cli(['post', 'style', postId, '--json'], fetch)
-    expect(JSON.parse(json.stdout)).toEqual({ postId, ...state })
+    const { choice, own, organization, files } = state
+    // The whole CSS, with its fonts, does not belong in the answer to "what does it wear".
+    for (const key of ['css', 'globals', 'page'])
+      expect(JSON.parse(json.stdout)).not.toHaveProperty(key)
+    expect(JSON.parse(json.stdout)).toEqual({ postId, choice, own, organization, files })
   })
 
   it('words each other choice', async () => {

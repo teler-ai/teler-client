@@ -107,7 +107,11 @@ describe('post export without --file', () => {
     )
     const args = ['post', 'export', postId, '--output', join(directory, 'post.pdf'), '--json']
     const result = await cli(args, fetch)
-    expect(errorOf(result.stderr)).toMatchObject({ code: 'DOWNLOAD_INTERRUPTED', retryable: true })
+    expect(errorOf(result.stderr)).toMatchObject({
+      code: 'DOWNLOAD_INTERRUPTED',
+      retryable: true,
+      hint: 'Run the command again.',
+    })
     expect(result.stderr).not.toContain('private-host')
     expect(await readdir(directory)).toEqual([])
   })
@@ -153,11 +157,12 @@ describe('post export without --file', () => {
 })
 
 describe('post export with --file', () => {
-  it('still makes the PDF of the HTML it is given', async () => {
+  it('still makes the PDF of the HTML it is given, and replaces the output file', async () => {
     const directory = await temporary()
     const file = join(directory, 'request.json')
     const output = join(directory, 'post.pdf')
     await writeFile(file, JSON.stringify({ html: '<p>Hi</p>' }))
+    await writeFile(output, 'an older PDF')
     const { fetch, sent } = server(() => printed())
     const args = ['post', 'export', postId, '--file', file, '--output', output]
     const result = await cli([...args, '--json'], fetch)
@@ -169,6 +174,7 @@ describe('post export with --file', () => {
       },
     ])
     expect(JSON.parse(result.stdout)).toEqual({ path: output })
+    expect(await readFile(output, 'utf8')).toBe(pdf)
     expect((await cli([...args, '--language', 'ca'], fetch)).exitCode).toBe(2)
   })
 })

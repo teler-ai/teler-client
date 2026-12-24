@@ -56,11 +56,12 @@ async function style({ client, output, organizationId }: PostContext, args: stri
   const [postId] = postArguments(args, [1], 'style <post-id>')
   const path = await resourcePath(client, `post/${postId}/style`, organizationId)
   const state = await postRequest(client.json(path, styleSchema))
-  if (output.json) return emitJson(output, { postId, ...state })
+  const { choice, own, organization, files } = state
+  if (output.json) return emitJson(output, { postId, choice, own, organization, files })
   output.write(`This post wears ${wornStyle(state)}.\n`)
-  if (state.files.length === 0) return output.write('There are no style Files to choose from.\n')
+  if (files.length === 0) return output.write('There are no style Files to choose from.\n')
   output.write('Style Files you can use:\n')
-  for (const file of state.files)
+  for (const file of files)
     output.write(`${escapeHumanCell(file.documentId)}\t${escapeHumanCell(file.name)}\n`)
 }
 

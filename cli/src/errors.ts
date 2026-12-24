@@ -122,6 +122,8 @@ function ownHint(error: ApiError): string | undefined {
     return "The organization's storage allowance is used up; free space or change the plan in the Teler app."
   // A 503 like any other, but making a PDF changes nothing: no advice about keys.
   if (code === 'PDF_RENDERER_BUSY') return 'Try again in half a minute.'
+  // Nothing was saved, and a download has no key either.
+  if (code === 'DOWNLOAD_INTERRUPTED') return 'Run the command again.'
   if (code === 'FOLDER_DELETE_IN_APP') return 'Delete folders in the Teler app.'
   // Loosening Agent Access, or any change to the organization's policy, happens in the app.
   if (code === 'TELER_CLI_POLICY_CHANGE_DENIED')

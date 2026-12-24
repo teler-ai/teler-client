@@ -947,10 +947,10 @@ teler post set-style <post-id> --style-file <doc-id>    # or --organization, or 
 teler post set-style <post-id> --css-file brand.css --name "Brand 2027"
 ```
 
-`--css-file` saves the CSS as a style File of yours and puts it on the post. The same name as
-the style the post wears now changes that File; another name makes a new one. A post keeps the
-CSS as it was when you chose it: after a change to the File, choose it again. CSS a post cannot use
-changes nothing and exits 1, with the issues.
+`--css-file` saves the CSS as a style File of yours and puts it on the post. When the post wears its
+own style, and that is a personal style File of yours, the same name changes that File; in every
+other case Teler makes a new one. A post keeps the CSS as it was when you chose it: after a change
+to the File, choose it again. CSS a post cannot use changes nothing and exits 1, with the issues.
 
 ### Save a post as a PDF
 
@@ -958,12 +958,12 @@ changes nothing and exits 1, with the issues.
 teler post export <post-id> --output post.pdf --json
 ```
 
-Teler makes the PDF of any post you can open, and the CLI saves it as a new file; it never replaces
-one. It can take over a minute, and Teler makes one at a time: `PDF_RENDERER_BUSY` means to try
-again shortly. `--timezone` sets the zone of the dates (this computer's by default) and
+Teler makes the PDF of any post you can open, and the CLI saves it as a new file: this form never
+replaces one. It can take over a minute, and Teler makes one at a time: `PDF_RENDERER_BUSY` means to
+try again shortly. `--timezone` sets the zone of the dates (this computer's by default) and
 `--language` the language of the PDF's own words; it prints the post's main text, not a
 translation. Pictures linked from other websites are left out. With `--file <html-request.json>`,
-the PDF is made from the HTML in that file instead.
+the PDF is made from the HTML in that file instead, and overwrites an existing `--output` file.
 
 Copies, pages, styles and PDFs need a server that offers them to the CLI; with an older one these
 commands fail with `CLI_NOT_ALLOWED`.

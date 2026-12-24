@@ -50,15 +50,17 @@ it only when the person asks. It can be undone: the page it replaced stays in th
 
 `teler post style <post-id> --json` says what the post wears (`choice`) and lists the style `files`
 it can wear. `teler post set-style <post-id>` takes one of `--organization`, `--plain` (no style),
-`--style-file <doc-id>`, or `--css-file <file.css> --name <name>`, which saves the CSS as a style File
-of the person. With the name of the style the post wears now, it changes that File. CSS a post
+`--style-file <doc-id>`, or `--css-file <file.css> --name <name>`, which saves the CSS as a new style
+File of the person. Only when the post wears its own style (`choice` is `own`), and that is a
+personal style File of the person's, does the same name change that File instead. CSS a post
 can't use changes nothing: `POST_STYLE_REFUSED`, with `issues`.
 
 ## PDF
 
 `teler post export <post-id> --output post.pdf --json` saves any post the person can open. It can
-take over a minute and never replaces a file. `--language` sets only the PDF's own words, not the
-text of the post. For `PDF_RENDERER_BUSY`, wait `retryAfterMs` and repeat.
+take over a minute, and this form never replaces a file; with `--file <html-request.json>` the PDF is
+made from that HTML instead, and overwrites an existing `--output` file. `--language` sets only the
+PDF's own words, not the text of the post. For `PDF_RENDERER_BUSY`, wait `retryAfterMs` and repeat.
 
 ## Translate
 

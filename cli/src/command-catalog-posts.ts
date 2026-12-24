@@ -35,6 +35,6 @@ export const POST_COMMANDS: readonly CliCommand[] = [
   command(
     'post.export',
     'post export <post-id> --output <file.pdf> [--language <language>] [--timezone <zone>] [--org <id>] [--json] | post export <post-id> --file <html-request.json> --output <file.pdf> [--org <id>]',
-    "Save a post you can open as a PDF that Teler makes; it can take over a minute and never replaces a file. --language (en, ca, es, fr, it, de, pt) sets the PDF's own words and does not translate the post; --timezone sets the zone of its dates, this computer's by default. With --file, the PDF is made from the HTML in that JSON file instead."
+    "Save a post you can open as a PDF that Teler makes; it can take over a minute, and --output must name a new file. --language (en, ca, es, fr, it, de, pt) sets the PDF's own words and does not translate the post; --timezone sets the zone of its dates, this computer's by default. With --file, the PDF is made from the HTML in that JSON file instead, and overwrites an existing --output file."
   ),
 ]
