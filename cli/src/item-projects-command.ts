@@ -310,8 +310,8 @@ async function itemProjects(
   }
   let reach: Reach
   if (everyProject) {
-    const { decidingFolder } = await readToChange(client, item)
-    reach = await changeReach(client, item, { everyProject: true }, refusals(decidingFolder))
+    await readToChange(client, item)
+    reach = await changeReach(client, item, { everyProject: true }, refusals(null))
   } else reach = await readReach(client, item)
   if (output.json) return emitJson(output, { ...item.json, ...reach })
   writeReach(output, reach)

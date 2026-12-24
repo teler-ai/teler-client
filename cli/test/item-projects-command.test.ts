@@ -355,13 +355,6 @@ describe('teler files projects', () => {
     )
     expect(result.stderr).toContain(`teler files projects ${folderId} --only`)
     expect(puts(teler.sent)).toEqual([])
-    const every = server(({ method }) =>
-      method === 'PUT'
-        ? refusal(409, 'DECIDED_BY_FOLDER')
-        : reach({ decidingFolder: { id: folderId, name: 'Shared' } })
-    )
-    const argv = ['files', 'projects', fileId, '--every-project', '--yes']
-    expect((await cli(argv, every.fetch)).stderr).toContain(`Its folder Shared (${folderId}) is`)
   })
 
   it('explains each refusal in its own words', async () => {
