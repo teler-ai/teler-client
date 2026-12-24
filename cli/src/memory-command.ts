@@ -95,7 +95,10 @@ async function readPerProject(client: TelerApiClient, path: string, words: Refus
 interface Place {
   /** The project as asked. */
   asked: string
-  /** Where its own entries are: the project, or null in General, which keeps none of its own. */
+  /**
+   * Where its own entries are: the project, or null for General, whose entries apply in every
+   * project. In an organization that manages who works in each project, General keeps its own.
+   */
   projectId: string | null
 }
 

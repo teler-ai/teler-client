@@ -69,23 +69,28 @@ export async function runProjectChatSharingCommand(
     change = { path: '/mine', newChatsShared: choice('--mine', mine, ['on', 'off', 'default']) }
   else if (projectDefault !== undefined)
     change = { path: '', newChatsShared: choice('--default', projectDefault, ['on', 'off']) }
-  if (change?.newChatsShared && !yes)
-    throw new UsageError(
+  const needsYes = () =>
+    new UsageError(
       `${mine === undefined ? "Everyone's" : 'Your'} new chats in this project, also those started in the app, would start readable by everyone who can open it: add --yes to do it`
     )
+  if (change?.newChatsShared && !yes) throw needsYes()
   const project = await projectTarget(client, args, 1, USAGE)
-  const { chatSharing } = await inOwnWords(
-    openedToCli(
-      client.json(
-        `${project}/chat-sharing${change?.path ?? ''}`,
-        sharingSchema,
-        change && {
-          method: 'PUT',
-          body: JSON.stringify({ newChatsShared: change.newChatsShared }),
-        }
-      )
-    ),
-    REFUSALS
+  const request = (path: string, init?: RequestInit) =>
+    inOwnWords(
+      openedToCli(client.json(`${project}/chat-sharing${path}`, sharingSchema, init)),
+      REFUSALS
+    )
+  // Clearing a private choice starts sharing where the project's default is shared.
+  if (change?.newChatsShared === null && !yes) {
+    const { projectDefault, newChatsShared } = (await request('')).chatSharing
+    if (projectDefault && !newChatsShared) throw needsYes()
+  }
+  const { chatSharing } = await request(
+    change?.path ?? '',
+    change && {
+      method: 'PUT',
+      body: JSON.stringify({ newChatsShared: change.newChatsShared }),
+    }
   )
   if (output.json) {
     emitJson(output, { projectId: project.slice(project.lastIndexOf('/') + 1), chatSharing })

@@ -191,9 +191,10 @@ this exact-message filter.
 `send --new` starts the chat in the organization's default project, or in the project
 `--project <project-id-or-slug>` names (`teler project list --json` shows the IDs and slugs; Teler
 refuses a project you cannot see with `PROJECT_NOT_FOUND`). `--private` starts a chat only you can
-read and `--shared` one that everyone who can open its project can read; without either, the
-project's [chat sharing](#projects-inside-projects-and-chat-sharing) decides, and the CLI says so
-when the new chat is shared (`chat.created` has its `scope`, `personal` or `organization`, with
+read and `--shared` one that everyone who can open its project can read (not in a personal
+project); without either, the project's
+[chat sharing](#projects-inside-projects-and-chat-sharing) decides, and the CLI says so when
+the new chat is shared (`chat.created` has its `scope`, `personal` or `organization`, with
 `--json`). If Teler makes a chat that is not what you asked for, your message is not sent.
 Every `--project` that names a project (all
 but `agent setup --project <dir>`, which takes a folder) takes the project's ID or its slug; a slug is looked up among the organization's projects (`--org`, or the active one), and

@@ -17,7 +17,7 @@ teler send --chat <chat-id> --wait --json "Break that down by product."
   `--project <project-id-or-slug>` starts it in that project (the default project otherwise).
 - A new chat can start readable by everyone who can open its project: `chat.created` says so with
   `scope: "organization"`. `--private` starts one only the person can read; `--shared` is for when
-  they ask to share it.
+  they ask to share it (not in a personal project).
 - `teler steer <chat-id> "<guidance>"` adds guidance to a turn that is still running.
 - `teler task watch <chat-id> <task-id> --json` follows a turn you started earlier.
 

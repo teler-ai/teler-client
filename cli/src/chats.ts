@@ -2,6 +2,8 @@ import { CommandError } from './errors'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { TelerApiClient } from './api'
+import { projectListResponseSchema } from './data-contract'
+import { requireProject } from './project-nesting'
 import { assertProjectReference, resolveProjectReference } from './project-reference'
 import { readSse } from './sse'
 import { watchTask } from './task-stream'
@@ -142,6 +144,28 @@ async function streamResponse(response: Response, output: Output) {
   return { taskId, messageId, streamedText }
 }
 
+/**
+ * The project of a chat that starts shared, by ID. A personal project has nobody to share with, so
+ * it is refused here, before the chat exists.
+ */
+async function sharedProjectId(
+  client: TelerApiClient,
+  reference: string,
+  organizationId: string,
+  signal?: AbortSignal
+): Promise<string> {
+  const path = `/api/projects?${new URLSearchParams({ organizationId })}`
+  const { projects } = await client.json(path, projectListResponseSchema, { signal })
+  const project = requireProject(projects, reference)
+  if (project.scope !== 'organization')
+    throw new CommandError(
+      'PROJECT_NOT_SHARED',
+      'This project is only yours, so there is nobody to share its chats with.',
+      'Nothing was sent. Use --private, or name a project shared with the organization.'
+    )
+  return project.id
+}
+
 export async function sendMessage(
   client: TelerApiClient,
   output: Output,
@@ -171,7 +195,11 @@ export async function sendMessage(
       options.organizationId,
       options.signal
     )
-    const projectId = await resolveProjectReference(client, options.projectId, organizationId)
+    // Without --project the chat goes to the default project, which is never a personal one.
+    const projectId =
+      options.scope === 'organization' && options.projectId !== undefined
+        ? await sharedProjectId(client, options.projectId, organizationId, options.signal)
+        : await resolveProjectReference(client, options.projectId, organizationId)
     const created = await client.json('/api/chat', createdChatSchema, {
       method: 'POST',
       body: JSON.stringify({

@@ -208,7 +208,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   command(
     'send',
     'send (--chat <chat-id-or-url> | --new [--project <id|slug>] [--private|--shared]) [--org <id>] [--model-set lite|pro] [--title <title>] [--wait] [--timeout <seconds>] [--json] [--metadata-only] "message"',
-    "Ask Teler's analyst agent in a new or existing chat; with --wait, stream the turn and its final answer as NDJSON. Only you can read a new chat started with --private, and everyone who can open its project one started with --shared; without either, project chat-sharing decides."
+    "Ask Teler's analyst agent in a new or existing chat; with --wait, stream the turn and its final answer as NDJSON. Only you can read a new chat started with --private, and everyone who can open its project one started with --shared (not in a personal project); without either, project chat-sharing decides."
   ),
   command(
     'steer',

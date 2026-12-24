@@ -97,7 +97,8 @@ connectors|add-file|remove-file|add-folder|add-connector|remove-connector`
   older server drops the field and answers as if it had worked. `project chat-sharing`
   (`src/project-chat-sharing.ts`) prints what the server answers, and `on` needs `--yes`.
   `openedToCli` (`src/older-server.ts`) words the 403 of a server that does not open a route to
-  the CLI. `send --new --private|--shared` checks the new chat's `scope` before it sends the message.
+  the CLI. `send --new --private|--shared` checks the new chat's `scope` before it sends the message;
+  `--shared` first looks its project up and refuses a personal one, which has nobody to share with.
 - Attention: `status`, `watch` (events as NDJSON with `--json`), `chat seen`,
   `agent runs`, `notifications`; all read the public attention and inbox routes.
   `@teler-ai/cli/attention` exports the schema, the reader, the tracker and the watch loop.

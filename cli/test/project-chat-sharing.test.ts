@@ -49,7 +49,7 @@ describe('teler project chat-sharing', () => {
     for (const [args, newChatsShared] of [
       [['--mine', 'on', '--yes'], true],
       [['--mine', 'off'], false],
-      [['--mine', 'default'], null],
+      [['--mine', 'default', '--yes'], null],
     ] as const) {
       // The answer is not what was asked: the command must repeat the answer.
       const teler = server(() => sharing({ mine: false }))
@@ -59,6 +59,32 @@ describe('teler project chat-sharing', () => {
       ])
       expect(result.stdout).toStartWith('Your new chats here start private')
       expect(result.stdout).toEndWith('Chats that already exist stay as they are.\n')
+    }
+  })
+
+  it('needs --yes to clear a private choice where the project shares new chats', async () => {
+    const teler = server(() => sharing({ projectDefault: true, mine: false }))
+    const result = await cli(command('--mine', 'default'), teler.fetch)
+    expect(result.exitCode).toBe(2)
+    expect(result.stderr).toContain('Your new chats in this project')
+    expect(result.stderr).toContain('add --yes')
+    expect(teler.sent).toEqual([{ method: 'GET', path, body: undefined }])
+  })
+
+  it('clears a choice without --yes when that starts no sharing', async () => {
+    for (const now of [
+      sharing({ mine: false }),
+      sharing({ mine: true, newChatsShared: true }),
+      sharing({ projectDefault: true, mine: true, newChatsShared: true }),
+      sharing({ projectDefault: true, newChatsShared: true }),
+    ]) {
+      const teler = server(() => now)
+      const result = await cli(command('--mine', 'default'), teler.fetch)
+      expect(result.exitCode).toBe(0)
+      expect(teler.sent).toEqual([
+        { method: 'GET', path, body: undefined },
+        { method: 'PUT', path: `${path}/mine`, body: { newChatsShared: null } },
+      ])
     }
   })
 

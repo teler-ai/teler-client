@@ -17,7 +17,8 @@ const store: CredentialStore = {
 async function send(
   args: string[],
   chatResponse = () => Response.json({ id: chatId }),
-  format = ['--json']
+  format = ['--json'],
+  projects: unknown[] = []
 ) {
   const requests: { path: string; method: string; body: unknown }[] = []
   let stdout = ''
@@ -31,6 +32,7 @@ async function send(
       const path = new URL(url).pathname
       const body = init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown)
       requests.push({ path, method: init?.method ?? 'GET', body })
+      if (path === '/api/projects') return Response.json({ projects })
       if (path === '/api/chat') return chatResponse()
       if (path === `/api/chat/${chatId}/message`)
         return Response.json({ taskId, messageId }, { status: 202 })
@@ -131,6 +133,56 @@ describe('teler send --new --private and --shared', () => {
       })
     }
     expect(paths(await send(start, made('organization')))).toEqual(sentPaths)
+  })
+
+  const project = (scope: string) => ({
+    id: projectId,
+    slug: 'sales',
+    name: 'Sales',
+    description: null,
+    scope,
+    isDefault: false,
+    isArchived: false,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  })
+
+  it('shares no chat of a personal project, and starts none', async () => {
+    for (const reference of [projectId, 'sales']) {
+      const args = [...start, '--shared', '--project', reference]
+      const result = await send(args, made('organization'), ['--json'], [project('personal')])
+      expect(result.exitCode).toBe(1)
+      expect(paths(result)).toEqual(['/api/projects'])
+      expect(JSON.parse(result.stderr).error).toMatchObject({
+        code: 'PROJECT_NOT_SHARED',
+        message: 'This project is only yours, so there is nobody to share its chats with.',
+        hint: expect.stringContaining('--private'),
+      })
+    }
+  })
+
+  it('shares a chat only in a project it finds in the list', async () => {
+    for (const reference of [projectId, 'sales']) {
+      const args = [...start, '--shared', '--project', reference]
+      const shared = await send(args, made('organization'), [], [project('organization')])
+      expect(paths(shared)).toEqual(['/api/projects', ...sentPaths])
+      expect(shared.requests[1]?.body).toMatchObject({ projectId, scope: 'organization' })
+
+      const unseen = await send(args, made('organization'))
+      expect(unseen.exitCode).toBe(1)
+      expect(paths(unseen)).toEqual(['/api/projects'])
+      expect(JSON.parse(unseen.stderr).error.code).toBe('PROJECT_NOT_FOUND')
+    }
+  })
+
+  it('asks nothing more about the project unless the chat is to be shared in it', async () => {
+    const named = ['--project', projectId]
+    expect(paths(await send([...start, ...named], made('organization')))).toEqual(sentPaths)
+    expect(paths(await send([...start, ...named, '--private'], made('personal')))).toEqual(
+      sentPaths
+    )
+    // The organization's default project is never a personal one.
+    expect(paths(await send([...start, '--shared'], made('organization')))).toEqual(sentPaths)
   })
 
   it('takes one of them, and only with --new', async () => {
