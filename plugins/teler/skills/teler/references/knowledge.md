@@ -24,6 +24,22 @@ entry off or on for the whole organization (owners and admins): only when the pe
 The two switches are separate: an entry is used only when neither is off, so `enable` alone
 does not undo an organization-wide switch-off.
 
+## Memories of one project
+
+A memory applies in every project unless you say otherwise. What is true of one client or
+project belongs only there, so its details do not reach the person's work for others:
+
+```sh
+teler memory create --project <id|slug> ... --json          # only there, and in projects inside it
+teler memory list --project <id|slug> --json                # what applies there; --all-projects for all
+teler memory move <id> --project <id|slug> --json           # or --every-project
+```
+
+`update` and `delete` take `--project` to say where the memory is; they never move it. Ask the
+person before `move --every-project`: it carries one project's text into their work on the others.
+On `PROJECT_MEMORIES_UNSUPPORTED` nothing was saved: do not retry without `--project`, which would
+save it for every project.
+
 ## Project entries
 
 A project can have its own Knowledge entries. Add `--project <id|slug>` to any `skill`

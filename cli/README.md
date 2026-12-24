@@ -21,7 +21,7 @@ for typed commands, its input schema.
 | Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                                                                   | [Posts and sharing](#posts-and-sharing)                                                                    |
 | Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|archived\|restore\|delete-permanently\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
 | Code Files and File schedules    | `files save-code\|run\|result\|runs\|output`, `schedule file create\|show\|quote\|approve\|pause\|resume\|re-pin\|runs\|latest\|delete`                                                                    | [Code Files and File schedules](#code-files-and-file-schedules)                                            |
-| Personal knowledge               | `skill list\|get\|create\|update\|delete\|submit\|disable\|enable\|pull`, `memory list\|get\|create\|update\|delete`                                                                                       | [Personal Knowledge](#personal-knowledge)                                                                  |
+| Personal knowledge               | `skill list\|get\|create\|update\|delete\|submit\|disable\|enable\|pull`, `memory list\|get\|create\|update\|delete\|move`                                                                                 | [Personal Knowledge](#personal-knowledge)                                                                  |
 | Agent Access                     | `agent-access show\|set`                                                                                                                                                                                   | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
 
 ## Install and update
@@ -405,6 +405,28 @@ creates personal Knowledge entries (`--scope personal`). Organization Knowledge
 entries require a reviewed copy: create a personal entry, then send it for review
 with `teler skill submit <skill-id>`; an owner or admin approves it in the Teler app.
 Existing organization entries remain available to the read and update commands
+A memory applies in every project, or only in one project and the projects inside it:
+
+```sh
+teler memory list                               # those that apply in every project
+teler memory list --project sales               # what applies in one project, and from where
+teler memory list --all-projects                # all of them, each with its project
+teler memory create --project sales --name fiscal-year --label "Fiscal year" \
+  --description "When it starts" --content-file fiscal-year.md --type domain
+teler memory move <memory-id> --project sales   # or --every-project
+```
+
+With `get`, `update` and `delete`, `--project` says where the memory is: the CLI checks it
+there first, and never moves it. An organization that manages who works in each project
+needs it on every `memory` command, and its memories cannot move. In any other, General
+keeps no memories of its own: one saved there applies in every project. A memory about
+you, such as what you do, always applies in every project. A place holds a limited number
+of memories: creating one more there deletes the one that went longest without a change.
+
+This needs a server that keeps memories per project. An older one would ignore the
+project and save the memory for all of them, so the CLI asks first and fails with
+`PROJECT_MEMORIES_UNSUPPORTED` before it changes anything.
+
 according to the member's permissions. `teler skill disable <skill-id>` stops Teler
 from using an entry in your own work and `skill enable` brings it back; an owner or
 admin adds `--everyone --yes` to do the same for the whole organization. The two

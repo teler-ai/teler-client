@@ -205,7 +205,7 @@ Usage:
   teler skill  list|get|create|update|delete|pull [options] [--json]
   teler skill  submit <skill-id> [--json]
   teler skill  disable|enable <skill-id> [--everyone --yes] [--json]
-  teler memory list|get|create|update|delete [options] [--json]
+  teler memory list|get|create|update|delete|move [options] [--json]
   teler agent  list|get|create|update|delete [options] [--json]
   teler agent  runs [--org <id>] [--agent <id>] [--active] [--limit <count>] [--json]
   teler agent  run <agent-id> [--idempotency-key <key>] [--prompt <text>] [--project <id|slug>]

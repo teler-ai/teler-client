@@ -36,6 +36,7 @@ import { runAgentOwnerCommand } from './agent-owner-command'
 import { runAsksCommand } from './asks-command'
 import { runAccessRequestsCommand } from './access-requests-command'
 import { runMembersCommand } from './members-command'
+import { runMemoryMoveCommand } from './memory-command'
 import { runConnectorCommand } from './connector-command'
 import { runUpkeepCommand } from './upkeep-command'
 import type { ReadStdin } from './connector-secret'
@@ -214,6 +215,7 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
     }
     if (await runReadResourceCommand(group, action, args, client, output)) return 0
     if (await runSkillPullCommand(group, action, args, client, output)) return 0
+    if (await runMemoryMoveCommand(group, action, args, client, output)) return 0
     if (group === 'skill' || group === 'memory' || group === 'agent') {
       const command = await parseResourceCommand(group as ResourceKind, action, args)
       await runResourceCommand(client, output, command)

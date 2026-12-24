@@ -130,8 +130,11 @@ enable` (`--everyone` needs `--yes`; the personal and the organization-wide swit
 - Knowledge: `skill …` and `memory …` (`src/resource-options.ts`). `--project <id|slug>` on the
   skill commands works on a project's entries (`src/skill-project.ts`); it requires the server to
   echo the requested project and fails with `PROJECT_SKILLS_UNSUPPORTED` otherwise, checking before
-  it creates, changes or deletes. `skill pull` (`src/skill-pull.ts`, `src/skill-pull-files.ts`)
-  writes a project's approved entries as `teler-<project>-<name>` skills, with a digest like `agent
+  it creates, changes or deletes. The memory commands (`src/memory-command.ts`) do the same with the
+  `projectId` key of the memory list (`PROJECT_MEMORIES_UNSUPPORTED`), where null means General or no
+  particular project; `memory move` sends the place alone, never with other fields.
+  `skill pull` (`src/skill-pull.ts`, `src/skill-pull-files.ts`) writes a project's approved entries
+  as `teler-<project>-<name>` skills, with a digest like `agent
 setup`'s copies; it never replaces or removes a folder it did not write, even with `--force`, and never
   syncs by itself.
 - Agent Access: `agent-access show` and `agent-access set --preset standard|ask|read-only|allow-everything`
