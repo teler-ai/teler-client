@@ -73,6 +73,14 @@ export const createProjectInputSchema = z.strictObject({
     .boolean()
     .default(false)
     .describe('Return the project with the same name and scope if one exists instead of creating.'),
+  inside: z
+    .string()
+    .regex(
+      new RegExp(`^(?:prj_${typeIdSuffix}|[a-z0-9]+(?:-[a-z0-9]+)*)$`),
+      'must be a project ID (prj_…) or slug'
+    )
+    .optional()
+    .describe('ID or slug of the project to create it inside; it gets that project’s scope.'),
 })
 
 export const listDataTablesInputJsonSchema = z.toJSONSchema(listDataTablesInputSchema, {
@@ -163,11 +171,18 @@ const projectSchema = z.object({
   scope: z.enum(['organization', 'personal']),
   isDefault: z.boolean(),
   isArchived: z.boolean(),
+  // The project it is inside, and whether it was archived along with it; absent on older servers.
+  parentProjectId: dataProjectIdSchema.nullable().optional(),
+  archivedWithParent: z.boolean().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 })
 
-export const projectListResponseSchema = z.object({ projects: z.array(projectSchema) })
+export const projectListResponseSchema = z.object({
+  projects: z.array(projectSchema),
+  // Whether projects can go inside others here: available, plan or off; absent on older servers.
+  nesting: z.string().optional(),
+})
 export const projectCreateResponseSchema = z.object({ project: projectSchema })
 
 export type ListDataTablesInput = z.infer<typeof listDataTablesInputSchema>

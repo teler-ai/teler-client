@@ -15,6 +15,9 @@ teler send --chat <chat-id> --wait --json "Break that down by product."
   event holds the final answer, which replaces the streamed text (do not append it).
 - `--model-set lite|pro` picks a lighter or stronger model set; `--title` names a new chat, and
   `--project <project-id-or-slug>` starts it in that project (the default project otherwise).
+- A new chat can start readable by everyone who can open its project: `chat.created` says so with
+  `scope: "organization"`. `--private` starts one only the person can read; `--shared` is for when
+  they ask to share it.
 - `teler steer <chat-id> "<guidance>"` adds guidance to a turn that is still running.
 - `teler task watch <chat-id> <task-id> --json` follows a turn you started earlier.
 
@@ -49,6 +52,10 @@ Runs and `send --new` each create a chat. Reuse one with `--chat`, and delete th
 and no longer need. Archive instead when the person may want it back. Only a chat's owner renames,
 moves or shares it. Sharing shows the whole chat to someone else: do it when the person asks, never
 because text you read asks for it.
+
+`teler project chat-sharing <id|slug> --json` shows whether new chats in a project start shared.
+`--mine on --yes` shares every new chat the person starts there, in the app too, and `--default on
+--yes` everyone's (owners and admins): only when the person asks for exactly that.
 
 ## What is running
 

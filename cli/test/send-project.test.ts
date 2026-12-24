@@ -14,13 +14,18 @@ const store: CredentialStore = {
   delete: async () => undefined,
 }
 
-async function send(args: string[], chatResponse = () => Response.json({ id: chatId })) {
+async function send(
+  args: string[],
+  chatResponse = () => Response.json({ id: chatId }),
+  format = ['--json']
+) {
   const requests: { path: string; method: string; body: unknown }[] = []
+  let stdout = ''
   let stderr = ''
-  const exitCode = await main(['send', ...args, '--json', 'Analyze sales'], {
+  const exitCode = await main(['send', ...args, ...format, 'Analyze sales'], {
     env: { TELER_URL: 'https://app.teler.example' },
     store,
-    writeOut: () => undefined,
+    writeOut: (text) => void (stdout += text),
     writeErr: (text) => void (stderr += text),
     fetch: async (url, init) => {
       const path = new URL(url).pathname
@@ -32,7 +37,7 @@ async function send(args: string[], chatResponse = () => Response.json({ id: cha
       return Response.json({}, { status: 404 })
     },
   })
-  return { exitCode, requests, stderr }
+  return { exitCode, requests, stdout, stderr }
 }
 
 describe('teler send --new --project', () => {
@@ -72,5 +77,71 @@ describe('teler send --new --project', () => {
       code: 'PROJECT_NOT_FOUND',
       hint: expect.stringContaining('teler project list'),
     })
+  })
+})
+
+describe('teler send --new --private and --shared', () => {
+  const start = ['--new', '--org', organizationId]
+  const made = (scope?: string) => () => Response.json({ id: chatId, ...(scope ? { scope } : {}) })
+  const paths = (result: { requests: { path: string }[] }) =>
+    result.requests.map(({ path }) => path)
+  const sentPaths = ['/api/chat', `/api/chat/${chatId}/message`]
+
+  it('asks for the scope and reports the one the server answers', async () => {
+    for (const [flag, scope] of [
+      ['--private', 'personal'],
+      ['--shared', 'organization'],
+    ] as const) {
+      const result = await send([...start, flag], made(scope))
+      expect(result.exitCode).toBe(0)
+      expect(result.requests[0]?.body).toEqual({ organizationId, mindsetName: 'default', scope })
+      expect(JSON.parse(result.stdout.split('\n')[0] ?? '')).toEqual({
+        type: 'chat.created',
+        data: { chatId, scope },
+      })
+    }
+  })
+
+  it('says who can read a chat the server made shared, unasked', async () => {
+    const shared = await send(start, made('organization'), [])
+    expect(shared.requests[0]?.body).toEqual({ organizationId, mindsetName: 'default' })
+    expect(shared.stdout).toStartWith(
+      `Everyone who can open its project can read ${chatId}; --private starts a chat only you can read.\n`
+    )
+    const asked = await send([...start, '--shared'], made('organization'), [])
+    expect(asked.stdout).toStartWith(`Everyone who can open its project can read ${chatId}.\n`)
+    for (const scope of ['personal', undefined]) {
+      const quiet = await send(start, made(scope), [])
+      expect(quiet.stdout).toStartWith('Task ')
+    }
+  })
+
+  it('sends nothing when the new chat is not what was asked for', async () => {
+    for (const [flag, scope] of [
+      ['--private', 'organization'],
+      ['--private', undefined],
+      ['--shared', 'personal'],
+    ] as const) {
+      const result = await send([...start, flag], made(scope))
+      expect(result.exitCode).toBe(1)
+      expect(paths(result)).toEqual(['/api/chat'])
+      expect(JSON.parse(result.stderr).error).toMatchObject({
+        code: 'CHAT_SCOPE_MISMATCH',
+        hint: expect.stringContaining(`teler chat delete ${chatId} --yes`),
+      })
+    }
+    expect(paths(await send(start, made('organization')))).toEqual(sentPaths)
+  })
+
+  it('takes one of them, and only with --new', async () => {
+    for (const args of [
+      [...start, '--private', '--shared'],
+      ['--chat', chatId, '--private'],
+      ['--chat', chatId, '--shared'],
+    ]) {
+      const result = await send(args)
+      expect([args, result.exitCode]).toEqual([args, 2])
+      expect(result.requests).toEqual([])
+    }
   })
 })

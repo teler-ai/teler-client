@@ -91,6 +91,13 @@ connectors|add-file|remove-file|add-folder|add-connector|remove-connector`
   (`src/project-housekeeping-command.ts`). A refusal a command knows is worded by the CLI
   (`src/refusal-words.ts`), since the client drops the server's text. Deleting or promoting a
   project stays in the app.
+- Projects inside projects: `project create --inside`, `put-inside` (a preview without `--yes`),
+  `take-out` and `reads` (`src/project-nesting.ts`, `project-nesting-command.ts`). They check
+  `nesting` in the project list before a write and `parentProjectId` in its answer, because an
+  older server drops the field and answers as if it had worked. `project chat-sharing`
+  (`src/project-chat-sharing.ts`) prints what the server answers, and `on` needs `--yes`.
+  `openedToCli` (`src/older-server.ts`) words the 403 of a server that does not open a route to
+  the CLI. `send --new --private|--shared` checks the new chat's `scope` before it sends the message.
 - Attention: `status`, `watch` (events as NDJSON with `--json`), `chat seen`,
   `agent runs`, `notifications`; all read the public attention and inbox routes.
   `@teler-ai/cli/attention` exports the schema, the reader, the tracker and the watch loop.

@@ -16,7 +16,7 @@ Usage:
   teler update [--check] [--json]
   teler schema [command] [--json]
   teler project list [--archived] [--org <id>] [--json]
-  teler project create <name> [--description <text>] [--personal] [--if-missing] [--org <id>] [--json]
+  teler project create <name> [--inside <id|slug>] [--description <text>] [--personal] [--if-missing] [--org <id>] [--json]
   teler project edit <id|slug> [--name <name>] [--description <text>] [--org <id>] [--json]
   teler project archive <id|slug> [--org <id>] [--json]
   teler project restore <project-id> [--org <id>] [--json]
@@ -26,6 +26,13 @@ Usage:
   teler project add-folder <id|slug> <folder-path> [--personal] [--org <id>] [--json]
   teler project add-connector|remove-connector <id|slug> <connector-id> [--org <id>] [--json]
   Archiving a project keeps its chats and Files; deleting one for good is done in the Teler app.
+  teler project put-inside <id|slug> <client-id|slug> [--yes] [--org <id>] [--json]
+  teler project take-out <id|slug> [--org <id>] [--json]
+  teler project reads <id|slug> [--org <id>] [--json]
+  teler project chat-sharing <id|slug> [--mine on|off|default | --default on|off] [--yes] [--org <id>] [--json]
+  A project can be inside one other, its client: chats in each read the other's Files and connections.
+  put-inside shows what they will read, and does it only with --yes. chat-sharing shows or sets whether
+  new chats in a project start readable by everyone who can open it; on needs --yes.
   teler data list --project <id|slug> [--query <text>] [--source-type document|connector] [--limit <n>]
              [--offset <n> | --all] [--org <id>] [--json]
   teler data describe <ref> --project <id|slug> [--limit <n>] [--offset <n>] [--org <id>] [--json]
@@ -230,7 +237,7 @@ Usage:
   teler agent  approvals|sends <agent-id> [--json]
   teler agent  allow-and-rerun <run-id> [--capabilities <capability,...>] [--json]
   teler agent  apply-skipped <run-id> <n> [--json]
-  teler send (--chat <chat-id-or-url> | --new [--project <id|slug>]) [--org <id>] [--model-set lite|pro]
+  teler send (--chat <chat-id-or-url> | --new [--project <id|slug>] [--private|--shared]) [--org <id>] [--model-set lite|pro]
              [--title <title>] [--wait] [--timeout <seconds>] [--json]
              [--metadata-only] "message"
   teler steer <chat-id-or-url> [--timeout <seconds>] [--json] "message"
