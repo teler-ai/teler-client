@@ -15,7 +15,13 @@ const settings = {
   primaryKey: z.array(z.string()).nullable().optional(),
 }
 const storedSchema = z
-  .object({ tables: z.array(z.object({ streamName: z.string(), ...settings }).passthrough()) })
+  .object({
+    tables: z.array(
+      z
+        .object({ streamName: z.string(), ...settings, direct: z.boolean().optional() })
+        .passthrough()
+    ),
+  })
   .passthrough()
 export const discoveredSchema = z
   .object({
@@ -59,7 +65,7 @@ function json(method: string, body?: unknown): RequestInit {
  * `teler connector select|deselect`: add tables to the ones a connection syncs, or take some out.
  * Teler saves a selection whole, so the tables already chosen are sent back with the sync settings
  * they have, and a new one gets the settings Teler detects for it. Taking a table out deletes the
- * rows Teler synced for it, so that needs --yes.
+ * rows Teler synced for it (or, read directly, its column choices), so that needs --yes.
  */
 export async function changeSelection(
   client: TelerApiClient,
@@ -98,7 +104,9 @@ export async function changeSelection(
     if (!yes) {
       throw new CommandError(
         'CONFIRMATION_REQUIRED',
-        `Taking ${names.length} table(s) out deletes the rows Teler synced for them.`,
+        stored.tables.some((table) => table.direct)
+          ? `Taking ${names.length} table(s) out stops questions from reading them, and forgets which columns were left out.`
+          : `Taking ${names.length} table(s) out deletes the rows Teler synced for them.`,
         'Run it again with --yes to confirm.'
       )
     }
@@ -115,7 +123,7 @@ export async function changeSelection(
       throw new CommandError(
         'TABLE_NOT_FOUND',
         `The source has no table named ${unknown.map(escapeHumanCell).join(', ')}.`,
-        `\`teler connector discover ${connectorId}\` lists the tables it can sync.`
+        `\`teler connector discover ${connectorId}\` lists the tables it has.`
       )
     }
     next = [

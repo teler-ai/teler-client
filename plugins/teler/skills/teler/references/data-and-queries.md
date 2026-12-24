@@ -41,6 +41,9 @@ teler connector sync <connector-id>
 - Databases can sync `--frequency every_10_minutes`. `--live-data` (PostgreSQL, on `create` or
   `update`) makes every read also take the rows added since the last sync, with a small read-only
   query on the person's database each time.
+- `--data-mode direct` (PostgreSQL, only on `create`, permanent) keeps no synced copy: every read
+  runs on the person's database. Nothing to sync, no `--frequency` or `--live-data`. `select` leaves
+  out columns that look like personal data. Ask the person which mode they want before creating it.
 - `connector access <id>` shows who may use it; `--scope org|private`, `--add`/`--remove <user-id>`
   change it. Sharing with the whole organization or making it private needs `--yes`: ask the
   person first.

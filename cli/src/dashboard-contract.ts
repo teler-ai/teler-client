@@ -65,16 +65,28 @@ export const addDashboardWidgetSchema = z.object({
   idempotencyKey: idempotencyKeySchema,
 })
 
-export const dashboardMutationResponseSchema = z
-  .object({
-    id: dashboardIdSchema,
-    name: z.string(),
-    description: z.string().nullable(),
-    // As stored, which may be an older interval than the ones offered now.
-    refreshInterval: z.string().min(1).max(32),
-    lastRefreshedAt: z.string().nullable(),
-  })
-  .transform(({ id, ...dashboard }) => ({ dashboardId: id, ...dashboard }))
+const dashboardResponseSchema = z.object({
+  id: dashboardIdSchema,
+  name: z.string(),
+  description: z.string().nullable(),
+  // As stored, which may be an older interval than the ones offered now.
+  refreshInterval: z.string().min(1).max(32),
+  lastRefreshedAt: z.string().nullable(),
+})
+export const dashboardMutationResponseSchema = dashboardResponseSchema.transform(
+  ({ id, ...dashboard }) => ({ dashboardId: id, ...dashboard })
+)
+
+/** Set on a widget that reads a customer's database directly: Teler can't see its rows change. */
+export const readsDirectSchema = z.literal(true).optional().catch(undefined)
+
+/** An updated dashboard, and whether any of its widgets reads a database directly. */
+export const updatedDashboardSchema = dashboardResponseSchema
+  .extend({ widgets: z.array(z.object({ readsDirect: readsDirectSchema })).optional() })
+  .transform(({ id, widgets, ...dashboard }) => ({
+    dashboard: { dashboardId: id, ...dashboard },
+    readsDirect: widgets?.some((widget) => widget.readsDirect) ?? false,
+  }))
 
 /** The chart kinds a widget that follows a File schedule can draw. */
 export const FOLLOW_CHARTS = ['line', 'bar', 'scatter', 'pie', 'table', 'number'] as const

@@ -51,15 +51,14 @@ teler dashboard archive <dashboard-id> --yes --json
   output saved with `teler.job.save_json`: for `table`, `line`, `bar`, `scatter` and `pie` a list
   of rows with the same keys and plain values (`--x`/`--y` name keys; pie: names, values), for
   `number` one value or an object of values (`--y` picks one). Anything else is 422
-  `OUTPUT_UNFIT`. Reuse the same `--idempotency-key` to retry: it
-  returns the widget the first call made; with another chart the key is refused.
+  `OUTPUT_UNFIT`. Retry with the same `--idempotency-key`: it returns the first call's widget;
+  with another chart the key is refused.
 - In `dashboard get`, a widget that follows a schedule has `follow`: `state` `following`,
   `paused` (monthly cap reached; resumes on its own) or `stopped` with a `reason`, and
   `updatedAt`. Only the schedule's owner also sees `owner` (the File's name, `resumesOn`,
   `failedRunAt`).
-- To change what a dashboard shows (new or reworked charts, filters, analyses), ask Teler's
-  analyst with `teler send`, naming the dashboard. The commands here create a dashboard, pin
-  charts you already have, set its refresh and share it.
+- To change what a dashboard shows (charts, filters, analyses), ask Teler's analyst with
+  `teler send`, naming the dashboard.
 - New dashboards refresh only when asked. Refreshes cost credits, so agree a schedule with the
   person, then `teler dashboard update <dashboard-id> --refresh-interval <setting> --json`:
   `manual`, `on_change` (only after its data changes), or `15m`, `30m`, `1h`, `4h`, `5h`, `1d`.
@@ -69,6 +68,8 @@ teler dashboard archive <dashboard-id> --yes --json
   `live-updates <dashboard-id> <widget-id> seconds|1m|5m|15m|1h|off` slows it down or turns it
   off (`off` leaves it to the dashboard's refresh); `seconds` is the default. Agree it with the
   person; other widgets refuse it (`WIDGET_NOT_LIVE`).
+- With `readsDirect: true`, a widget reads a database where Teler can't see changes: `on_change`
+  refreshes it hourly, live every 5 minutes, charged each time.
 - A scheduled refresh can need approval for what it does (for example reading the web):
   `teler dashboard approve-refresh <dashboard-id> --approve <capability,...> --json`.
 - `get` shows each widget's `refreshState`. `status: "error"` with `pausedReason: "no_credits"`

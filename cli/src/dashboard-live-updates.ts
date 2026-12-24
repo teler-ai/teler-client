@@ -4,7 +4,7 @@ import { resolveCliOrganizationId, type Output } from './chats'
 import { assertNoFlags, takeOption } from './command-args'
 import { emitJson } from './command-output'
 import { parseControlInput } from './control-args'
-import { dashboardIdSchema } from './dashboard-contract'
+import { dashboardIdSchema, readsDirectSchema } from './dashboard-contract'
 import { CommandError, UsageError } from './errors'
 import { resourcePath } from './read-resources'
 
@@ -13,7 +13,8 @@ import { resourcePath } from './read-resources'
  * Teler checks the widget's live data every few seconds and reruns the widget when it has new rows:
  * `seconds` lets it rerun each time, an interval at most that often, and `off` leaves it to the
  * dashboard's own refresh. Teler keeps the choice as the widget's `config.liveEvery`, with none
- * for `seconds`. Each rerun is charged like a refresh.
+ * for `seconds`. Each rerun is charged like a refresh. A widget that reads a database directly
+ * reruns by the clock instead, every five minutes at the soonest.
  */
 export const LIVE_UPDATES_CHOICES = ['seconds', '1m', '5m', '15m', '1h', 'off'] as const
 type LiveUpdates = (typeof LIVE_UPDATES_CHOICES)[number]
@@ -28,7 +29,9 @@ const liveConfigSchema = z.object({
   liveEvery: z.unknown().optional(),
 })
 const dashboardWidgetsSchema = z.object({
-  widgets: z.array(z.object({ id: z.string(), config: liveConfigSchema })),
+  widgets: z.array(
+    z.object({ id: z.string(), config: liveConfigSchema, readsDirect: readsDirectSchema })
+  ),
 })
 const updatedWidgetSchema = z.object({ id: widgetIdSchema, config: liveConfigSchema })
 
@@ -41,8 +44,12 @@ function liveUpdatesOf(liveEvery: unknown): LiveUpdates {
   return stored.success ? stored.data : 'off'
 }
 
-function liveUpdatesWords(choice: LiveUpdates): string {
+function liveUpdatesWords(choice: LiveUpdates, readsDirect: boolean): string {
   if (choice === 'off') return 'has live updates off: it updates when the dashboard refreshes'
+  if (readsDirect) {
+    const every = INTERVAL_WORDS[choice === 'seconds' || choice === '1m' ? '5m' : choice]
+    return `updates every ${every} while the dashboard is open, using credits each time; it reads a database directly, so Teler can't see when it has new rows`
+  }
   const pace =
     choice === 'seconds' ? 'every few seconds' : `at most every ${INTERVAL_WORDS[choice]}`
   return `updates ${pace} while the dashboard is open, when its data has new rows`
@@ -90,5 +97,8 @@ export async function runDashboardLiveUpdates(
   )
   const saved = liveUpdatesOf(updated.config.liveEvery)
   if (output.json) emitJson(output, { dashboardId, widgetId, liveUpdates: saved })
-  else output.write(`${widgetId} on ${dashboardId} ${liveUpdatesWords(saved)}\n`)
+  else
+    output.write(
+      `${widgetId} on ${dashboardId} ${liveUpdatesWords(saved, widget.readsDirect ?? false)}\n`
+    )
 }
