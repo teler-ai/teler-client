@@ -30,8 +30,12 @@ const errorSchema = z.object({
   error: z.unknown().optional(),
 })
 const nestedErrorSchema = z.object({ error: z.object({ code: errorCode }) })
-// Why a schedule was refused (`code` SCHEDULE_REFUSED), as a code only.
-const reasonSchema = z.object({ reason: errorCode })
+// Why a schedule was refused (`code` SCHEDULE_REFUSED), or in `details` which rule of a managed
+// project refused (`code` FORBIDDEN), as a code only.
+const reasonSchema = z.union([
+  z.object({ reason: errorCode }),
+  z.object({ details: z.object({ reason: errorCode }) }).transform(({ details }) => details),
+])
 // A refusal's next step in the server's words, as one line of plain text; anything else is dropped.
 const hintSchema = z
   .string()
@@ -66,6 +70,11 @@ const reasonsSchema = z
         typeof reason === 'string' && /^[a-z]+(?:-[a-z]+)*$/.test(reason)
     )
   )
+
+// Why this person cannot choose "In every project" (`code` EVERY_PROJECT_FORBIDDEN).
+const everyProjectSchema = z.object({
+  reason: z.enum(['not_item_owner', 'owner_or_admin', 'private_item_managed', 'sample']),
+})
 
 // The person's own source tables; a command that prints them escapes them.
 const tablesSchema = z.object({ tables: z.array(z.string().min(1).max(256)).min(1).max(5) })
@@ -164,7 +173,7 @@ export class TelerApiClient {
         code = parsed.success
           ? (parsed.data.code ?? (nested.success ? nested.data.error.code : undefined))
           : undefined
-        const refused = reasonSchema.safeParse(body)
+        const refused = z.union([reasonSchema, everyProjectSchema]).safeParse(body)
         reason = refused.success ? refused.data.reason : undefined
         const held = reasonsSchema.safeParse(body)
         reasons = held.success ? held.data : undefined
@@ -192,7 +201,7 @@ export class TelerApiClient {
         // An expired or revoked sign-in is not a failed request: the person signs in again.
         response.status === 401
           ? 'Your Teler sign-in has ended or is no longer valid'
-          : `Teler API request failed (${response.status}${code ? ` ${code}` : ''}${reason ? ` ${reason}` : ''})`,
+          : `Teler API request failed (${response.status}${code ? ` ${code}` : ''}${reason && reason !== code ? ` ${reason}` : ''})`,
         response.status,
         code,
         retryAfterMilliseconds(response.headers.get('Retry-After')),

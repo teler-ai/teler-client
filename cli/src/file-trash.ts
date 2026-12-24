@@ -4,7 +4,7 @@ import type { Output } from './chats'
 import { codeFileIdSchema } from './code-file-contract'
 import { emitJson, resolveOrganizationId } from './command-output'
 import { CommandError, UsageError } from './errors'
-import { fileDiscoveryTreeSchema } from './file-discovery'
+import { resolveFileTarget } from './file-target'
 
 const trashedSchema = z.object({
   deleted: z.number().int(),
@@ -37,50 +37,19 @@ export function minute(value: string): string {
   return `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`
 }
 
-/** The File a path or a `doc_…` ID names; a folder stays the Teler app's to delete. */
-async function fileIdOf(
-  client: TelerApiClient,
-  target: string,
-  options: OrganizationOption
-): Promise<string> {
-  if (codeFileIdSchema.safeParse(target).success) return target
-  if (!target.startsWith('/')) {
-    throw new UsageError('Name a File by its path (/personal/… or /organization/…) or its ID')
-  }
-  const path = target.length > 1 ? target.replace(/\/+$/, '') : target
-  const slash = path.lastIndexOf('/')
-  const name = path.slice(slash + 1)
-  if (!name) throw new UsageError('Name a File by its path or its ID')
-  const organizationId = await resolveOrganizationId(client, options.organizationId, options.signal)
-  // The parent folder's entries whose path starts with this one; the exact name is picked below.
-  const query = new URLSearchParams({
-    organizationId,
-    path: slash > 0 ? path.slice(0, slash) : '/',
-    glob: path,
-    limit: '500',
-    offset: '0',
-  })
-  const tree = await client.json(`/api/files/tree?${query}`, fileDiscoveryTreeSchema, {
-    signal: options.signal,
-  })
-  const entry = tree.children.find((child) => child.name === name)
-  if (!entry) throw new CommandError('NOT_FOUND', `No File at ${path}`)
-  if (entry.kind === 'folder') {
-    throw new CommandError('FOLDER_DELETE_IN_APP', 'Folders are deleted in the Teler app')
-  }
-  const id = entry.documentId ?? entry.fileId
-  if (!codeFileIdSchema.safeParse(id).success) {
-    throw new CommandError('NOT_FOUND', `No File at ${path}`)
-  }
-  return id
-}
-
 export async function trashFile(
   client: TelerApiClient,
   output: Output,
   options: OrganizationOption & { target: string }
 ): Promise<void> {
-  const id = await fileIdOf(client, options.target, options)
+  const file = await resolveFileTarget(client, options.target, {
+    organization: () => resolveOrganizationId(client, options.organizationId, options.signal),
+    signal: options.signal,
+  })
+  if (file.kind === 'folder') {
+    throw new CommandError('FOLDER_DELETE_IN_APP', 'Folders are deleted in the Teler app')
+  }
+  const { id } = file
   const result = await client.json(`/api/documents/${id}`, trashedSchema, {
     method: 'DELETE',
     signal: options.signal,
