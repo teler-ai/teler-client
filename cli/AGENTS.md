@@ -85,7 +85,11 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
 - Chats: `send`, `steer`, `task watch`, `approval respond`,
   `chat list|show|artifacts|seen|archive|unarchive|delete` and, for a chat's owner,
   `chat stop|rename|move|shares|share|unshare|search` (`src/chat-housekeeping-command.ts`;
-  `stop` finds the running reply in the attention route).
+  `stop` finds the running reply in the attention route) and `chat inbox|snooze|wake|close|reopen`
+  (`src/chat-inbox-command.ts`, the app's words: the API calls closed `settled`). They print the
+  state the server answers, never the one asked for: waking a closed chat reopens it, and a message
+  meanwhile undoes a snooze or a close. A route older servers do not open to the CLI is awaited
+  through `openedToCli` (`src/older-server.ts`), which fails with `CLI_NOT_ALLOWED`.
 - Projects: `project list|create`, and their upkeep `project edit|archive|restore|files|
 connectors|add-file|remove-file|add-folder|add-connector|remove-connector`
   (`src/project-housekeeping-command.ts`). A refusal a command knows is worded by the CLI
