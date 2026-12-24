@@ -40,7 +40,8 @@ teler connector sync <connector-id>
   `--pause`/`--resume`.
 - Databases can sync `--frequency every_10_minutes`. `--live-data` (PostgreSQL, on `create` or
   `update`) makes every read also take the rows added since the last sync, with a small read-only
-  query on the person's database each time.
+  query on the person's database. Use both: past ~200,000 new rows between syncs, only a
+  table's copy is read. Say first that on-change dashboards and Agents may cost more.
 - `--data-mode direct` (PostgreSQL, only on `create`, permanent) keeps no synced copy: every read
   runs on the person's database. Nothing to sync, no `--frequency` or `--live-data`. `select` leaves
   out columns that look like personal data. Ask the person which mode they want before creating it.

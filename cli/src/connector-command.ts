@@ -16,6 +16,7 @@ import {
   explainSettingRefusal,
   FREQUENCIES,
   liveDataNote,
+  slowSyncWarning,
   takeLiveData,
 } from './connector-live-data'
 import type { ReadStdin } from './connector-secret'
@@ -210,6 +211,8 @@ async function update(client: TelerApiClient, output: Output, base: string, args
   }
   if (output.json) return emitJson(output, saved)
   output.write(connectorLine(saved))
+  // A rename leaves the pace alone, so it says nothing about it.
+  if (liveData || frequency || pause || resume) output.write(slowSyncWarning(saved))
 }
 
 /**
