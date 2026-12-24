@@ -18,7 +18,7 @@ for typed commands, its input schema.
 | Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|search\|stop\|rename\|move\|share\|…`                                                                                                 | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
 | What runs and waits for you      | `status`, `watch`, `notifications [read\|read-all]`, `agent runs`, `access-requests [show\|give\|decline]`                                                                                                 | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
 | Dashboards                       | `dashboard list\|get\|create\|duplicate\|add-widget\|update-widget\|live-updates\|remove-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                              | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
-| Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                                                                   | [Posts and sharing](#posts-and-sharing)                                                                    |
+| Posts                            | `post list\|get\|create\|generate\|translate\|update\|duplicate\|page\|pages\|restore-page\|style\|set-style\|export\|delete\|move\|visibility`, comments, reactions                                       | [Posts and sharing](#posts-and-sharing)                                                                    |
 | Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|archived\|restore\|delete-permanently\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
 | Code Files and File schedules    | `files save-code\|run\|result\|runs\|output`, `schedule file create\|show\|quote\|approve\|pause\|resume\|re-pin\|runs\|latest\|delete`                                                                    | [Code Files and File schedules](#code-files-and-file-schedules)                                            |
 | Personal knowledge               | `skill list\|get\|create\|update\|delete\|submit\|disable\|enable\|pull`, `memory list\|get\|create\|update\|delete`                                                                                       | [Personal Knowledge](#personal-knowledge)                                                                  |
@@ -901,9 +901,74 @@ non-zero when a language failed and none was translated. Each language costs cre
 language again replaces its earlier translation, hand edits included. `post get <id>
 --include metadata` shows every translation and whether it is out of date. This needs a
 server that translates posts; older servers refuse it.
-Posts also have `update`, `move`, `visibility`, `artifact`, `document`, `comment`,
-`delete-comment`, `mark-comments-seen`, `react`, `unreact`, `hide`, `unhide` and
-`export` (a PDF); `teler schema post.<action>` shows each one's usage.
+Posts also have `move`, `visibility`, `artifact`, `document`, `comment`,
+`delete-comment`, `mark-comments-seen`, `react`, `unreact`, `hide` and `unhide`;
+`teler schema post.<action>` shows each one's usage.
+
+### Change a post's page
+
+A post is a designed page. Read it, change it and send it back:
+
+```sh
+teler post page <post-id> --output page.html --json     # its "revision" goes in the update
+jq -n --rawfile page page.html --arg revision "<revision>" \
+  '{page: $page, expectedRevision: $revision}' > update.json
+teler post update <post-id> --file update.json --json
+teler post pages <post-id>                              # the versions Teler keeps, newest first
+teler post page <post-id> 3 --output version-3.html
+teler post restore-page <post-id> 3 --yes               # version 3 again, as the newest
+teler post duplicate <post-id> --title "Q4 revenue"     # a private copy to try things on
+```
+
+These commands are for the post's author.
+
+- `post page` gives the page as one piece of HTML: its CSS in a `<style>`, each chart as
+  `<figure data-artifact="…">` and, on slides, the speaker notes in `<aside data-notes>`. That is
+  the form `page` takes in `post create` and `post update`. The `page` that `post get` shows is
+  the stored form, with the CSS and the notes apart: sending its `html` back loses them, or is
+  refused.
+- `expectedRevision` keeps you from overwriting a newer change: if the post changed since you
+  read it, the update is refused (`CONFLICT`). New Markdown `content` for a designed page is
+  refused too (`POST_IS_PAGE`), since it would lose the design.
+- When Teler can't use a page it saves nothing (`INVALID_PAGE`), and the CLI prints each issue: what
+  to change and where. `--json` errors have them in `issues`, as `code`, `message` and `path`.
+- `post pages` lists up to 30 versions; older ones are not kept. Restoring one writes it again as
+  the newest, which the post's readers see at once, so it needs `--yes`; the page it replaces stays
+  in the list. `--revision` refuses if the post changed since you read it.
+- A copy has the page, charts, style and translations, and those Files you can still attach. It
+  counts toward your plan's posts of the month. `--idempotency-key` makes a retry safe; without
+  one the CLI makes its own and names it if the answer is lost.
+
+The style is what gives a page its colours and fonts:
+
+```sh
+teler post style <post-id>                              # what it wears, and the style Files you can use
+teler post set-style <post-id> --style-file <doc-id>    # or --organization, or --plain for none
+teler post set-style <post-id> --css-file brand.css --name "Brand 2027"
+```
+
+`--css-file` saves the CSS as a style File of yours and puts it on the post. The same name as
+the style the post wears now changes that File; another name makes a new one. A post keeps the
+CSS as it was when you chose it: after a change to the File, choose it again. CSS a post cannot use
+changes nothing and exits 1, with the issues.
+
+### Save a post as a PDF
+
+```sh
+teler post export <post-id> --output post.pdf --json
+```
+
+Teler makes the PDF of any post you can open, and the CLI saves it as a new file; it never replaces
+one. It can take over a minute, and Teler makes one at a time: `PDF_RENDERER_BUSY` means to try
+again shortly. `--timezone` sets the zone of the dates (this computer's by default) and
+`--language` the language of the PDF's own words; it prints the post's main text, not a
+translation. Pictures linked from other websites are left out. With `--file <html-request.json>`,
+the PDF is made from the HTML in that file instead.
+
+Copies, pages, styles and PDFs need a server that offers them to the CLI; with an older one these
+commands fail with `CLI_NOT_ALLOWED`.
+
+### Share a dashboard
 
 Dashboards are shared with people in the organization, or through public links:
 

@@ -1,6 +1,9 @@
 import { readSse } from './sse'
 import { runResourceAction } from './resource-actions'
 import { runPostTranslateCommand } from './post-translate-command'
+import { runPostExportCommand } from './post-export-command'
+import { runPostPageCommand } from './post-page-command'
+import { runPostStyleCommand } from './post-style-command'
 import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
 import { takeFlag } from './command-args'
@@ -86,6 +89,12 @@ export async function runResourceCommand(
   if (group === 'post' && action === 'translate') {
     await runPostTranslateCommand(client, output, args, organizationId)
     return true
+  }
+  if (group === 'post') {
+    const context = { client, output, organizationId }
+    if (await runPostPageCommand(action, args, context)) return true
+    if (await runPostStyleCommand(action, args, context)) return true
+    if (await runPostExportCommand(action, args, context)) return true
   }
   if (await runResourceAction(group, action, args, client, output, organizationId)) return true
   if (action === 'list') {

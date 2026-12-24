@@ -49,21 +49,28 @@ const metadataSchema = z.object({
   dataSizeBytes: z.number().int().min(0).nullable(),
 })
 
-const MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024
+export const MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024
 
-/** A private temporary file becomes visible atomically; an existing destination is never replaced. */
 export async function downloadArtifact(
   client: TelerApiClient,
   path: string,
   destination: string,
   what = 'Result'
 ): Promise<string> {
+  return (await saveDownload(await client.request(path), destination, what)).path
+}
+
+/** A private temporary file becomes visible atomically; an existing destination is never replaced. */
+export async function saveDownload(
+  response: Response,
+  destination: string,
+  what: string
+): Promise<{ path: string; bytes: number }> {
   const target = resolve(destination)
   const temporary = join(dirname(target), `.teler-artifact-${randomUUID()}.part`)
   let handle: Awaited<ReturnType<typeof open>> | undefined
   let closeStream: (() => Promise<void>) | undefined
   try {
-    const response = await client.request(path)
     const length = Number(response.headers.get('Content-Length'))
     if (Number.isFinite(length) && length > MAX_DOWNLOAD_BYTES)
       throw new UsageError(`${what} download exceeds 32 MiB`)
@@ -76,7 +83,13 @@ export async function downloadArtifact(
     handle = await open(temporary, 'wx', 0o600)
     let total = 0
     for (;;) {
-      const part = await reader.read()
+      const part = await reader.read().catch(() => {
+        throw new ApiError(
+          'The download broke off; nothing was saved.',
+          503,
+          'DOWNLOAD_INTERRUPTED'
+        )
+      })
       if (part.done) break
       total += part.value.byteLength
       if (total > MAX_DOWNLOAD_BYTES) throw new UsageError(`${what} download exceeds 32 MiB`)
@@ -91,7 +104,7 @@ export async function downloadArtifact(
     await handle.close()
     handle = undefined
     await link(temporary, target)
-    return target
+    return { path: target, bytes: total }
   } catch (error) {
     if (error instanceof ApiError || error instanceof UsageError) throw error
     throw new UsageError(
