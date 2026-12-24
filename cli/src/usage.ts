@@ -1,4 +1,6 @@
 import { version } from '../package.json'
+import { FILE_DOWNLOAD_USAGE, FILE_VERSIONS_USAGE } from './file-download-command'
+import { FILE_SHARE_USAGE, FILE_SHARES_USAGE, FILE_UNSHARE_USAGE } from './file-share-command'
 import { CONNECTOR_PROJECTS_USAGE, FILE_PROJECTS_USAGE } from './item-projects-command'
 import { RESOURCE_USAGE } from './resource-options'
 
@@ -133,6 +135,11 @@ Usage:
   teler files delete <path|file-id> --yes [--org <id>] [--json]
   teler files restore <file-id> [--json]
   teler files trash [--limit <count>] [--offset <count>] [--org <id>] [--json]
+  teler ${FILE_DOWNLOAD_USAGE}
+  teler ${FILE_VERSIONS_USAGE}
+  teler ${FILE_SHARES_USAGE}
+  teler ${FILE_SHARE_USAGE}
+  teler ${FILE_UNSHARE_USAGE}
   teler ${FILE_PROJECTS_USAGE}
   files projects and connector projects say what a project's chats, Agents and pages can use, not who can open it.
   teler files save-code <local.py> (--to <path> | --file <file-id>) [--input <name>=<ref>]...

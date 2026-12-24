@@ -5,8 +5,20 @@ import { UsageError } from './errors'
 import { copyFile, listFiles, mkdir, moveFile, readFiles, searchFiles, writeFile } from './files'
 import { CODE_FILE_ACTIONS, runCodeFileCommand } from './code-file-command'
 import { walkFiles } from './file-walk'
+import { downloadFile, listVersions } from './file-download-command'
+import { listShares, shareFile, unshareFile } from './file-share-command'
 import { listTrash, restoreFile, trashFile } from './file-trash'
 import { fileProjects } from './item-projects-command'
+
+/** Taking a File out of Teler, and who and what can use it there; each reads its own options. */
+const FILE_ACCESS_ACTIONS = new Map([
+  ['download', downloadFile],
+  ['versions', listVersions],
+  ['shares', listShares],
+  ['share', shareFile],
+  ['unshare', unshareFile],
+  ['projects', fileProjects],
+])
 
 type FileScope = 'organization' | 'personal' | 'organization,personal'
 
@@ -31,7 +43,8 @@ export async function runFileCommand(
 ): Promise<void> {
   if (action && CODE_FILE_ACTIONS.has(action))
     return await runCodeFileCommand(client, output, action, args)
-  if (action === 'projects') return await fileProjects(client, output, args)
+  const access = action ? FILE_ACCESS_ACTIONS.get(action) : undefined
+  if (access) return await access(client, output, args)
   const organizationId = takeOption(args, '--org')
   if (action === 'list') {
     const path = takeOption(args, '--path')
