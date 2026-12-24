@@ -79,7 +79,9 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
 - Where Teler can use an item: `files projects` and `connector projects`
   (`src/item-projects-command.ts`). `--only` replaces the list, so it reads it first and needs
   `--yes` for what the item would leave; the result is worded from the answer, since a project the
-  person may not take it out of keeps it without a refusal. `--every-project` needs `--yes`.
+  person may not take it out of keeps it without a refusal. `--every-project` needs `--yes`. Both
+  refuse from the read when `mayChooseProjects` is false: a managed organization's own refusal of the
+  change can say that the item was not found.
 - Uploads and sync: `upload <file>`, `upload list|status`, `sync <folder>` (`--mirror` also
   trashes the Files of deleted local files), `sync list|status|pause|resume|retry|remove|stop|daemon`
   and `sync confirm-deletes <id> [--count <n>]` (approves mirror deletes held for review).

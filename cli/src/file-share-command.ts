@@ -51,6 +51,13 @@ const SHARE_REFUSALS: RefusalWords = {
     '`teler members list` shows who is in the organization.',
   ],
 }
+const UNSHARE_REFUSALS: RefusalWords = {
+  ...REFUSALS,
+  FILE_SHARE_IN_APP: [
+    'The CLI takes back only read access to a personal File of your own: this is not one, or the person can do more than read it.',
+    '`teler files shares` shows the role each person has; change it in the Teler app.',
+  ],
+}
 
 /** The organization's members: all of them, or those up to the first one `found` accepts. */
 async function readMembers(
@@ -197,7 +204,10 @@ export async function unshareFile(
     schema: userIdSchema,
     expected: 'Expected a user ID (user_…); `teler files shares` lists them',
   })
-  await inOwnWords(openedToCli(client.request(path(userId), { method: 'DELETE' })), REFUSALS)
+  await inOwnWords(
+    openedToCli(client.request(path(userId), { method: 'DELETE' })),
+    UNSHARE_REFUSALS
+  )
   if (output.json) emitJson(output, { id, userId, shared: false })
   else output.write(`${userId} no longer has ${id} shared with them.\n`)
 }

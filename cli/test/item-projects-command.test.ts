@@ -158,6 +158,79 @@ describe('teler files projects', () => {
     expect(result.stdout).toBe('Not in any project you can see.\n')
   })
 
+  it('sends the project of --project with the change too, beside the same body', async () => {
+    const path = `/api/connector/${connectorId}/projects`
+    for (const [argv, route, place] of [
+      [['files', 'projects', fileId], fileProjects, {}],
+      [['connector', 'projects', connectorId], path, {}],
+      [
+        ['files', 'projects', '/personal/reports'],
+        folderProjects,
+        { organizationId: orgId, scope: 'personal', path: 'reports' },
+      ],
+    ] as const) {
+      const teler = server((sent) =>
+        sent.path.startsWith('/api/files/tree')
+          ? { path: '/personal', children: [folder] }
+          : reach()
+      )
+      for (const project of [[], ['--project', sales]]) {
+        await cli([...argv, ...project, '--only', `${sales},${ops}`], teler.fetch)
+        await cli([...argv, ...project, '--every-project', '--yes'], teler.fetch)
+      }
+      const only = { ...place, projectIds: [sales, ops] }
+      const every = { ...place, everyProject: true }
+      expect(puts(teler.sent)).toEqual([
+        { method: 'PUT', path: route, body: only },
+        { method: 'PUT', path: route, body: every },
+        { method: 'PUT', path: `${route}?projectId=${sales}`, body: only },
+        { method: 'PUT', path: `${route}?projectId=${sales}`, body: every },
+      ])
+    }
+  })
+
+  it("says who chooses in a managed organization, before asking to confirm a member's change", async () => {
+    const teler = server(({ path, method }) =>
+      path.startsWith('/api/files/tree')
+        ? { path: '/organization', children: [folder] }
+        : method === 'PUT'
+          ? refusal(404, 'NOT_FOUND')
+          : reach({ mayChooseProjects: false, everyProjectRefusal: 'owner_or_admin' })
+    )
+    for (const item of [
+      ['files', 'projects', fileId],
+      ['files', 'projects', '/organization/reports'],
+      ['connector', 'projects', connectorId],
+    ])
+      for (const change of [
+        ['--only', sales],
+        ['--every-project', '--yes'],
+      ]) {
+        const result = await cli([...item, '--project', sales, ...change], teler.fetch)
+        expect(result.exitCode).toBe(1)
+        expect(result.stderr).toBe(
+          'teler: Your organization manages who works in each project, so only its owners and admins choose in which projects an item is used.\n'
+        )
+      }
+    expect(puts(teler.sent)).toEqual([])
+    const read = await cli(['files', 'projects', fileId, '--project', sales], teler.fetch)
+    expect(read.stdout).toStartWith('Used in 2 projects you can see:\n')
+  })
+
+  it('leaves the choice to a server that does not say who may choose', async () => {
+    const { mayChooseProjects: _, ...silent } = reach()
+    const teler = server(() => silent)
+    const argv = ['files', 'projects', fileId, '--only', `${sales},${ops}`, '--json']
+    const result = await cli(argv, teler.fetch)
+    expect(JSON.parse(result.stdout)).toEqual({
+      id: fileId,
+      ...silent,
+      noLongerIn: [],
+      stillIn: [],
+    })
+    expect(puts(teler.sent)).toHaveLength(1)
+  })
+
   it('only adds a project without asking, by ID or slug', async () => {
     const teler = server(({ method, path }) =>
       path.startsWith('/api/projects?')
@@ -218,6 +291,34 @@ describe('teler files projects', () => {
     expect(puts(cleared.sent)).toEqual([])
   })
 
+  it('does not say an item leaves a project that keeps it through its folder or connection', async () => {
+    const held = [
+      placed(ops, 'Ops', { inherited: true }),
+      placed(site, 'Site\u0007', { inherited: true, throughConnection: true }),
+    ]
+    const stays =
+      `${fileId} stays in Ops (${ops}), through its folder, and Site\\x07 (${site}), through its connection: ` +
+      'this takes back only that it was also put there itself.\n' +
+      'hint: Run it again with --yes to confirm.\n'
+    for (const [over, words] of [
+      [{ projects: held }, stays],
+      [
+        { projects: [placed(sales, 'Sales'), ...held] },
+        `This takes ${fileId} out of Sales (${sales}). ${stays}`,
+      ],
+      [
+        { projects: held, everyProject: true },
+        `This stops using ${fileId} in every project. ${stays}`,
+      ],
+    ] as const) {
+      const teler = server(() => reach(over))
+      const added = id('prj', '6')
+      const result = await cli(['files', 'projects', fileId, '--only', added], teler.fetch)
+      expect([result.exitCode, result.stderr]).toEqual([1, `teler: ${words}`])
+      expect(puts(teler.sent)).toEqual([])
+    }
+  })
+
   it('names the projects that still hold the item afterwards', async () => {
     const kept = reach({
       projects: [
@@ -254,6 +355,13 @@ describe('teler files projects', () => {
     )
     expect(result.stderr).toContain(`teler files projects ${folderId} --only`)
     expect(puts(teler.sent)).toEqual([])
+    const every = server(({ method }) =>
+      method === 'PUT'
+        ? refusal(409, 'DECIDED_BY_FOLDER')
+        : reach({ decidingFolder: { id: folderId, name: 'Shared' } })
+    )
+    const argv = ['files', 'projects', fileId, '--every-project', '--yes']
+    expect((await cli(argv, every.fetch)).stderr).toContain(`Its folder Shared (${folderId}) is`)
   })
 
   it('explains each refusal in its own words', async () => {
@@ -288,7 +396,7 @@ describe('teler files projects', () => {
         "Your organization's access rules do not let you do this.",
       ],
     ] as const) {
-      const teler = server(response)
+      const teler = server(({ method }) => (method === 'PUT' ? response() : reach()))
       const result = await cli(
         ['files', 'projects', fileId, '--every-project', '--yes'],
         teler.fetch

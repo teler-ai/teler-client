@@ -326,7 +326,8 @@ teler files unshare <path|file-id> <user-id>
 `share` lets one member of the organization read a personal File of your own, as `teler chat share`
 does for a chat. It never lowers what someone can already do, and Teler does not notify them. Where
 your organization manages who works in each project, they also need a role in a project that has the
-File. Folders, organization Files and roles other than reading are shared in the Teler app.
+File. Folders, organization Files and roles other than reading are shared in the Teler app, and a
+colleague who can do more than read a File is taken off it there too.
 
 ### Projects that use a File, a folder or a connection
 
@@ -343,14 +344,15 @@ projects you cannot see are not counted.
 
 - `--only` makes the projects you name the ones the item is put in. When it would leave a project,
   or stop being used in every project, the command names what changes and needs `--yes`. A project
-  you may not take it out of keeps it: the result names it, and those the item left, in `--json` as
-  `stillIn` and `noLongerIn`. To add one project and touch nothing else, use
-  `teler project add-file` or `add-connector`.
+  that also has it through its folder or connection keeps it, and so does one you may not take it out
+  of: the result names them, and those the item left, in `--json` as `stillIn` and `noLongerIn`. To
+  add one project and touch nothing else, use `teler project add-file` or `add-connector`.
 - `--every-project --yes` uses it in every project, now and later (for a folder, everything in it).
   An owner or admin decides that for an item shared with the organization, and its owner for a
   private one. `--only` takes it back.
-- Where your organization manages who works in each project, add `--project <id|slug>` for an item
-  that is in several.
+- Where your organization manages who works in each project, only its owners and admins choose in
+  which projects an item is used. Anyone else sees it by naming, with `--project <id|slug>`, a project
+  they work in that has the item.
 
 The commands in these three sections need a server that offers them to the CLI; an older one
 refuses them, and the CLI says so.

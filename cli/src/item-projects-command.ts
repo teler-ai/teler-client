@@ -40,6 +40,8 @@ const reachSchema = z
     everyProject: z.boolean(),
     decidingFolder: namedSchema.nullable(),
     decidedByConnection: z.boolean(),
+    /** Absent when the server does not say; false where only owners and admins choose. */
+    mayChooseProjects: z.boolean().optional(),
   })
   .passthrough()
 type Placement = z.infer<typeof placementSchema>
@@ -100,10 +102,13 @@ function refusals(folder: Reach['decidingFolder']) {
   } satisfies RefusalWords
 }
 
+function through(project: Placement): string {
+  return project.throughConnection ? 'through its connection' : 'through its folder'
+}
+
 function how(project: Placement): string {
-  const through = project.throughConnection ? 'through its connection' : 'through its folder'
   if (!project.inherited) return 'put there'
-  return project.direct ? `put there, and ${through}` : through
+  return project.direct ? `put there, and ${through(project)}` : through(project)
 }
 
 function writeReach(output: Output, reach: Reach): void {
@@ -153,6 +158,25 @@ function projectReferences(value: string): string[] {
   return references
 }
 
+/** What `--only` takes away, for the person to confirm. */
+function losses(label: string, leaving: Placement[], everyProject: boolean): string {
+  const out = leaving.filter((project) => !project.inherited).map(namedProject)
+  const stays = leaving.filter((project) => project.inherited)
+  const sentences: string[] = []
+  if (out.length > 0)
+    sentences.push(
+      `This takes ${label} out of ${out.join(', ')}${everyProject ? ', and stops using it in every project' : ''}.`
+    )
+  else if (everyProject) sentences.push(`This stops using ${label} in every project.`)
+  if (stays.length > 0) {
+    const where = stays.map((project) => `${namedProject(project)}, ${through(project)}`)
+    sentences.push(
+      `${label} stays in ${where.join(', and ')}: this takes back only that it was also put there itself.`
+    )
+  }
+  return sentences.join(' ')
+}
+
 /**
  * Makes the named projects the ones the item is put in. What it would leave is read first and
  * needs --yes; what holds it afterwards comes from the answer, since a project the person may
@@ -165,7 +189,7 @@ async function useOnlyIn(
   projectIds: string[],
   confirmed: boolean
 ): Promise<void> {
-  const current = await readReach(client, item)
+  const current = await readToChange(client, item)
   const words = refusals(current.decidingFolder)
   if (current.decidingFolder) {
     throw new CommandError('DECIDED_BY_FOLDER', ...words.DECIDED_BY_FOLDER)
@@ -178,12 +202,9 @@ async function useOnlyIn(
     (project) => project.direct && project.mayRemove && !wanted.has(project.id)
   )
   if (!confirmed && (leaving.length > 0 || current.everyProject)) {
-    const from = leaving.map(namedProject).join(', ')
     throw new CommandError(
       'CONFIRMATION_REQUIRED',
-      leaving.length === 0
-        ? `This stops using ${item.label} in every project.`
-        : `This takes ${item.label} out of ${from}${current.everyProject ? ', and stops using it in every project' : ''}.`,
+      losses(item.label, leaving, current.everyProject),
       'Run it again with --yes to confirm.'
     )
   }
@@ -215,6 +236,21 @@ async function useOnlyIn(
 
 async function readReach(client: TelerApiClient, item: Item): Promise<Reach> {
   return await inOwnWords(openedToCli(client.json(item.read, reachSchema)), refusals(null))
+}
+
+/**
+ * Reads an item before a change. A managed organization answers a member's change as if the item
+ * were not found, or without saying who may choose, so that is said from the read.
+ */
+async function readToChange(client: TelerApiClient, item: Item): Promise<Reach> {
+  const current = await readReach(client, item)
+  if (current.mayChooseProjects === false) {
+    throw new CommandError(
+      'EVERY_PROJECT_FORBIDDEN',
+      'Your organization manages who works in each project, so only its owners and admins choose in which projects an item is used.'
+    )
+  }
+  return current
 }
 
 async function changeReach(
@@ -272,16 +308,23 @@ async function itemProjects(
       projectIds.add((await resolveProjectReference(client, project, organization)) ?? project)
     return await useOnlyIn(client, output, item, [...projectIds], confirmed)
   }
-  const reach = everyProject
-    ? await changeReach(client, item, { everyProject: true }, refusals(null))
-    : await readReach(client, item)
+  let reach: Reach
+  if (everyProject) {
+    const { decidingFolder } = await readToChange(client, item)
+    reach = await changeReach(client, item, { everyProject: true }, refusals(decidingFolder))
+  } else reach = await readReach(client, item)
   if (output.json) return emitJson(output, { ...item.json, ...reach })
   writeReach(output, reach)
 }
 
+/** `path` with the project of `--project`, where a managed organization checks the person's role. */
+function inProject(path: string, projectId: string | undefined): string {
+  return projectId ? `${path}?${new URLSearchParams({ projectId })}` : path
+}
+
 function byId(path: string, id: string, projectId: string | undefined): Item {
-  const query = projectId ? `?${new URLSearchParams({ projectId })}` : ''
-  return { label: id, json: { id }, read: `${path}${query}`, write: path, body: {} }
+  const route = inProject(path, projectId)
+  return { label: id, json: { id }, read: route, write: route, body: {} }
 }
 
 export async function fileProjects(
@@ -300,7 +343,7 @@ export async function fileProjects(
       label: escapeHumanCell(target.path),
       json: { path: target.path },
       read: `${path}?${query}`,
-      write: path,
+      write: inProject(path, options.projectId),
       body: target.place,
     }
   })

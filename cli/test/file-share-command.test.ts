@@ -164,13 +164,22 @@ describe('teler files unshare', () => {
   it('says when the File was not shared with them, or is not the person’s to change', async () => {
     for (const [status, code, words] of [
       [404, 'GRANT_NOT_FOUND', 'This File is not shared with that person.'],
-      [403, 'FILE_SHARE_IN_APP', 'only your own personal Files'],
       [403, 'ACCESS_DENIED', 'You cannot change who this File is shared with.'],
     ] as const) {
       const h = teler(() => refusal(status, code))
       const result = await cli(['files', 'unshare', fileId, ana], h.fetch)
       expect([result.exitCode, result.stderr.includes(words)]).toEqual([1, true])
     }
+  })
+
+  it('names both reasons to change it in the app: not such a File, or a higher role', async () => {
+    const h = teler(() => refusal(403, 'FILE_SHARE_IN_APP'))
+    const result = await cli(['files', 'unshare', fileId, ana], h.fetch)
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toStartWith(
+      'teler: The CLI takes back only read access to a personal File of your own: this is not one, or the person can do more than read it.\n' +
+        'hint: `teler files shares` shows the role each person has; change it in the Teler app.\n'
+    )
   })
 })
 
