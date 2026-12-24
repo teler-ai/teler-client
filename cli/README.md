@@ -13,7 +13,7 @@ for typed commands, its input schema.
 | Coding agents                    | `agent setup`                                                                                                                                                                                              | [Coding agents](#coding-agents)                                                                            |
 | Data and SQL                     | `project list\|create\|edit\|archive\|…`, `data list\|describe\|query`, `connector list\|show\|create\|…`                                                                                                  | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                                                            | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
-| Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                                                               | [Teler Files](#teler-files)                                                                                |
+| Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash\|download\|versions\|shares\|share\|unshare\|projects`                                                                         | [Teler Files](#teler-files)                                                                                |
 | Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                                                                  | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
 | Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|search\|stop\|rename\|move\|share\|…`                                                                                                 | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
 | What runs and waits for you      | `status`, `watch`, `notifications [read\|read-all]`, `agent runs`, `access-requests [show\|give\|decline]`                                                                                                 | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
@@ -297,6 +297,64 @@ table) has rows instead, which `read` does not return: for one without text it p
 how to find and read it (`teler data list --query`, then `data describe` or `data
 query`), and in `--json` the item gets that as a `hint`.
 
+### Download a File and its versions
+
+```sh
+teler files download /organization/reports/q3.csv --output ./q3.csv
+teler files versions <file-id>                    # revision ID, version and time, newest first
+teler files download <file-id> --revision <revision-id> --output ./q3-old.py
+```
+
+`download` saves the exact bytes of a File you can read, up to 32 MiB, in the local file you name;
+it never replaces one that exists. An uploaded File comes as it was uploaded; when columns were
+hidden at upload, Teler keeps no original and says so. It follows your Agent Access policy: a File
+Teler would ask you about before reading is refused. With `--json` it answers
+`{ "id", "revisionId", "downloadedTo", "bytes" }`.
+
+Teler keeps versions of the Files it writes, and only the person who created a File sees them and
+downloads an earlier one. To make an earlier version of a code File the current one again, download
+it and save it back with `teler files save-code <local.py> --file <file-id>`.
+
+### Share a personal File
+
+```sh
+teler files shares <path|file-id>                 # user ID, role, email and name
+teler files share <path|file-id> <email|user-id>  # one colleague can read it
+teler files unshare <path|file-id> <user-id>
+```
+
+`share` lets one member of the organization read a personal File of your own, as `teler chat share`
+does for a chat. It never lowers what someone can already do, and Teler does not notify them. Where
+your organization manages who works in each project, they also need a role in a project that has the
+File. Folders, organization Files and roles other than reading are shared in the Teler app.
+
+### Projects that use a File, a folder or a connection
+
+```sh
+teler files projects <path|file-id>               # also takes a folder's path
+teler connector projects <connector-id>
+teler files projects <path|file-id> --only sales,<project-id>
+teler files projects <path|file-id> --every-project --yes
+```
+
+These say in which projects chats, Agents and pages can use an item, and how it got there: put
+there itself, or through its folder or connection. It is separate from who can open the item, and
+projects you cannot see are not counted.
+
+- `--only` makes the projects you name the ones the item is put in. When it would leave a project,
+  or stop being used in every project, the command names what changes and needs `--yes`. A project
+  you may not take it out of keeps it: the result names it, and those the item left, in `--json` as
+  `stillIn` and `noLongerIn`. To add one project and touch nothing else, use
+  `teler project add-file` or `add-connector`.
+- `--every-project --yes` uses it in every project, now and later (for a folder, everything in it).
+  An owner or admin decides that for an item shared with the organization, and its owner for a
+  private one. `--only` takes it back.
+- Where your organization manages who works in each project, add `--project <id|slug>` for an item
+  that is in several.
+
+The commands in these three sections need a server that offers them to the CLI; an older one
+refuses them, and the CLI says so.
+
 ## Teler Agents
 
 A Teler Agent is a saved set of instructions Teler runs on demand or on a schedule.
@@ -490,6 +548,12 @@ teler project remove-file <id|slug> <file-id>            # the File itself is ke
 teler project remove-connector <id|slug> <connector-id>  # so is the connection
 ```
 
+`project files` and `project connectors` also list what nobody put in the project itself, with the
+reason in the last column: `used in every project`, `from <client>` (the project is inside that
+client) or `in <project>` (a project inside this one has it). `--json` gives it as `reach`. After a
+removal the CLI reads the project again: when something else still holds the item there, it says
+what, and `--json` answers `"inProject": true` with that `reach` (`null` when it could not tell).
+
 Deleting a project for good, and sharing a personal one with the organization, are done
 in the Teler app.
 
@@ -596,6 +660,8 @@ teler connector access <connector-id> --scope org --yes   # share with the organ
 - `access` shows who may use a connection. Its owner shares it with the organization
   (asks for `--yes`), makes it private (asks for `--yes` when someone loses access),
   or adds and removes one person by user ID (`--eligible` lists who can be added).
+- `connector projects` shows and changes in which projects a connection is used:
+  [Projects that use it](#projects-that-use-a-file-a-folder-or-a-connection).
 - Deleting a connection, a table's column settings, and sources that sign in with a
   provider are in the Teler app.
 
