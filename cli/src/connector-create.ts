@@ -4,6 +4,12 @@ import type { Output } from './chats'
 import { assertNoFlags, takeFlag, takeOption } from './command-args'
 import { emitJson, resolveOrganizationId } from './command-output'
 import {
+  assertCreatedDirect,
+  assertDirectPossible,
+  readsDirectly,
+  takeDataMode,
+} from './connector-data-mode'
+import {
   checkFrequency,
   explainSettingRefusal,
   FAST_FREQUENCY,
@@ -18,8 +24,8 @@ import { assertProjectReference, resolveProjectReference } from './project-refer
 export const CONNECTOR_CREATE_USAGE = `Usage: teler connector create --type <postgres|mysql|sql_server> --name <name> --host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure] [options]
        teler connector create --type <postgres|mysql|sql_server> --name <name> --connection-string-file <path|-> [options]
        teler connector create --type holded --name <name> --api-key-file <path|-> [options]
-Options: [--frequency ${FREQUENCIES.join('|')}] [--live-data] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]
-  every_10_minutes is for databases; --live-data for PostgreSQL.`
+Options: [--data-mode copy|direct] [--frequency ${FREQUENCIES.join('|')}] [--live-data] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]
+  every_10_minutes is for databases; --live-data and --data-mode direct for PostgreSQL.`
 
 const DATABASES = ['postgres', 'mysql', 'sql_server'] as const
 
@@ -36,6 +42,8 @@ export const connectorSchema = z
     lastSyncError: z.string().nullable().optional(),
     /** Live data; absent from servers that do not offer it. */
     liveReads: z.boolean().optional(),
+    /** `direct`: no synced copy. Absent from servers that do not offer it. */
+    dataMode: z.string().optional(),
   })
   .passthrough()
 
@@ -147,7 +155,8 @@ async function databaseCredentials(args: string[], readStdin?: ReadStdin) {
  * file or standard input. It starts as only yours (`--share-with-org` shares it with the
  * organization); Teler checks the credentials before saving it. `--check-only` checks them and
  * saves nothing. `--live-data` (PostgreSQL) makes questions, dashboards and schedules also read the
- * rows the source added since the last sync. Sign-in providers and SAP SuccessFactors are set up in
+ * rows the source added since the last sync. `--data-mode direct` (PostgreSQL) keeps no synced copy:
+ * they read the source itself, and this cannot change later. Sign-in providers and SAP SuccessFactors are set up in
  * the Teler app.
  */
 export async function createConnector(
@@ -160,6 +169,7 @@ export async function createConnector(
   const name = takeOption(args, '--name')
   const frequency = checkFrequency(takeOption(args, '--frequency'))
   const liveData = takeFlag(args, '--live-data')
+  const dataMode = takeDataMode(args)
   const project = takeOption(args, '--project')
   const organization = takeOption(args, '--org')
   const shareWithOrg = takeFlag(args, '--share-with-org')
@@ -172,6 +182,7 @@ export async function createConnector(
     throw new UsageError('--live-data is only for PostgreSQL connections')
   }
   assertProjectReference(project)
+  if (dataMode === 'direct') assertDirectPossible(type, { frequency, liveData })
   let credentials: Record<string, unknown>
   if (type === 'holded') {
     const apiKeyFile = takeOption(args, '--api-key-file')
@@ -189,7 +200,13 @@ export async function createConnector(
   const organizationId = await resolveOrganizationId(client, organization)
   const projectId = await resolveProjectReference(client, project, organizationId)
   // An organization that manages access by project checks a connection only within a project.
-  const check = { organizationId, type, credentials, ...(projectId ? { projectId } : {}) }
+  const check = {
+    organizationId,
+    type,
+    credentials,
+    ...(projectId ? { projectId } : {}),
+    ...(dataMode ? { dataMode } : {}),
+  }
 
   if (checkOnly) {
     await testConnection(client, '/api/connector/test-credentials', check)
@@ -210,6 +227,7 @@ export async function createConnector(
     })
     .catch(explainSettingRefusal)
     .catch((error: unknown) => explainRefusal(client, error, check))
+  if (dataMode === 'direct') assertCreatedDirect(created)
   // A server from before live data neither keeps the setting nor sends it back.
   if (liveData && created.liveReads === undefined) {
     throw new CommandError(
@@ -220,8 +238,8 @@ export async function createConnector(
   }
   if (output.json) return emitJson(output, created)
   output.write(
-    `Created ${escapeHumanCell(created.name)} (${created.id}), ${shareWithOrg ? 'shared with the organization' : 'only yours'}${created.liveReads ? ', with live data' : ''}.\n` +
-      `Next: \`teler connector discover ${created.id}\`, then \`teler connector select ${created.id} <table>...\` and \`teler connector sync ${created.id}\`.\n` +
+    `Created ${escapeHumanCell(created.name)} (${created.id}), ${shareWithOrg ? 'shared with the organization' : 'only yours'}${readsDirectly(created) ? ', read directly' : created.liveReads ? ', with live data' : ''}.\n` +
+      `Next: \`teler connector discover ${created.id}\`, then \`teler connector select ${created.id} <table>...\`${readsDirectly(created) ? '' : ` and \`teler connector sync ${created.id}\``}.\n` +
       slowSyncWarning(created)
   )
 }

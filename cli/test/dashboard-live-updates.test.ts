@@ -14,7 +14,7 @@ interface Sent {
 }
 
 /** A dashboard with one widget whose config is `config`; a PATCH merges into it like Teler does. */
-async function run(argv: string[], config: Record<string, unknown> | null) {
+async function run(argv: string[], config: Record<string, unknown> | null, readsDirect?: true) {
   const sent: Sent[] = []
   let stored = { ...config }
   let stdout = ''
@@ -25,7 +25,8 @@ async function run(argv: string[], config: Record<string, unknown> | null) {
       const { pathname, search } = new URL(url)
       const body = init?.body ? (JSON.parse(String(init.body)) as unknown) : undefined
       sent.push({ method: init?.method ?? 'GET', path: pathname + search, body })
-      const widgets = config === null ? [] : [{ id: widgetId, dashboardId, config: stored }]
+      const widgets =
+        config === null ? [] : [{ id: widgetId, dashboardId, config: stored, readsDirect }]
       if ((init?.method ?? 'GET') === 'GET') return Response.json({ id: dashboardId, widgets })
       const changes = (body as { config: Record<string, unknown> }).config
       stored = { ...stored, ...changes }
@@ -99,6 +100,16 @@ describe('dashboard live-updates', () => {
     expect(await said('off')).toBe(
       `${widgetId} on ${dashboardId} has live updates off: it updates when the dashboard refreshes\n`
     )
+  })
+
+  it('says a widget that reads a database directly updates by the clock', async () => {
+    const said = async (choice: string) => (await run(command(choice), { live: true }, true)).stdout
+    const every = (pace: string) =>
+      `${widgetId} on ${dashboardId} updates every ${pace} while the dashboard is open, using credits each time; it reads a database directly, so Teler can't see when it has new rows\n`
+    for (const soonest of ['seconds', '1m', '5m'])
+      expect(await said(soonest)).toBe(every('5 minutes'))
+    expect(await said('15m')).toBe(every('15 minutes'))
+    expect(await said('off')).toContain('has live updates off')
   })
 
   it('refuses a choice the app does not offer before any request, naming the choices', async () => {

@@ -67,6 +67,9 @@ const reasonsSchema = z
     )
   )
 
+// The person's own source tables; a command that prints them escapes them.
+const tablesSchema = z.object({ tables: z.array(z.string().min(1).max(256)).min(1).max(5) })
+
 const MAX_RETRY_AFTER_MS = 15 * 60_000
 
 const requestIdSchema = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/)
@@ -153,6 +156,7 @@ export class TelerApiClient {
       let hint: string | undefined
       let reason: string | undefined
       let reasons: string[] | undefined
+      let tables: string[] | undefined
       try {
         const body = (await response.clone().json()) as unknown
         const parsed = errorSchema.safeParse(body)
@@ -164,6 +168,8 @@ export class TelerApiClient {
         reason = refused.success ? refused.data.reason : undefined
         const held = reasonsSchema.safeParse(body)
         reasons = held.success ? held.data : undefined
+        const about = tablesSchema.safeParse(body)
+        tables = about.success ? about.data.tables : undefined
         const named = capabilitiesSchema.safeParse(body)
         capabilities = named.success ? named.data.capabilities : undefined
         const limit = limitSchema.safeParse(body)
@@ -194,7 +200,8 @@ export class TelerApiClient {
         hint,
         reason,
         reasons,
-        requestIdOf(response)
+        requestIdOf(response),
+        tables
       )
     }
     return response

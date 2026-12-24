@@ -30,7 +30,9 @@ export class ApiError extends Error {
     /** What keeps a resource in use, as plain lowercase names (`SYNC_HELD_IN_USE`). */
     readonly reasons?: readonly string[],
     /** The ID Teler (or the proxy in front of it) gave the request, to quote to support. */
-    readonly requestId?: string
+    readonly requestId?: string,
+    /** The source tables a refusal names, as Teler sent them: escape them to print them. */
+    readonly tables?: readonly string[]
   ) {
     super(message)
   }

@@ -37,7 +37,7 @@ Usage:
   teler connector create --type <postgres|mysql|sql_server|holded> --name <name>
       [--host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure]
        | --connection-string-file <path|-> | --api-key-file <path|->]
-      [--frequency manual|every_10_minutes|hourly|daily|weekly] [--live-data] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]
+      [--data-mode copy|direct] [--frequency manual|every_10_minutes|hourly|daily|weekly] [--live-data] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]
   teler connector schemas <connector-id> [--set <schema,...>] [--json]
   teler connector select <connector-id> <table>... [--json]
   teler connector deselect <connector-id> <table>... --yes [--json]
@@ -46,6 +46,7 @@ Usage:
   teler connector access <connector-id> [--eligible | --scope <private|org> [--yes] | --add <user-id> | --remove <user-id> | --refresh] [--json]
   A connection's secret comes from a file only you can read, or from standard input with -. It starts as only yours.
   every_10_minutes is for databases. --live-data (PostgreSQL) also reads the rows added since the last sync.
+  --data-mode direct (PostgreSQL) keeps no synced copy: every question runs on your database. It cannot change later.
   teler data query --file <query.sql> --project <id|slug> --max-credits <amount> --idempotency-key <key>
              [--row-limit <n>] [--chat <id>] [--org <id>] [--execution-timeout <seconds>]
              [--capabilities <capability,...>] [--wait --timeout <seconds>] [--json]

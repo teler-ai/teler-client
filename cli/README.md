@@ -561,7 +561,7 @@ teler connector list --json
 teler connector create --type postgres --name Warehouse --host db.example.com \
   --database sales --username reader --password-file ~/.secrets/warehouse
 teler connector schemas <connector-id> --set public,crm   # PostgreSQL and SQL Server
-teler connector discover <connector-id>                   # the tables it can sync
+teler connector discover <connector-id>                   # the tables it has
 teler connector select <connector-id> public.orders public.customers   # adds to the selection
 teler connector sync <connector-id>
 teler connector show <connector-id>                       # status, last sync, tables
@@ -584,6 +584,12 @@ teler connector access <connector-id> --scope org --yes   # share with the organ
   with a sync every 10 minutes; `create` and `update` warn when it is slower. Dashboards and
   Agents set to run when data changes can run after every sync, so a faster one can use more
   credits.
+- `--data-mode direct` (PostgreSQL, only on `create`) keeps no synced copy: every question,
+  dashboard and schedule runs on your database, read-only. There is nothing to sync, so it
+  takes no `--frequency` or `--live-data`, and it cannot change later. It needs PostgreSQL 14
+  or later and a login that can only read. `select` checks a sample of each table for personal
+  data and leaves those columns out; change that in the Teler app. Results you save as a table
+  or File are kept in Teler.
 - `update` renames a connection, changes how often it syncs, or pauses and resumes it;
   `test` checks that it still reaches its source; `redetect` re-reads the chosen
   tables from the source.
@@ -742,6 +748,11 @@ and reruns the widget when there are new rows; each rerun is charged like a refr
 (the default), at most every `1m`, `5m`, `15m` or `1h`, or `off`, which leaves it to the
 dashboard's refresh. It needs a server with live widgets and refuses any other widget with
 `WIDGET_NOT_LIVE`.
+
+Teler can't see when data changes in a database it reads directly (`--data-mode direct`). A
+widget that reads one has `readsDirect: true` in `dashboard get`: live, it reruns every 5
+minutes at the soonest, and with `on_change` it refreshes up to once an hour, changed or not.
+Each time is charged.
 
 A widget added with `--schedule` follows a scheduled code File: each successful run of the
 schedule, or its owner's Run now, redraws its chart. Only the schedule's owner can add one, to
