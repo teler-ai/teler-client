@@ -24,6 +24,7 @@ import { changeSelection, discoveredSchema } from './connector-selection'
 import { parseControlInput } from './control-args'
 import { ApiError, CommandError, UsageError } from './errors'
 import { escapeHumanCell } from './human-cell'
+import { connectorProjects, CONNECTOR_PROJECTS_USAGE } from './item-projects-command'
 import { assertProjectReference, resolveProjectReference } from './project-reference'
 
 const USAGE = `Usage: teler connector list [--org <id>] [--project <id|slug>] [--json]
@@ -34,7 +35,8 @@ const USAGE = `Usage: teler connector list [--org <id>] [--project <id|slug>] [-
        teler connector deselect <connector-id> <table>... --yes [--json]
        teler connector sync <connector-id> [--table <name>] [--json]
        teler connector update <connector-id> [--name <name>] [--frequency ${FREQUENCIES.join('|')}] [--live-data | --no-live-data] [--pause | --resume] [--json]
-       teler connector access <connector-id> [...] (see \`teler connector access\`)`
+       teler connector access <connector-id> [...] (see \`teler connector access\`)
+       teler ${CONNECTOR_PROJECTS_USAGE}`
 
 const connectorIdSchema = z.string().regex(/^conn_[0-9a-hjkmnp-tv-z]{26}$/)
 const tableSchema = z
@@ -237,6 +239,10 @@ export async function runConnectorCommand(
   if (action === 'create') {
     if (args.length === 0) throw new UsageError(CONNECTOR_CREATE_USAGE)
     await createConnector(client, output, args, readStdin)
+    return true
+  }
+  if (action === 'projects') {
+    await connectorProjects(client, output, args)
     return true
   }
   const actions = [

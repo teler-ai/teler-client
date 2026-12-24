@@ -61,12 +61,12 @@ export const HOUSEKEEPING_COMMANDS: readonly CliCommand[] = [
   command(
     'project.files',
     'project files <id|slug> [--limit <count>] [--org <id>] [--json]',
-    'List the Files and folders in a project: ID, type and path.'
+    'List the Files and folders a project can use: ID, type and path, and why one is there that nobody put in this project.'
   ),
   command(
     'project.connectors',
     'project connectors <id|slug> [--limit <count>] [--org <id>] [--json]',
-    'List the data connections in a project: ID, type, status and name.'
+    'List the data connections a project can use: ID, type, status and name, and why one is there that nobody put in this project.'
   ),
   command(
     'project.add-file',
@@ -76,7 +76,7 @@ export const HOUSEKEEPING_COMMANDS: readonly CliCommand[] = [
   command(
     'project.remove-file',
     'project remove-file <id|slug> <file-id> [--org <id>] [--json]',
-    'Take a File or folder out of a project. The File itself is kept.'
+    'Take a File or folder out of a project, and say when something else still holds it there. The File itself is kept.'
   ),
   command(
     'project.add-folder',
@@ -91,7 +91,7 @@ export const HOUSEKEEPING_COMMANDS: readonly CliCommand[] = [
   command(
     'project.remove-connector',
     'project remove-connector <id|slug> <connector-id> [--org <id>] [--json]',
-    'Take a data connection out of a project. The connection itself is kept.'
+    'Take a data connection out of a project, and say when something else still holds it there. The connection itself is kept.'
   ),
 ]
 

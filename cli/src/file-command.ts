@@ -6,6 +6,7 @@ import { copyFile, listFiles, mkdir, moveFile, readFiles, searchFiles, writeFile
 import { CODE_FILE_ACTIONS, runCodeFileCommand } from './code-file-command'
 import { walkFiles } from './file-walk'
 import { listTrash, restoreFile, trashFile } from './file-trash'
+import { fileProjects } from './item-projects-command'
 
 type FileScope = 'organization' | 'personal' | 'organization,personal'
 
@@ -30,6 +31,7 @@ export async function runFileCommand(
 ): Promise<void> {
   if (action && CODE_FILE_ACTIONS.has(action))
     return await runCodeFileCommand(client, output, action, args)
+  if (action === 'projects') return await fileProjects(client, output, args)
   const organizationId = takeOption(args, '--org')
   if (action === 'list') {
     const path = takeOption(args, '--path')

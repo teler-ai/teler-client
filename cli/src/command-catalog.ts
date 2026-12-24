@@ -10,6 +10,7 @@ import { AGENT_SETUP_COMMANDS } from './command-catalog-agent-setup'
 import { CONNECTOR_COMMANDS } from './command-catalog-connectors'
 import { HOUSEKEEPING_COMMANDS, UPKEEP_COMMANDS } from './command-catalog-housekeeping'
 import { CODE_FILE_COMMANDS } from './command-catalog-code'
+import { FILE_ACCESS_COMMANDS } from './command-catalog-files'
 import { LINK_COMMANDS } from './command-catalog-link'
 import { command, type CliCommand } from './command-entry'
 import { runSelectionInputJsonSchema, runSubmitInputJsonSchemas } from './run-contract'
@@ -337,6 +338,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     'files trash [--limit <count>] [--offset <count>] [--org <id>] [--json]',
     'List the Files in the trash and until when each can be restored.'
   ),
+  ...FILE_ACCESS_COMMANDS,
   command(
     'upload',
     'upload <local-file> [--org <id>] [--to <path>] [--scope personal|organization] [--project <id|slug>] [--wait] [--timeout <seconds>] [--json]',
