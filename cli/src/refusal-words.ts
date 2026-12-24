@@ -22,7 +22,9 @@ export async function inOwnWords<T>(request: Promise<T>, words: RefusalWords): P
       known[1] ?? error.hint,
       error.reason,
       error.reasons,
-      error.requestId
+      error.requestId,
+      error.tables,
+      error.issues
     )
   }
 }

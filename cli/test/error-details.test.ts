@@ -49,6 +49,19 @@ describe('error details', () => {
     expect(JSON.parse(result.stderr).error).not.toHaveProperty('requestId')
   })
 
+  it('names the rule a managed project refused with, once when it is the code itself', async () => {
+    for (const [code, reason, message] of [
+      ['FORBIDDEN', 'POLICY_BLOCKED', 'Teler API request failed (403 FORBIDDEN POLICY_BLOCKED)'],
+      ['PLAN_REQUIRED', 'PLAN_REQUIRED', 'Teler API request failed (403 PLAN_REQUIRED)'],
+    ] as const) {
+      const response = refusal(403, { error: 'No', code, details: { reason } })
+      const { error } = JSON.parse((await show(response, true)).stderr)
+      expect(error).toMatchObject({ code, reason, message })
+    }
+    const text = refusal(403, { code: 'FORBIDDEN', details: { reason: 'Ask <b>Ana</b>' } })
+    expect(JSON.parse((await show(text, true)).stderr).error).not.toHaveProperty('reason')
+  })
+
   it("names the code when the CLI's own message leaves it out", async () => {
     const result = await main(['chat', 'delete', chatId, '--yes'], {
       env,

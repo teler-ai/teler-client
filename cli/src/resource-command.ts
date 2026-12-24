@@ -7,6 +7,8 @@ import { takeFlag } from './command-args'
 import type { TelerApiClient } from './api'
 import type { Output } from './chats'
 import { CommandError, UsageError } from './errors'
+import { POST_WRITE_REFUSALS } from './post-refusals'
+import { inOwnWords } from './refusal-words'
 import {
   getDashboard,
   getPost,
@@ -167,7 +169,7 @@ export async function runResourceCommand(
       const organization = new URL(path, client.baseUrl).searchParams.get('organizationId')
       body = JSON.stringify({ ...JSON.parse(body), organizationId: organization })
     }
-    const response = await client.request(path, {
+    const sent = client.request(path, {
       method:
         action === 'delete'
           ? 'DELETE'
@@ -177,6 +179,8 @@ export async function runResourceCommand(
       body,
       headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
     })
+    const written = group === 'post' && (creating || action === 'update')
+    const response = await (written ? inOwnWords(sent, POST_WRITE_REFUSALS) : sent)
     if (
       action === 'generate' &&
       response.body &&

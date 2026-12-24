@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ApiError } from './errors'
+import { refusalIssues } from './refusal-issues'
 import { clientHeaders } from './version'
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
@@ -30,8 +31,12 @@ const errorSchema = z.object({
   error: z.unknown().optional(),
 })
 const nestedErrorSchema = z.object({ error: z.object({ code: errorCode }) })
-// Why a schedule was refused (`code` SCHEDULE_REFUSED), as a code only.
-const reasonSchema = z.object({ reason: errorCode })
+// Why a schedule was refused (`code` SCHEDULE_REFUSED), or in `details` which rule of a managed
+// project refused (`code` FORBIDDEN), as a code only.
+const reasonSchema = z.union([
+  z.object({ reason: errorCode }),
+  z.object({ details: z.object({ reason: errorCode }) }).transform(({ details }) => details),
+])
 // A refusal's next step in the server's words, as one line of plain text; anything else is dropped.
 const hintSchema = z
   .string()
@@ -157,6 +162,7 @@ export class TelerApiClient {
       let reason: string | undefined
       let reasons: string[] | undefined
       let tables: string[] | undefined
+      let issues: ApiError['issues']
       try {
         const body = (await response.clone().json()) as unknown
         const parsed = errorSchema.safeParse(body)
@@ -170,6 +176,7 @@ export class TelerApiClient {
         reasons = held.success ? held.data : undefined
         const about = tablesSchema.safeParse(body)
         tables = about.success ? about.data.tables : undefined
+        issues = refusalIssues(body)
         const named = capabilitiesSchema.safeParse(body)
         capabilities = named.success ? named.data.capabilities : undefined
         const limit = limitSchema.safeParse(body)
@@ -178,7 +185,7 @@ export class TelerApiClient {
           hint = `Your plan allows runs of up to ${limit.data.limitSeconds} seconds; lower --execution-timeout.`
         else if (explained.success) hint = explained.data.hint
       } catch {
-        // Status is the safe fallback. Echo only the plain-text hint, never the rest of the body.
+        // Status is the safe fallback. Echo only the plain-text hint and issues, never the rest.
       }
       if (code === UPDATE_REQUIRED) {
         const message = await updateRequiredMessage(response)
@@ -192,7 +199,7 @@ export class TelerApiClient {
         // An expired or revoked sign-in is not a failed request: the person signs in again.
         response.status === 401
           ? 'Your Teler sign-in has ended or is no longer valid'
-          : `Teler API request failed (${response.status}${code ? ` ${code}` : ''}${reason ? ` ${reason}` : ''})`,
+          : `Teler API request failed (${response.status}${code ? ` ${code}` : ''}${reason && reason !== code ? ` ${reason}` : ''})`,
         response.status,
         code,
         retryAfterMilliseconds(response.headers.get('Retry-After')),
@@ -201,7 +208,8 @@ export class TelerApiClient {
         reason,
         reasons,
         requestIdOf(response),
-        tables
+        tables,
+        issues
       )
     }
     return response
