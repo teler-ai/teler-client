@@ -163,6 +163,27 @@ describe('teler connector select --reading', () => {
     expect(error.message).toContain('This command copied nothing.')
     expect(error.hint).toContain(`teler connector update ${connectorId} --pause`)
   })
+
+  it('trusts an older server only where the whole connection is read directly', async () => {
+    const older = () =>
+      teler({
+        tables: [],
+        shown: { ...connection, dataMode: 'direct' },
+        saved: { success: true, selectedStreams: 1 },
+      }).fetch
+    const asked = await cli(select('public.visits', '--reading', 'direct'), older())
+    expect([asked.exitCode, asked.stdout]).toEqual([0, '1 table(s) selected.\n'])
+
+    const other = await cli(select('public.visits', '--reading', 'copy', '--json'), older())
+    expect([other.exitCode, other.stdout]).toEqual([1, ''])
+    const { error } = JSON.parse(other.stderr) as {
+      error: { code: string; message: string; hint?: string }
+    }
+    expect(error.code).toBe('TABLE_READING_UNAVAILABLE')
+    expect(error.message).toContain('are read directly, as their whole connection is.')
+    // Such a connection has no syncs to pause.
+    expect(error.hint).toBeUndefined()
+  })
 })
 
 describe('a connection whose tables are read in different ways', () => {

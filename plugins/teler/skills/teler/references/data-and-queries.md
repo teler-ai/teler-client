@@ -44,7 +44,7 @@ teler connector sync <connector-id>
   the person's database. Ask which mode they want.
 - One PostgreSQL table can differ: `select ... --reading copy|live|direct` when adding it,
   `connector reading <id> <table> <way>` later. To or from `direct` needs `--yes`: first show the
-  person what the refusal says (code Files stop, or nobody can ask until it syncs).
+  person what the refusal says. Changing the connection's live data resets its tables' own choices.
 - `connector access <id>` shows who may use it; `--scope org|private`, `--add`/`--remove <user-id>`
   change it. Sharing with the whole organization or making it private needs `--yes`: ask the
   person first.

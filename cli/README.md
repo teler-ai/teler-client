@@ -598,9 +598,10 @@ teler connector access <connector-id> --scope org --yes   # share with the organ
   one later; without either, a table follows the connection. Live data on or off is only a setting,
   and a move to or from `direct` asks for `--yes`:
   - To `direct`, Teler stops using the copy at once and deletes it. Code Files that use the table
-    can no longer run, by hand or on a schedule, and dashboards that refresh when data changes
-    refresh its charts at most once an hour, changed or not. Teler refuses it while an Agent
-    starts when the table updates.
+    can no longer run, by hand or on a schedule. Dashboards that refresh when data changes refresh
+    its charts at most once an hour, and live widgets rerun it at most every 5 minutes, changed or
+    not; each time is charged. Its sync settings are forgotten: a later copy starts with the ones
+    Teler detects. Teler refuses the move while an Agent starts when the table updates.
   - Back to `copy` or `live`, Teler copies the table again. Until that first sync ends, nobody can
     ask about it, and no other table of the connection can move to or from `direct`.
 - `tables --json` says in `reading` how each table is read now. `show --json` says there what was

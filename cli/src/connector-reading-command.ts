@@ -38,7 +38,8 @@ const ALREADY: Readonly<Record<Reading, string>> = {
 /** What becoming direct does, also to what already uses the table's copy. */
 const toDirect = (table: string) =>
   `Every question about ${table} will run on your database. Teler stops using its copy at once and deletes it within a few days; backups keep it longer. Answers, charts and Files already made from it stay. ` +
-  'Code Files that use it can no longer run, by hand or on a schedule, and dashboards that refresh when data changes refresh its charts at most once an hour, changed or not. ' +
+  'Code Files that use it can no longer run, by hand or on a schedule. Dashboards that refresh when data changes refresh its charts at most once an hour, and live widgets rerun it at most every 5 minutes, changed or not; each time is charged. ' +
+  'Its sync settings are forgotten: a later copy starts with the ones Teler detects. ' +
   'If the copy hides columns, their codes in earlier answers can no longer be shown as values.'
 
 const toCopy = (table: string) =>

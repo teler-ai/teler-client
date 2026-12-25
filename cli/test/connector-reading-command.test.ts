@@ -63,7 +63,9 @@ describe('teler connector reading', () => {
       'stops using its copy at once and deletes it within a few days; backups keep it longer.',
       'Answers, charts and Files already made from it stay.',
       'Code Files that use it can no longer run, by hand or on a schedule',
-      'dashboards that refresh when data changes refresh its charts at most once an hour',
+      'Dashboards that refresh when data changes refresh its charts at most once an hour',
+      'live widgets rerun it at most every 5 minutes, changed or not; each time is charged.',
+      'Its sync settings are forgotten: a later copy starts with the ones Teler detects.',
       'codes in earlier answers can no longer be shown as values',
     ])
       expect(error.message).toContain(words)

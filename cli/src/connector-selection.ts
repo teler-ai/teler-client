@@ -4,6 +4,7 @@ import type { Output } from './chats'
 import { assertNoFlags, takeFlag, takeOption } from './command-args'
 import { emitJson } from './command-output'
 import { connectorSchema } from './connector-create'
+import { readsDirectly } from './connector-data-mode'
 import { slowSyncWarning } from './connector-live-data'
 import {
   assertReadingOffered,
@@ -129,6 +130,31 @@ function assertAddable(
   )
 }
 
+/**
+ * After a save by a server that ignored `--reading`: its tables are all read as their connection
+ * is, so only a connection that is read directly gave what was asked.
+ */
+async function assertReadAsAsked(
+  client: TelerApiClient,
+  connectorId: string,
+  reading: Reading
+): Promise<void> {
+  const unavailable = 'This Teler server cannot choose how one table is read yet, so it ignored'
+  const connection = await client.json(`/api/connector/${connectorId}`, connectorSchema)
+  if (readsDirectly(connection)) {
+    if (reading === 'direct') return
+    throw new CommandError(
+      READING_UNAVAILABLE,
+      `${unavailable} --reading. The tables were added and are read directly, as their whole connection is.`
+    )
+  }
+  throw new CommandError(
+    READING_UNAVAILABLE,
+    `${unavailable} --reading and saved the tables to be copied. This command copied nothing.`,
+    `A scheduled sync could copy them: \`teler connector update ${connectorId} --pause\` stops that.`
+  )
+}
+
 /** ': 2 synced copy, 1 read directly' when some table is not read from its copy alone. */
 function readingsNote(readings: z.infer<typeof savedSchema>['readings']): string {
   if (!readings || readings.live + readings.direct === 0) return ''
@@ -235,13 +261,7 @@ export async function changeSelection(
   }
   const saved = await client.json(`${base}/streams`, savedSchema, json('PUT', { streams: next }))
   // With no tables to look at before, an older server shows only now that it ignored --reading.
-  if (reading && !saved.readings) {
-    throw new CommandError(
-      READING_UNAVAILABLE,
-      'This Teler server cannot choose how one table is read yet, so it ignored --reading and saved the tables to be copied, unless their whole connection is read directly. This command copied nothing.',
-      `A scheduled sync could copy them: \`teler connector update ${connectorId} --pause\` stops that.`
-    )
-  }
+  if (reading && !saved.readings) await assertReadAsAsked(client, connectorId, reading)
   if (output.json) return emitJson(output, saved)
   output.write(
     remove
