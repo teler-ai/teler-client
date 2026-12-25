@@ -30,8 +30,12 @@ const errorSchema = z.object({
   error: z.unknown().optional(),
 })
 const nestedErrorSchema = z.object({ error: z.object({ code: errorCode }) })
-// Why a schedule was refused (`code` SCHEDULE_REFUSED), as a code only.
-const reasonSchema = z.object({ reason: errorCode })
+// Why a schedule was refused (`code` SCHEDULE_REFUSED), or in `details` which rule of a managed
+// project refused (`code` FORBIDDEN), as a code only.
+const reasonSchema = z.union([
+  z.object({ reason: errorCode }),
+  z.object({ details: z.object({ reason: errorCode }) }).transform(({ details }) => details),
+])
 // A refusal's next step in the server's words, as one line of plain text; anything else is dropped.
 const hintSchema = z
   .string()
@@ -192,7 +196,7 @@ export class TelerApiClient {
         // An expired or revoked sign-in is not a failed request: the person signs in again.
         response.status === 401
           ? 'Your Teler sign-in has ended or is no longer valid'
-          : `Teler API request failed (${response.status}${code ? ` ${code}` : ''}${reason ? ` ${reason}` : ''})`,
+          : `Teler API request failed (${response.status}${code ? ` ${code}` : ''}${reason && reason !== code ? ` ${reason}` : ''})`,
         response.status,
         code,
         retryAfterMilliseconds(response.headers.get('Retry-After')),
