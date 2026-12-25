@@ -1,4 +1,5 @@
 import { command, type CliCommand } from './command-entry'
+import { CONNECTOR_PROJECTS_USAGE } from './item-projects-command'
 
 /** An organization's data connections, as the Data page manages them, for `teler schema`. */
 export const CONNECTOR_COMMANDS: readonly CliCommand[] = [
@@ -66,5 +67,10 @@ export const CONNECTOR_COMMANDS: readonly CliCommand[] = [
     'connector.access',
     'connector access <connector-id> [--eligible | --scope <private|org> [--yes] | --add <user-id> | --remove <user-id> | --refresh] [--json]',
     "Show who may use a connection, or as its owner share it with the whole organization (--yes), make it private (--yes when people lose access), or add or remove one person. --eligible lists who can be added; --refresh gives the organization's current members access."
+  ),
+  command(
+    'connector.projects',
+    CONNECTOR_PROJECTS_USAGE,
+    'List the projects whose chats, Agents and pages can use a connection. --every-project --yes uses it in every project, now and later; --only makes the named projects the ones it is put in, and needs --yes when it leaves one. Who may use the connection itself does not change.'
   ),
 ]

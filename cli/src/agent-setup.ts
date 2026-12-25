@@ -8,6 +8,7 @@ import agentsGuide from '../skills/teler/references/agents-and-chats.md' with { 
 import telerAgentsGuide from '../skills/teler/references/teler-agents.md' with { type: 'text' }
 import authGuide from '../skills/teler/references/auth-and-access.md' with { type: 'text' }
 import dataGuide from '../skills/teler/references/data-and-queries.md' with { type: 'text' }
+import filesGuide from '../skills/teler/references/files.md' with { type: 'text' }
 import knowledgeGuide from '../skills/teler/references/knowledge.md' with { type: 'text' }
 import schedulesGuide from '../skills/teler/references/file-schedules.md' with { type: 'text' }
 import outputsGuide from '../skills/teler/references/outputs.md' with { type: 'text' }
@@ -27,6 +28,7 @@ export const TELER_SKILL_GUIDES: Readonly<Record<string, string>> = {
   'references/auth-and-access.md': authGuide,
   'references/data-and-queries.md': dataGuide,
   'references/file-schedules.md': schedulesGuide,
+  'references/files.md': filesGuide,
   'references/knowledge.md': knowledgeGuide,
   'references/outputs.md': outputsGuide,
   'references/runs-and-code-files.md': runsGuide,

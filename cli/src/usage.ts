@@ -1,4 +1,7 @@
 import { version } from '../package.json'
+import { FILE_DOWNLOAD_USAGE, FILE_VERSIONS_USAGE } from './file-download-command'
+import { FILE_SHARE_USAGE, FILE_SHARES_USAGE, FILE_UNSHARE_USAGE } from './file-share-command'
+import { CONNECTOR_PROJECTS_USAGE, FILE_PROJECTS_USAGE } from './item-projects-command'
 import { RESOURCE_USAGE } from './resource-options'
 
 export const USAGE = `teler — authenticated command-line client for teler.ai
@@ -51,6 +54,7 @@ Usage:
   teler connector sync <connector-id> [--table <name>] [--json]
   teler connector update <connector-id> [--name <name>] [--frequency manual|every_10_minutes|hourly|daily|weekly] [--live-data | --no-live-data] [--pause | --resume] [--json]
   teler connector access <connector-id> [--eligible | --scope <private|org> [--yes] | --add <user-id> | --remove <user-id> | --refresh] [--json]
+  teler ${CONNECTOR_PROJECTS_USAGE}
   A connection's secret comes from a file only you can read, or from standard input with -. It starts as only yours.
   every_10_minutes is for databases. --live-data (PostgreSQL) also reads the rows added since the last sync.
   --data-mode direct (PostgreSQL) keeps no synced copy: every question runs on your database. It cannot change later.
@@ -142,6 +146,13 @@ Usage:
   teler files delete <path|file-id> --yes [--org <id>] [--json]
   teler files restore <file-id> [--json]
   teler files trash [--limit <count>] [--offset <count>] [--org <id>] [--json]
+  teler ${FILE_DOWNLOAD_USAGE}
+  teler ${FILE_VERSIONS_USAGE}
+  teler ${FILE_SHARES_USAGE}
+  teler ${FILE_SHARE_USAGE}
+  teler ${FILE_UNSHARE_USAGE}
+  teler ${FILE_PROJECTS_USAGE}
+  files projects and connector projects say what a project's chats, Agents and pages can use, not who can open it.
   teler files save-code <local.py> (--to <path> | --file <file-id>) [--input <name>=<ref>]...
              [--params-schema <schema.json>] [--project <id|slug>] [--org <id>] [--json]
   teler files run <file-id> --max-credits <amount> --idempotency-key <key> [--output <slot>]...

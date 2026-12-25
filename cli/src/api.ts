@@ -71,6 +71,11 @@ const reasonsSchema = z
     )
   )
 
+// Why this person cannot choose "In every project" (`code` EVERY_PROJECT_FORBIDDEN).
+const everyProjectSchema = z.object({
+  reason: z.enum(['not_item_owner', 'owner_or_admin', 'private_item_managed', 'sample']),
+})
+
 // The person's own source tables; a command that prints them escapes them.
 const tablesSchema = z.object({ tables: z.array(z.string().min(1).max(256)).min(1).max(5) })
 
@@ -168,7 +173,7 @@ export class TelerApiClient {
         code = parsed.success
           ? (parsed.data.code ?? (nested.success ? nested.data.error.code : undefined))
           : undefined
-        const refused = reasonSchema.safeParse(body)
+        const refused = z.union([reasonSchema, everyProjectSchema]).safeParse(body)
         reason = refused.success ? refused.data.reason : undefined
         const held = reasonsSchema.safeParse(body)
         reasons = held.success ? held.data : undefined

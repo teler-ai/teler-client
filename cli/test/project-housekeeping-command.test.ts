@@ -147,7 +147,11 @@ describe('teler project files and connectors', () => {
 
   it('puts a File and a connection in a project and takes them out', async () => {
     const teler = server(({ method }) =>
-      method === 'DELETE' ? new Response(null, { status: 204 }) : { associated: true }
+      method === 'DELETE'
+        ? new Response(null, { status: 204 })
+        : method === 'GET'
+          ? { items: [], total: 0 }
+          : { associated: true }
     )
     const added = await cli(['project', 'add-file', projectId, fileId], teler.fetch)
     expect(added.stdout).toBe(`${fileId} is in project ${projectId}.\n`)
@@ -164,8 +168,10 @@ describe('teler project files and connectors', () => {
     expect(teler.sent.map(({ method, path }) => `${method} ${path}`)).toEqual([
       `POST ${one}/files/${fileId}`,
       `DELETE ${one}/files/${fileId}`,
+      `GET ${one}/files?limit=200&offset=0`,
       `POST ${one}/connectors/${connectorId}`,
       `DELETE ${one}/connectors/${connectorId}`,
+      `GET ${one}/connectors?limit=200&offset=0`,
     ])
   })
 

@@ -69,10 +69,19 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
 - Data and runs: `data list|describe|query`, `run python|get|wait|cancel`,
   `artifact create|get|source`.
 - Files: `files list|read|search|write|mkdir|move|copy|delete|restore|trash` (`delete` moves
-  one File to the trash with `--yes`, never permanently and never a folder); code Files:
+  one File to the trash with `--yes`, never permanently and never a folder);
+  `files download|versions` (`src/file-download-command.ts`: exact bytes, up to 32 MiB, in a new
+  local file that only the person names) and `files shares|share|unshare`
+  (`src/file-share-command.ts`: one member reads one personal File of the person's own); code Files:
   `files save-code|run|result|runs|output` and
   `schedule file create|show|quote|approve|pause|resume|re-pin|runs|latest|delete`
   (approval takes the revision read, an explicit monthly cap and `--yes`).
+- Where Teler can use an item: `files projects` and `connector projects`
+  (`src/item-projects-command.ts`). `--only` replaces the list, so it reads it first and needs
+  `--yes` for what the item would leave; the result is worded from the answer, since a project the
+  person may not take it out of keeps it without a refusal. `--every-project` needs `--yes`. Both
+  refuse from the read when `mayChooseProjects` is false: a managed organization's own refusal of the
+  change can say that the item was not found.
 - Uploads and sync: `upload <file>`, `upload list|status`, `sync <folder>` (`--mirror` also
   trashes the Files of deleted local files), `sync list|status|pause|resume|retry|remove|stop|daemon`
   and `sync confirm-deletes <id> [--count <n>]` (approves mirror deletes held for review).
@@ -92,7 +101,9 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   through `openedToCli` (`src/older-server.ts`), which fails with `CLI_NOT_ALLOWED`.
 - Projects: `project list|create`, and their upkeep `project edit|archive|restore|files|
 connectors|add-file|remove-file|add-folder|add-connector|remove-connector`
-  (`src/project-housekeeping-command.ts`). A refusal a command knows is worded by the CLI
+  (`src/project-housekeeping-command.ts`). An item can be in a project through its folder, a client,
+  a project inside or "every project": after a removal the CLI reads the project's list again and
+  says what still holds it (`src/project-item-reach.ts`). A refusal a command knows is worded by the CLI
   (`src/refusal-words.ts`), since the client drops the server's text. Deleting or promoting a
   project stays in the app.
 - Projects inside projects: `project create --inside`, `put-inside` (a preview without `--yes`),
