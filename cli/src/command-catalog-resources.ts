@@ -1,4 +1,5 @@
 import { command, type CliCommand } from './command-entry'
+import { POST_COMMANDS } from './command-catalog-posts'
 import {
   createDashboardInputJsonSchema,
   updateDashboardRefreshInputJsonSchema,
@@ -109,11 +110,7 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
     'post unhide <post-id> --yes [--org <id>] [--json]',
     'Show a hidden post again.'
   ),
-  command(
-    'post.export',
-    'post export <post-id> --file <html-request.json> --output <file.pdf> [--org <id>]',
-    'Export a post as a PDF file.'
-  ),
+  ...POST_COMMANDS,
   command(
     'dashboard.create',
     'dashboard create (--name <name> [--description <text>] [--project <id|slug>] [--visibility private|organization] [--refresh-interval <setting>] | --file <json-file>) [--org <id>] [--json]',

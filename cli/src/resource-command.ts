@@ -1,12 +1,17 @@
 import { readSse } from './sse'
 import { runResourceAction } from './resource-actions'
 import { runPostTranslateCommand } from './post-translate-command'
+import { runPostExportCommand } from './post-export-command'
+import { runPostPageCommand } from './post-page-command'
+import { runPostStyleCommand } from './post-style-command'
 import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
 import { takeFlag } from './command-args'
 import type { TelerApiClient } from './api'
 import type { Output } from './chats'
 import { CommandError, UsageError } from './errors'
+import { POST_WRITE_REFUSALS } from './post-refusals'
+import { inOwnWords } from './refusal-words'
 import {
   getDashboard,
   getPost,
@@ -84,6 +89,12 @@ export async function runResourceCommand(
   if (group === 'post' && action === 'translate') {
     await runPostTranslateCommand(client, output, args, organizationId)
     return true
+  }
+  if (group === 'post') {
+    const context = { client, output, organizationId }
+    if (await runPostPageCommand(action, args, context)) return true
+    if (await runPostStyleCommand(action, args, context)) return true
+    if (await runPostExportCommand(action, args, context)) return true
   }
   if (await runResourceAction(group, action, args, client, output, organizationId)) return true
   if (action === 'list') {
@@ -167,7 +178,7 @@ export async function runResourceCommand(
       const organization = new URL(path, client.baseUrl).searchParams.get('organizationId')
       body = JSON.stringify({ ...JSON.parse(body), organizationId: organization })
     }
-    const response = await client.request(path, {
+    const sent = client.request(path, {
       method:
         action === 'delete'
           ? 'DELETE'
@@ -177,6 +188,8 @@ export async function runResourceCommand(
       body,
       headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
     })
+    const written = group === 'post' && (creating || action === 'update')
+    const response = await (written ? inOwnWords(sent, POST_WRITE_REFUSALS) : sent)
     if (
       action === 'generate' &&
       response.body &&

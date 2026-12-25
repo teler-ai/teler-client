@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ApiError } from './errors'
+import { refusalIssues } from './refusal-issues'
 import { clientHeaders } from './version'
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
@@ -166,6 +167,7 @@ export class TelerApiClient {
       let reason: string | undefined
       let reasons: string[] | undefined
       let tables: string[] | undefined
+      let issues: ApiError['issues']
       try {
         const body = (await response.clone().json()) as unknown
         const parsed = errorSchema.safeParse(body)
@@ -179,6 +181,7 @@ export class TelerApiClient {
         reasons = held.success ? held.data : undefined
         const about = tablesSchema.safeParse(body)
         tables = about.success ? about.data.tables : undefined
+        issues = refusalIssues(body)
         const named = capabilitiesSchema.safeParse(body)
         capabilities = named.success ? named.data.capabilities : undefined
         const limit = limitSchema.safeParse(body)
@@ -187,7 +190,7 @@ export class TelerApiClient {
           hint = `Your plan allows runs of up to ${limit.data.limitSeconds} seconds; lower --execution-timeout.`
         else if (explained.success) hint = explained.data.hint
       } catch {
-        // Status is the safe fallback. Echo only the plain-text hint, never the rest of the body.
+        // Status is the safe fallback. Echo only the plain-text hint and issues, never the rest.
       }
       if (code === UPDATE_REQUIRED) {
         const message = await updateRequiredMessage(response)
@@ -210,7 +213,8 @@ export class TelerApiClient {
         reason,
         reasons,
         requestIdOf(response),
-        tables
+        tables,
+        issues
       )
     }
     return response

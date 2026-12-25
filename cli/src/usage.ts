@@ -175,12 +175,21 @@ Usage:
   teler dashboard refresh <id> [--org <id>] [--json]
   teler post generate <id> --file <json-file> [--org <id>] [--json]
   teler post translate <id> --languages <list> [--org <id>] [--json]
+  teler post duplicate <post-id> [--title <text>] [--idempotency-key <key>] [--org <id>] [--json]
+  teler post pages <post-id> [--org <id>] [--json]
+  teler post page <post-id> [<version>] [--output <file.html>] [--org <id>] [--json]
+  teler post restore-page <post-id> <version> --yes [--revision <revision>] [--org <id>] [--json]
+  teler post style <post-id> [--org <id>] [--json]
+  teler post set-style <post-id> (--organization | --plain | --style-file <doc-id> | --css-file <file> --name <name>)
+             [--org <id>] [--json]
+  teler post export <post-id> --output <file.pdf> [--language <language>] [--timezone <zone>] [--org <id>] [--json]
+  post page prints the HTML that \`page\` in post create and post update takes; post get shows its stored form, which is not the one to send back.
   teler artifact source <artifact-id> [--org <id>] [--json]
   teler artifact get <artifact-id> --chat <chat-id-or-url> [--slug <slug>] [--download --output <file>] [--json]
   teler post artifact <post-id> <artifact-id> [--download --output <file>] [--org <id>] [--json]
   teler post document <post-id> <document-id> [--cursor <cursor>] [--max-bytes <n>] [--page-number <n>] [--anchor <anchor>] [--org <id>] [--json]
   teler post comments|comment|delete-comment|mark-comments-seen <post-id> [options]
-  teler post react|unreact|hide|unhide|export <post-id> [options]
+  teler post react|unreact|hide|unhide <post-id> [options]
   teler post|dashboard visibility <id> --file <json-file> [--org <id>] [--json]
   teler dashboard shares|share|unshare|public-links|create-public-link|revoke-public-link <id> [options]
   teler dashboard activity|create-post <id> [options]
@@ -193,7 +202,7 @@ Usage:
   teler dashboard template-progress --chat <chat-id> [--org <id>] [--json]
   Template creation queues jobs; poll progress, then add the completed charts and tables with add-widget.
   Resource writes accept --file <json-file>; deletions/revocations require --yes.
-  PDF export requires --file <html-request.json> --output <file.pdf>.
+  post export saves the PDF Teler makes of a post; with --file <html-request.json> it is made from that HTML instead.
   teler dashboard create --name <name> [--description <text>] [--project <id|slug>] [--visibility private|organization]
              [--refresh-interval <setting>] [--org <id>] [--json]
   teler dashboard add-widget <id> --artifact <id> --position <json> [--idempotency-key <key>] [--json]

@@ -12,6 +12,7 @@ import filesGuide from '../skills/teler/references/files.md' with { type: 'text'
 import knowledgeGuide from '../skills/teler/references/knowledge.md' with { type: 'text' }
 import schedulesGuide from '../skills/teler/references/file-schedules.md' with { type: 'text' }
 import outputsGuide from '../skills/teler/references/outputs.md' with { type: 'text' }
+import postsGuide from '../skills/teler/references/posts.md' with { type: 'text' }
 import runsGuide from '../skills/teler/references/runs-and-code-files.md' with { type: 'text' }
 import type { Output } from './chats'
 import { assertNoFlags, takeFlag, takeOption } from './command-args'
@@ -31,6 +32,7 @@ export const TELER_SKILL_GUIDES: Readonly<Record<string, string>> = {
   'references/files.md': filesGuide,
   'references/knowledge.md': knowledgeGuide,
   'references/outputs.md': outputsGuide,
+  'references/posts.md': postsGuide,
   'references/runs-and-code-files.md': runsGuide,
 }
 

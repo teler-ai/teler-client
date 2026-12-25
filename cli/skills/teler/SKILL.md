@@ -66,7 +66,8 @@ Read the one the task needs:
 - [Files](references/files.md): read, download, share, projects.
 - [Runs and code Files](references/runs-and-code-files.md): Python runs, receipts and failures; saving tested code.
 - [File schedules](references/file-schedules.md): run a code File daily, weekly or monthly under an approved monthly cap.
-- [Outputs](references/outputs.md): charts, tables and other results, dashboards and posts.
+- [Outputs](references/outputs.md): charts, tables, other results, dashboards.
+- [Posts](references/posts.md): write, change, export.
 - [Chats](references/agents-and-chats.md): Teler's analyst, approvals, what is running.
 - [Teler Agents](references/teler-agents.md): Agents, runs, schedules.
 - [Knowledge](references/knowledge.md): entries, memories, projects inside projects, `skill pull`.

@@ -128,8 +128,14 @@ enable` (`--everyone` needs `--yes`; the personal and the organization-wide swit
   (`src/dashboard-live-updates.ts`) sets a live widget's Live updates in its config. Deciding a Knowledge review stays
   in the app.
 - Dashboards and posts: `dashboard …` and `post …` (list, get, create, update,
-  delete, move, visibility, sharing, public links, templates, comments, export);
-  `src/resource-actions.ts` holds the actions beyond the basic ones. Dashboard
+  delete, move, visibility, sharing, public links, templates, comments);
+  `src/resource-actions.ts` holds the actions beyond the basic ones. A post's copy, page versions,
+  style and PDF have their own files (`src/post-page-command.ts`, `post-style-command.ts`,
+  `post-export-command.ts`), which word refusals through `postRequest` (`src/post-request.ts`).
+  `post page` prints only the written form Teler returns, never the stored one of `post get`, and
+  reads the revision before the page, so a change in between fails an update. The issues of a
+  refused page or style are printed as Teler words them (`src/refusal-issues.ts`: only for those
+  codes, bounded, without control characters). Dashboard
   refresh settings are `manual`, `on_change` or an interval; the server enforces
   plan minimums and explains refusals in a `hint`.
 - Teler Agents and schedules: `agent list|get|create|update|delete`, the owner's

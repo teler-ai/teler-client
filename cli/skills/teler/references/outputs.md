@@ -1,4 +1,4 @@
-# Outputs: charts, tables, dashboards and posts
+# Outputs: charts, tables and dashboards
 
 ## Charts, tables and other results
 
@@ -92,19 +92,3 @@ teler dashboard unshare <dashboard-id> <share-id> --yes --json
 Public links (`dashboard public-links|create-public-link|revoke-public-link`) put data on the
 open web: never create one unless the person asks for exactly that. Some organizations turn
 them off; the refusal says so.
-
-## Posts
-
-A post is a written report with its charts, shared in the organization's feed.
-
-- Easiest: ask Teler's analyst in the chat that has the results, for example
-  `teler send --chat <chat-id> --wait --json "Write a post about this analysis."`, or turn a
-  dashboard into a post with `teler dashboard create-post <dashboard-id> --json`.
-- Your own text: `teler post create --file post.json --json` with
-  `{"chatId":"<chat-id>","title":"…","content":"<Markdown>","artifactIds":["<artifact-id>"]}`.
-- Read them with `post list|get` and `post comments <post-id>`; `post delete <post-id> --yes`
-  deletes one.
-- `teler post translate <post-id> --languages fr,de --json` translates your saved post into other
-  languages (`en`, `ca`, `es`, `fr`, `it`, `de`, `pt`); each language costs credits. Its result
-  lists `translated`, `failed` (with a code), `already` (the post was already in that language,
-  which is now its main one; do not retry) and `skipped` (its main language).
