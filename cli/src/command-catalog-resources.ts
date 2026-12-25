@@ -232,22 +232,30 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
   ...(['skill', 'memory', 'agent'] as const).flatMap((kind) => {
     const noun = { skill: 'Knowledge entry', memory: 'memory', agent: 'Teler Agent' }[kind]
     const plural = { skill: 'Knowledge entries', memory: 'memories', agent: 'Teler Agents' }[kind]
-    // Knowledge entries can belong to a project: --project <id|slug> works on that project's.
-    const project = kind === 'skill' ? ' [--project <id|slug>]' : ''
-    const inProject = kind === 'skill' ? ' [--project <id|slug>] [--org <id>]' : ''
+    // Knowledge entries and memories can belong to a project: --project works on that project's.
+    const project = kind === 'agent' ? '' : ' [--project <id|slug>]'
+    const inProject = kind === 'agent' ? '' : ' [--project <id|slug>] [--org <id>]'
     return [
-      command(
-        `${kind}.list`,
-        `${kind} list${project} [--org <id>] [--json]`,
-        `List your ${plural}.`
-      ),
+      kind === 'memory'
+        ? command(
+            'memory.list',
+            'memory list [--project <id|slug> | --all-projects] [--org <id>] [--json]',
+            'List your memories that apply in every project; with --project, what applies in that one, and with --all-projects, all of them, each with the project it applies in.'
+          )
+        : command(
+            `${kind}.list`,
+            `${kind} list${project} [--org <id>] [--json]`,
+            `List your ${plural}.`
+          ),
       command(`${kind}.get`, `${kind} get <id>${inProject} [--json]`, `Read one ${noun}.`),
       command(
         `${kind}.create`,
         `${kind} create --name <slug> --label <label> --content-file <path>${project} [options] [--json]`,
         kind === 'skill'
           ? `Create a ${noun} from a content file; with --project it is shared with that project unless --scope personal.`
-          : `Create a ${noun} from a content file.`
+          : kind === 'memory'
+            ? 'Create a memory from a content file. It applies in every project, or with --project only in that one and the projects inside it.'
+            : `Create a ${noun} from a content file.`
       ),
       command(
         `${kind}.update`,
@@ -261,6 +269,11 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
       ),
     ]
   }),
+  command(
+    'memory.move',
+    'memory move <id> (--project <id|slug> | --every-project) [--org <id>] [--json]',
+    'Change where one of your memories applies: only in one project and the projects inside it, or in every project. Its text stays as it is.'
+  ),
   command(
     'skill.pull',
     'skill pull --project <id|slug> [--claude] [--codex] [--dir <path>] [--check] [--force] [--org <id>] [--json]',

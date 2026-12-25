@@ -51,12 +51,32 @@ export const HOUSEKEEPING_COMMANDS: readonly CliCommand[] = [
   command(
     'project.archive',
     'project archive <id|slug> [--org <id>] [--json]',
-    'Archive a project: it leaves the project list and keeps its chats and Files. project restore brings it back; deleting one for good is done in the Teler app.'
+    'Archive a project, and the projects inside it: they leave the project list and keep their chats and Files. project restore brings them back; deleting one for good is done in the Teler app.'
   ),
   command(
     'project.restore',
     'project restore <project-id> [--org <id>] [--json]',
     'Bring an archived project back, by its ID; project list --archived shows the archived ones.'
+  ),
+  command(
+    'project.put-inside',
+    'project put-inside <id|slug> <client-id|slug> [--yes] [--org <id>] [--json]',
+    "Put a project inside another one, its client, so chats in each also read the other's Files and connections, and the client's memories and Knowledge apply in the project. Without --yes it only shows what each will read and changes nothing."
+  ),
+  command(
+    'project.take-out',
+    'project take-out <id|slug> [--org <id>] [--json]',
+    'Take a project out of the one it is inside: neither reads what is in the other any more. An Ask or Never you set for that other project in Agent Access stops applying to it.'
+  ),
+  command(
+    'project.reads',
+    'project reads <id|slug> [--org <id>] [--json]',
+    'Count the Files and connections that chats in a project read, by where they come from: the project, the one it is inside, those inside it, and what every project uses. Counts only what you can open.'
+  ),
+  command(
+    'project.chat-sharing',
+    'project chat-sharing <id|slug> [--mine on|off|default | --default on|off] [--yes] [--org <id>] [--json]',
+    'Show whether new chats in a project start readable by everyone who can open it, and change that for your own new chats (--mine) or, as an owner or admin, for everyone (--default). Turning it on needs --yes; chats that already exist stay as they are.'
   ),
   command(
     'project.files',

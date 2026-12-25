@@ -68,5 +68,5 @@ Read the one the task needs:
 - [Outputs](references/outputs.md): charts, tables and other results, dashboards and posts.
 - [Chats](references/agents-and-chats.md): Teler's analyst, approvals, what is running.
 - [Teler Agents](references/teler-agents.md): Agents, runs, schedules.
-- [Knowledge](references/knowledge.md): entries, memories, a project's entries and `skill pull`.
+- [Knowledge](references/knowledge.md): entries, memories, projects inside projects, `skill pull`.
 - [Auth and access](references/auth-and-access.md): sign-in, origins, organizations, Agent Access and updates.

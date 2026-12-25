@@ -2,6 +2,8 @@ import { CommandError } from './errors'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { TelerApiClient } from './api'
+import { projectListResponseSchema } from './data-contract'
+import { requireProject } from './project-nesting'
 import { assertProjectReference, resolveProjectReference } from './project-reference'
 import { readSse } from './sse'
 import { watchTask } from './task-stream'
@@ -15,6 +17,7 @@ const listSchema = z.object({
   hasMore: z.boolean(),
 })
 const chatSchema = z.object({ id: chatIdSchema }).passthrough()
+const createdChatSchema = z.object({ id: chatIdSchema, scope: z.string().nullish() })
 const meSchema = z.object({ activeOrganizationId: z.string().nullable() })
 const acceptedSchema = z.object({
   taskId: taskIdSchema,
@@ -141,6 +144,28 @@ async function streamResponse(response: Response, output: Output) {
   return { taskId, messageId, streamedText }
 }
 
+/**
+ * The project of a chat that starts shared, by ID. A personal project has nobody to share with, so
+ * it is refused here, before the chat exists.
+ */
+async function sharedProjectId(
+  client: TelerApiClient,
+  reference: string,
+  organizationId: string,
+  signal?: AbortSignal
+): Promise<string> {
+  const path = `/api/projects?${new URLSearchParams({ organizationId })}`
+  const { projects } = await client.json(path, projectListResponseSchema, { signal })
+  const project = requireProject(projects, reference)
+  if (project.scope !== 'organization')
+    throw new CommandError(
+      'PROJECT_NOT_SHARED',
+      'This project is only yours, so there is nobody to share its chats with.',
+      'Nothing was sent. Use --private, or name a project shared with the organization.'
+    )
+  return project.id
+}
+
 export async function sendMessage(
   client: TelerApiClient,
   output: Output,
@@ -151,6 +176,11 @@ export async function sendMessage(
     title?: string
     /** The project a new chat starts in, by ID or slug; the organization's default when omitted. */
     projectId?: string
+    /**
+     * Who can read a new chat: only the person (`personal`), or everyone who can open its project
+     * (`organization`). When omitted, the project and the person's own choice there decide.
+     */
+    scope?: 'personal' | 'organization'
     message: string
     modelSet?: 'lite' | 'pro'
     wait: boolean
@@ -165,8 +195,12 @@ export async function sendMessage(
       options.organizationId,
       options.signal
     )
-    const projectId = await resolveProjectReference(client, options.projectId, organizationId)
-    const created = await client.json('/api/chat', chatSchema, {
+    // Without --project the chat goes to the default project, which is never a personal one.
+    const projectId =
+      options.scope === 'organization' && options.projectId !== undefined
+        ? await sharedProjectId(client, options.projectId, organizationId, options.signal)
+        : await resolveProjectReference(client, options.projectId, organizationId)
+    const created = await client.json('/api/chat', createdChatSchema, {
       method: 'POST',
       body: JSON.stringify({
         organizationId,
@@ -175,11 +209,25 @@ export async function sendMessage(
         ...(projectId ? { projectId } : {}),
         // Omission preserves the answer setup default; an explicit selection freezes the new chat.
         ...(options.modelSet ? { modelSetOverride: options.modelSet } : {}),
+        ...(options.scope ? { scope: options.scope } : {}),
       }),
       signal: options.signal,
     })
     chatId = created.id
-    if (output.json) emitValue(output, { type: 'chat.created', data: { chatId } })
+    const { scope } = created
+    if (output.json)
+      emitValue(output, { type: 'chat.created', data: { chatId, ...(scope ? { scope } : {}) } })
+    // Checked before the message goes: nothing private may land in a chat others can read.
+    if (options.scope && scope !== options.scope)
+      throw new CommandError(
+        'CHAT_SCOPE_MISMATCH',
+        `Teler did not make ${chatId} ${options.scope === 'personal' ? 'private' : 'shared'}, so your message was not sent.`,
+        `\`teler chat delete ${chatId} --yes\` removes the empty chat.`
+      )
+    if (!output.json && scope === 'organization')
+      output.write(
+        `Everyone who can open its project can read ${chatId}${options.scope ? '' : '; --private starts a chat only you can read'}.\n`
+      )
   }
   if (!chatId) throw new Error('A chat ID is required')
 

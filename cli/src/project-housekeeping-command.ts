@@ -43,10 +43,19 @@ const RESTORE_REFUSALS: RefusalWords = {
   PROJECT_NOT_FOUND: [
     'No archived project you can restore has this ID; `teler project list --archived` shows them.',
   ],
+  PROJECT_CLIENT_ARCHIVED: [
+    'The project it is inside is archived too; restore that one first.',
+    '`teler project list --archived` shows which one it is inside.',
+  ],
 }
 
+const namedProject = z.object({ id: z.string(), name: z.string() }).passthrough()
 const projectSchema = z
-  .object({ project: z.object({ id: z.string(), name: z.string() }).passthrough() })
+  .object({
+    project: namedProject,
+    /** The projects inside it that were archived or restored along with it. */
+    inside: z.array(namedProject).optional(),
+  })
   .passthrough()
 const fileSchema = z
   .object({
@@ -90,6 +99,8 @@ async function target(client: TelerApiClient, args: string[], count: number, usa
   )
   return `/api/projects/${projectId ?? reference}`
 }
+
+export { target as projectTarget }
 
 function projectId(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1)
@@ -142,6 +153,9 @@ async function retire(client: TelerApiClient, output: Output, args: string[], ac
       ? `Archived ${id}; its chats and Files are kept. \`teler project restore ${id}\` brings it back.\n`
       : `Restored ${id}.\n`
   )
+  if (!result.inside?.length) return
+  const names = result.inside.map(({ name }) => escapeHumanCell(name)).join(', ')
+  output.write(`${action === 'archive' ? 'Archived' : 'Restored'} with it: ${names}.\n`)
 }
 
 async function files(client: TelerApiClient, output: Output, args: string[]) {

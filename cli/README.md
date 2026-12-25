@@ -21,7 +21,7 @@ for typed commands, its input schema.
 | Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                                                                   | [Posts and sharing](#posts-and-sharing)                                                                    |
 | Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|archived\|restore\|delete-permanently\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
 | Code Files and File schedules    | `files save-code\|run\|result\|runs\|output`, `schedule file create\|show\|quote\|approve\|pause\|resume\|re-pin\|runs\|latest\|delete`                                                                    | [Code Files and File schedules](#code-files-and-file-schedules)                                            |
-| Personal knowledge               | `skill list\|get\|create\|update\|delete\|submit\|disable\|enable\|pull`, `memory list\|get\|create\|update\|delete`                                                                                       | [Personal Knowledge](#personal-knowledge)                                                                  |
+| Personal knowledge               | `skill list\|get\|create\|update\|delete\|submit\|disable\|enable\|pull`, `memory list\|get\|create\|update\|delete\|move`                                                                                 | [Personal Knowledge](#personal-knowledge)                                                                  |
 | Agent Access                     | `agent-access show\|set`                                                                                                                                                                                   | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
 
 ## Install and update
@@ -190,7 +190,13 @@ this exact-message filter.
 `--metadata-only` omits content and never fetches the final message.
 `send --new` starts the chat in the organization's default project, or in the project
 `--project <project-id-or-slug>` names (`teler project list --json` shows the IDs and slugs; Teler
-refuses a project you cannot see with `PROJECT_NOT_FOUND`). Every `--project` that names a project (all
+refuses a project you cannot see with `PROJECT_NOT_FOUND`). `--private` starts a chat only you can
+read and `--shared` one that everyone who can open its project can read (not in a personal
+project); without either, the project's
+[chat sharing](#projects-inside-projects-and-chat-sharing) decides, and the CLI says so when
+the new chat is shared (`chat.created` has its `scope`, `personal` or `organization`, with
+`--json`). If Teler makes a chat that is not what you asked for, your message is not sent.
+Every `--project` that names a project (all
 but `agent setup --project <dir>`, which takes a folder) takes the project's ID or its slug; a slug is looked up among the organization's projects (`--org`, or the active one), and
 an ID is used as given.
 
@@ -400,6 +406,28 @@ Every `memory` command accepts `--org <org-id>` to select the organization.
 Omission uses the login session's active organization. Explicit selection requires
 a server supporting the `organizationId` query on memory endpoints.
 
+A memory applies in every project, or only in one project and the projects inside it:
+
+```sh
+teler memory list                               # those that apply in every project
+teler memory list --project sales               # what applies in one project, and from where
+teler memory list --all-projects                # all of them, each with its project
+teler memory create --project sales --name fiscal-year --label "Fiscal year" \
+  --description "When it starts" --content-file fiscal-year.md --type domain
+teler memory move <memory-id> --project sales   # or --every-project
+```
+
+With `get`, `update` and `delete`, `--project` says where the memory is: the CLI checks it
+there first, and never moves it. An organization that manages who works in each project
+needs it on every `memory` command, and its memories cannot move. In any other, General
+keeps no memories of its own: one saved there applies in every project. A memory about
+you, such as what you do, always applies in every project. A place holds a limited number
+of memories: creating one more there deletes the one that went longest without a change.
+
+This needs a server that keeps memories per project. An older one would ignore the
+project and save the memory for all of them, so the CLI asks first and fails with
+`PROJECT_MEMORIES_UNSUPPORTED` before it changes anything.
+
 The `skill` commands manage Knowledge entries: how to do a kind of task. `skill create`
 creates personal Knowledge entries (`--scope personal`). Organization Knowledge
 entries require a reviewed copy: create a personal entry, then send it for review
@@ -471,7 +499,8 @@ teler run cancel <run-id> --json
 
 `teler project create <name> [--personal] --if-missing` returns the project with the
 same name and scope when one exists instead of creating a duplicate; with `--json` the
-result is `{ "project": {...}, "created": false }` (`true` when it created one).
+result is `{ "project": {...}, "created": false }` (`true` when it created one). With
+`--inside`, only a project inside that same one counts.
 
 A project's upkeep. Editing or archiving a project shared with the organization takes an
 owner or admin; any member who sees a project can list it and put in it what they can see:
@@ -550,6 +579,44 @@ print(df.head())
 
 `get_connection()` is for reading. `teler.execute(sql)` only runs `INSERT`,
 `UPDATE` or `DELETE` on an organization table. Runs cannot reach the web.
+
+### Projects inside projects, and chat sharing
+
+A project can be inside one other project, its client; that one cannot be inside another.
+Chats in each read the other's Files and connections, and the client's Knowledge and your
+memories there also apply in the project. Two projects inside the same client do not read
+each other, and nobody can open anything they could not open before.
+
+```sh
+teler project list                                      # "inside <client>" beside each one
+teler project create "Day cream" --inside aurora-labs   # with the client's visibility
+teler project put-inside day-cream aurora-labs          # shows what each will read; changes nothing
+teler project put-inside day-cream aurora-labs --yes    # puts it inside
+teler project take-out day-cream
+teler project reads day-cream                           # Files and connections, by where they come from
+```
+
+`put-inside` counts only what you can open. Taking a project out also ends any Ask or Never
+you set for the client in Agent Access, as far as this project goes. Archiving a client
+archives the projects inside it, and restoring it brings them back; the commands name them.
+With `--json`, `project list` keeps each project's `parentProjectId` and `archivedWithParent`,
+and `nesting` says whether the organization can do this: `available`, `plan` (its plan does
+not include it) or `off` (it manages who works in each project). An older server does not send
+`nesting`, and the commands then fail with `PROJECT_NESTING_UNSUPPORTED` without changing
+anything. On a server that does not open them to the CLI, the preview has no counts (`preview`
+is null with `--json`), and `reads` and `chat-sharing` fail with `CLI_NOT_ALLOWED`: use the Teler app.
+
+`project chat-sharing` shows whether new chats in a project start private or shared with
+everyone who can open it:
+
+```sh
+teler project chat-sharing sales
+teler project chat-sharing sales --mine on --yes      # your own new chats; off, or default to follow the project
+teler project chat-sharing sales --default on --yes   # everyone's, as an owner or admin
+```
+
+It covers new chats started in the app too, and leaves existing chats as they are.
+`teler send --new --private` starts one private chat whatever the setting is.
 
 ### Data connections
 

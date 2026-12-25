@@ -15,8 +15,10 @@ import {
 } from './data-contract'
 import { UsageError } from './errors'
 import { escapeHumanCell } from './human-cell'
+import { runProjectChatSharingCommand } from './project-chat-sharing'
 import { createProject, listProjects } from './project-command'
 import { runProjectHousekeepingCommand } from './project-housekeeping-command'
+import { runProjectNestingCommand } from './project-nesting-command'
 import { lazy, resolveProjectReference } from './project-reference'
 
 const LIST_FLAGS = {
@@ -215,6 +217,8 @@ export async function runDataCommand(
   if (group === 'project') {
     if (action === 'list') await listProjects(args, client, output)
     else if (action === 'create') await createProject(args, client, output)
+    else if (await runProjectNestingCommand(action, args, client, output)) return true
+    else if (await runProjectChatSharingCommand(action, args, client, output)) return true
     else if (!(await runProjectHousekeepingCommand(group, action, args, client, output)))
       throw new UsageError('Unknown project command; `teler help` lists them.')
     return true

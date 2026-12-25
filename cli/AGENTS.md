@@ -91,6 +91,14 @@ connectors|add-file|remove-file|add-folder|add-connector|remove-connector`
   (`src/project-housekeeping-command.ts`). A refusal a command knows is worded by the CLI
   (`src/refusal-words.ts`), since the client drops the server's text. Deleting or promoting a
   project stays in the app.
+- Projects inside projects: `project create --inside`, `put-inside` (a preview without `--yes`),
+  `take-out` and `reads` (`src/project-nesting.ts`, `project-nesting-command.ts`). They check
+  `nesting` in the project list before a write and `parentProjectId` in its answer, because an
+  older server drops the field and answers as if it had worked. `project chat-sharing`
+  (`src/project-chat-sharing.ts`) prints what the server answers, and `on` needs `--yes`.
+  `openedToCli` (`src/older-server.ts`) words the 403 of a server that does not open a route to
+  the CLI. `send --new --private|--shared` checks the new chat's `scope` before it sends the message;
+  `--shared` first looks its project up and refuses a personal one, which has nobody to share with.
 - Attention: `status`, `watch` (events as NDJSON with `--json`), `chat seen`,
   `agent runs`, `notifications`; all read the public attention and inbox routes.
   `@teler-ai/cli/attention` exports the schema, the reader, the tracker and the watch loop.
@@ -130,8 +138,11 @@ enable` (`--everyone` needs `--yes`; the personal and the organization-wide swit
 - Knowledge: `skill …` and `memory …` (`src/resource-options.ts`). `--project <id|slug>` on the
   skill commands works on a project's entries (`src/skill-project.ts`); it requires the server to
   echo the requested project and fails with `PROJECT_SKILLS_UNSUPPORTED` otherwise, checking before
-  it creates, changes or deletes. `skill pull` (`src/skill-pull.ts`, `src/skill-pull-files.ts`)
-  writes a project's approved entries as `teler-<project>-<name>` skills, with a digest like `agent
+  it creates, changes or deletes. The memory commands (`src/memory-command.ts`) do the same with the
+  `projectId` key of the memory list (`PROJECT_MEMORIES_UNSUPPORTED`), where null means General or no
+  particular project; `memory move` sends the place alone, never with other fields.
+  `skill pull` (`src/skill-pull.ts`, `src/skill-pull-files.ts`) writes a project's approved entries
+  as `teler-<project>-<name>` skills, with a digest like `agent
 setup`'s copies; it never replaces or removes a folder it did not write, even with `--force`, and never
   syncs by itself.
 - Agent Access: `agent-access show` and `agent-access set --preset standard|ask|read-only|allow-everything`
