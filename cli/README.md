@@ -563,8 +563,10 @@ teler connector create --type postgres --name Warehouse --host db.example.com \
 teler connector schemas <connector-id> --set public,crm   # PostgreSQL and SQL Server
 teler connector discover <connector-id>                   # the tables it has
 teler connector select <connector-id> public.orders public.customers   # adds to the selection
+teler connector select <connector-id> public.events --reading direct   # PostgreSQL: with no copy
 teler connector sync <connector-id>
 teler connector show <connector-id>                       # status, last sync, tables
+teler connector reading <connector-id> public.orders live # PostgreSQL: how one table is read
 teler connector access <connector-id> --scope org --yes   # share with the organization
 ```
 
@@ -590,6 +592,23 @@ teler connector access <connector-id> --scope org --yes   # share with the organ
   or later and a login that can only read. `select` checks a sample of each table for personal
   data and leaves those columns out; change that in the Teler app. Results you save as a table
   or File are kept in Teler.
+- In a synced PostgreSQL connection each table can be read its own way: `copy` (its synced copy),
+  `live` (the copy with live data, only for a table that syncs its new rows) or `direct` (no copy).
+  `select --reading <way>` sets it for the tables it adds, and `reading <id> <table> <way>` changes
+  one later; without either, a table follows the connection. Live data on or off is only a setting,
+  and a move to or from `direct` asks for `--yes`:
+  - To `direct`, Teler stops using the copy at once and deletes it. Code Files that use the table
+    can no longer run, by hand or on a schedule, and dashboards that refresh when data changes
+    refresh its charts at most once an hour, changed or not. Teler refuses it while an Agent
+    starts when the table updates.
+  - Back to `copy` or `live`, Teler copies the table again. Until that first sync ends, nobody can
+    ask about it, and no other table of the connection can move to or from `direct`.
+- `tables --json` says in `reading` how each table is read now. `show --json` says there what was
+  chosen for the table itself, `null` when it follows the connection. Servers that read every table
+  of a connection the same way send neither, and `reading` and `select --reading` fail on them with
+  `TABLE_READING_UNAVAILABLE`.
+- `update --live-data` and `--no-live-data` are for all the synced tables. The ones with a choice of
+  their own lose it, and the command names them (`clearedReadings` with `--json`).
 - `update` renames a connection, changes how often it syncs, or pauses and resumes it;
   `test` checks that it still reaches its source; `redetect` re-reads the chosen
   tables from the source.
@@ -749,7 +768,7 @@ and reruns the widget when there are new rows; each rerun is charged like a refr
 dashboard's refresh. It needs a server with live widgets and refuses any other widget with
 `WIDGET_NOT_LIVE`.
 
-Teler can't see when data changes in a database it reads directly (`--data-mode direct`). A
+Teler can't see when data changes in a table it reads directly (`connector tables` shows them). A
 widget that reads one has `readsDirect: true` in `dashboard get`: live, it reruns every 5
 minutes at the soonest, and with `on_change` it refreshes up to once an hour, changed or not.
 Each time is charged.

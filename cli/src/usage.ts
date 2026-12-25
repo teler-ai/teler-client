@@ -39,14 +39,16 @@ Usage:
        | --connection-string-file <path|-> | --api-key-file <path|->]
       [--data-mode copy|direct] [--frequency manual|every_10_minutes|hourly|daily|weekly] [--live-data] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]
   teler connector schemas <connector-id> [--set <schema,...>] [--json]
-  teler connector select <connector-id> <table>... [--json]
+  teler connector select <connector-id> <table>... [--reading copy|live|direct] [--json]
   teler connector deselect <connector-id> <table>... --yes [--json]
+  teler connector reading <connector-id> <table> <copy|live|direct> [--yes] [--json]
   teler connector sync <connector-id> [--table <name>] [--json]
   teler connector update <connector-id> [--name <name>] [--frequency manual|every_10_minutes|hourly|daily|weekly] [--live-data | --no-live-data] [--pause | --resume] [--json]
   teler connector access <connector-id> [--eligible | --scope <private|org> [--yes] | --add <user-id> | --remove <user-id> | --refresh] [--json]
   A connection's secret comes from a file only you can read, or from standard input with -. It starts as only yours.
   every_10_minutes is for databases. --live-data (PostgreSQL) also reads the rows added since the last sync.
-  --data-mode direct (PostgreSQL) keeps no synced copy: every question runs on your database. It cannot change later.
+  --data-mode direct (PostgreSQL) keeps no synced copy: every question runs on your database. It is for all tables and cannot change later.
+  --reading and connector reading choose it for one table: its synced copy, the copy with live data, or direct. To or from direct needs --yes.
   teler data query --file <query.sql> --project <id|slug> --max-credits <amount> --idempotency-key <key>
              [--row-limit <n>] [--chat <id>] [--org <id>] [--execution-timeout <seconds>]
              [--capabilities <capability,...>] [--wait --timeout <seconds>] [--json]

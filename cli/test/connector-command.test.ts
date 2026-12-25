@@ -253,6 +253,7 @@ describe('teler connector', () => {
     expect(sent).toEqual([
       { method: 'PUT', path: `${one}/schemas`, body: { schemas: ['public', 'crm'] } },
       { method: 'POST', path: `${one}/streams/My%20table/sync`, body: {} },
+      { method: 'GET', path: one, body: undefined },
       { method: 'PATCH', path: one, body: { syncPaused: true } },
     ])
     expect(paused.stdout).toBe(`${connectorId}\tpostgres\tready\tpaused\tprivate\tWarehouse\n`)
@@ -573,14 +574,15 @@ describe('teler connector live data', () => {
   it('turns live data on and off, and syncs every 10 minutes', async () => {
     const { fetch, sent } = server(({ body }) => ({
       ...live,
-      liveReads: (body as { liveReads?: boolean }).liveReads ?? true,
+      liveReads: (body as { liveReads?: boolean } | undefined)?.liveReads ?? true,
     }))
+    const saves = () => sent.filter(({ method }) => method !== 'GET')
     const on = await cli(
       ['connector', 'update', connectorId, '--frequency', 'every_10_minutes', '--live-data'],
       fetch
     )
     const off = await cli(['connector', 'update', connectorId, '--no-live-data'], fetch)
-    expect(sent).toEqual([
+    expect(saves()).toEqual([
       { method: 'PATCH', path: one, body: { syncFrequency: 'every_10_minutes', liveReads: true } },
       { method: 'PATCH', path: one, body: { liveReads: false } },
     ])
@@ -595,7 +597,7 @@ describe('teler connector live data', () => {
       fetch
     )
     expect(both.exitCode).toBe(2)
-    expect(sent).toHaveLength(2)
+    expect(saves()).toHaveLength(2)
   })
 
   it('warns when syncs are too far apart for live data, with the command that fixes it', async () => {
@@ -649,11 +651,16 @@ describe('teler connector live data', () => {
   })
 
   it('says live data is only for PostgreSQL when Teler refuses it', async () => {
-    const { fetch } = server(() =>
-      Response.json(
-        { error: 'Live reads are only for PostgreSQL connectors.', code: 'LIVE_READS_NOT_ALLOWED' },
-        { status: 400 }
-      )
+    const { fetch } = server(({ method }) =>
+      method === 'GET'
+        ? connector
+        : Response.json(
+            {
+              error: 'Live reads are only for PostgreSQL connectors.',
+              code: 'LIVE_READS_NOT_ALLOWED',
+            },
+            { status: 400 }
+          )
     )
     const result = await cli(['connector', 'update', connectorId, '--live-data'], fetch)
     expect(result.exitCode).not.toBe(0)
@@ -661,11 +668,13 @@ describe('teler connector live data', () => {
   })
 
   it('says every 10 minutes is only for databases when Teler refuses it', async () => {
-    const { fetch } = server(() =>
-      Response.json(
-        { error: 'internal words', code: 'SYNC_FREQUENCY_NOT_ALLOWED' },
-        { status: 400 }
-      )
+    const { fetch } = server(({ method }) =>
+      method === 'GET'
+        ? connector
+        : Response.json(
+            { error: 'internal words', code: 'SYNC_FREQUENCY_NOT_ALLOWED' },
+            { status: 400 }
+          )
     )
     const result = await cli(
       ['connector', 'update', connectorId, '--frequency', 'every_10_minutes'],
@@ -816,12 +825,13 @@ describe('teler connector read directly', () => {
     expect(listed.stdout).toBe('public.orders\n')
   })
 
-  it('says a direct connection has nothing to sync', async () => {
-    const { fetch } = server(() =>
-      Response.json({ error: 'x', code: 'CONNECTOR_READS_DIRECTLY' }, { status: 409 })
+  it('says a direct connection has nothing to schedule', async () => {
+    const { fetch } = server(({ method }) =>
+      method === 'GET'
+        ? { ...direct, tables: [] }
+        : Response.json({ error: 'x', code: 'CONNECTOR_READS_DIRECTLY' }, { status: 409 })
     )
     for (const argv of [
-      ['connector', 'sync', connectorId],
       ['connector', 'update', connectorId, '--frequency', 'hourly'],
       ['connector', 'update', connectorId, '--pause'],
     ]) {

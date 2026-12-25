@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ApiError } from './errors'
+import { ApiError, type RefusalDetails } from './errors'
 import { clientHeaders } from './version'
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
@@ -73,6 +73,15 @@ const reasonsSchema = z
 
 // The person's own source tables; a command that prints them escapes them.
 const tablesSchema = z.object({ tables: z.array(z.string().min(1).max(256)).min(1).max(5) })
+
+// Why a source could not be read, and how many Agents wait for a table. Each is dropped unless it
+// has this shape, and only a command's own words for it are printed.
+const sourceErrorSchema = z.object({ errorCode: z.string().regex(/^[a-z][a-z0-9_]{1,63}$/) })
+const agentsSchema = z.object({ agents: z.number().int().positive() })
+
+function refusalDetails(body: unknown): RefusalDetails {
+  return { ...sourceErrorSchema.safeParse(body).data, ...agentsSchema.safeParse(body).data }
+}
 
 const MAX_RETRY_AFTER_MS = 15 * 60_000
 
@@ -161,6 +170,7 @@ export class TelerApiClient {
       let reason: string | undefined
       let reasons: string[] | undefined
       let tables: string[] | undefined
+      let details: RefusalDetails | undefined
       try {
         const body = (await response.clone().json()) as unknown
         const parsed = errorSchema.safeParse(body)
@@ -174,6 +184,7 @@ export class TelerApiClient {
         reasons = held.success ? held.data : undefined
         const about = tablesSchema.safeParse(body)
         tables = about.success ? about.data.tables : undefined
+        details = refusalDetails(body)
         const named = capabilitiesSchema.safeParse(body)
         capabilities = named.success ? named.data.capabilities : undefined
         const limit = limitSchema.safeParse(body)
@@ -205,7 +216,8 @@ export class TelerApiClient {
         reason,
         reasons,
         requestIdOf(response),
-        tables
+        tables,
+        details
       )
     }
     return response

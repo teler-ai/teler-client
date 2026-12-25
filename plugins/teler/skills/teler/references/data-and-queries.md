@@ -33,18 +33,18 @@ teler connector sync <connector-id>
   path of a file only they can read, or pipe it with `-`.
 - `--check-only` tests credentials and saves nothing. A new connection is only the person's
   unless `--share-with-org`.
-- `select` adds tables and keeps the ones already chosen; `deselect <id> <table>... --yes` takes
-  tables out and deletes their synced rows, so ask the person first.
-- `connector schemas <id> [--set a,b]` chooses database schemas; `show` gives status, last sync
-  and tables; `update` renames, sets `--frequency`, `--live-data`/`--no-live-data` or
-  `--pause`/`--resume`.
-- Databases can sync `--frequency every_10_minutes`. `--live-data` (PostgreSQL, on `create` or
-  `update`) makes every read also take the rows added since the last sync, with a small read-only
-  query on the person's database. Use both: past ~200,000 new rows between syncs, only a
-  table's copy is read. Say first that on-change dashboards and Agents may cost more.
-- `--data-mode direct` (PostgreSQL, only on `create`, permanent) keeps no synced copy: every read
-  runs on the person's database. Nothing to sync, no `--frequency` or `--live-data`. `select` leaves
-  out columns that look like personal data. Ask the person which mode they want before creating it.
+- `select` adds tables, keeping the ones chosen; `deselect <id> <table>... --yes` removes tables
+  and their synced rows: ask first.
+- `connector schemas <id> [--set a,b]` chooses schemas; `show` gives status, last sync and tables;
+  `update` renames, sets `--frequency`, `--live-data`/`--no-live-data` or `--pause`/`--resume`.
+- Databases can sync `--frequency every_10_minutes`. `--live-data` (PostgreSQL) also reads the rows
+  added since the last sync, from the person's database. Use both: past ~200,000 new rows between
+  syncs, only the copy is read. Say first that on-change dashboards and Agents may cost more.
+- `--data-mode direct` (PostgreSQL, only on `create`, permanent) keeps no copy: every read runs on
+  the person's database. Ask which mode they want.
+- One PostgreSQL table can differ: `select ... --reading copy|live|direct` when adding it,
+  `connector reading <id> <table> <way>` later. To or from `direct` needs `--yes`: first show the
+  person what the refusal says (code Files stop, or nobody can ask until it syncs).
 - `connector access <id>` shows who may use it; `--scope org|private`, `--add`/`--remove <user-id>`
   change it. Sharing with the whole organization or making it private needs `--yes`: ask the
   person first.
