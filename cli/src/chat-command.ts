@@ -1,6 +1,7 @@
 import type { TelerApiClient } from './api'
 import { runChatHousekeepingCommand } from './chat-housekeeping-command'
 import { resolveChatId } from './chat-id'
+import { runChatInboxCommand } from './chat-inbox-command'
 import { listArtifacts, listChats, showChat, type Output } from './chats'
 import { assertNoFlags, takeFlag, takeOption } from './command-args'
 import { emitJson } from './command-output'
@@ -92,8 +93,8 @@ async function archiveChat(client: TelerApiClient, output: Output, args: string[
 }
 
 /**
- * `teler chat list|show|artifacts|archive|delete`, then the chat upkeep commands; `chat seen`
- * belongs to the attention commands.
+ * `teler chat list|show|artifacts|archive|delete`, then the chat inbox and upkeep commands;
+ * `chat seen` belongs to the attention commands.
  */
 export async function runChatCommand(
   group: string | undefined,
@@ -130,5 +131,6 @@ export async function runChatCommand(
     await deleteChat(client, output, args)
     return true
   }
+  if (await runChatInboxCommand(action, args, client, output)) return true
   return runChatHousekeepingCommand(group, action, args, client, output)
 }

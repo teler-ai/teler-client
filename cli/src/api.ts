@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ApiError, type RefusalDetails } from './errors'
+import { refusalIssues } from './refusal-issues'
 import { clientHeaders } from './version'
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
@@ -70,6 +71,11 @@ const reasonsSchema = z
         typeof reason === 'string' && /^[a-z]+(?:-[a-z]+)*$/.test(reason)
     )
   )
+
+// Why this person cannot choose "In every project" (`code` EVERY_PROJECT_FORBIDDEN).
+const everyProjectSchema = z.object({
+  reason: z.enum(['not_item_owner', 'owner_or_admin', 'private_item_managed', 'sample']),
+})
 
 // The person's own source tables; a command that prints them escapes them.
 const tablesSchema = z.object({ tables: z.array(z.string().min(1).max(256)).min(1).max(5) })
@@ -170,6 +176,7 @@ export class TelerApiClient {
       let reason: string | undefined
       let reasons: string[] | undefined
       let tables: string[] | undefined
+      let issues: ApiError['issues']
       let details: RefusalDetails | undefined
       try {
         const body = (await response.clone().json()) as unknown
@@ -178,12 +185,13 @@ export class TelerApiClient {
         code = parsed.success
           ? (parsed.data.code ?? (nested.success ? nested.data.error.code : undefined))
           : undefined
-        const refused = reasonSchema.safeParse(body)
+        const refused = z.union([reasonSchema, everyProjectSchema]).safeParse(body)
         reason = refused.success ? refused.data.reason : undefined
         const held = reasonsSchema.safeParse(body)
         reasons = held.success ? held.data : undefined
         const about = tablesSchema.safeParse(body)
         tables = about.success ? about.data.tables : undefined
+        issues = refusalIssues(body)
         details = refusalDetails(body)
         const named = capabilitiesSchema.safeParse(body)
         capabilities = named.success ? named.data.capabilities : undefined
@@ -193,7 +201,7 @@ export class TelerApiClient {
           hint = `Your plan allows runs of up to ${limit.data.limitSeconds} seconds; lower --execution-timeout.`
         else if (explained.success) hint = explained.data.hint
       } catch {
-        // Status is the safe fallback. Echo only the plain-text hint, never the rest of the body.
+        // Status is the safe fallback. Echo only the plain-text hint and issues, never the rest.
       }
       if (code === UPDATE_REQUIRED) {
         const message = await updateRequiredMessage(response)
@@ -217,6 +225,7 @@ export class TelerApiClient {
         reasons,
         requestIdOf(response),
         tables,
+        issues,
         details
       )
     }

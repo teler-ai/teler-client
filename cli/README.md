@@ -13,15 +13,15 @@ for typed commands, its input schema.
 | Coding agents                    | `agent setup`                                                                                                                                                                                              | [Coding agents](#coding-agents)                                                                            |
 | Data and SQL                     | `project list\|create\|edit\|archive\|…`, `data list\|describe\|query`, `connector list\|show\|create\|…`                                                                                                  | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                                                            | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
-| Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                                                               | [Teler Files](#teler-files)                                                                                |
+| Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash\|download\|versions\|shares\|share\|unshare\|projects`                                                                         | [Teler Files](#teler-files)                                                                                |
 | Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                                                                  | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
-| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|search\|stop\|rename\|move\|share\|…`                                                                                                 | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
+| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|search\|inbox\|snooze\|close\|stop\|rename\|move\|share\|…`                                                                           | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
 | What runs and waits for you      | `status`, `watch`, `notifications [read\|read-all]`, `agent runs`, `access-requests [show\|give\|decline]`                                                                                                 | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
 | Dashboards                       | `dashboard list\|get\|create\|duplicate\|add-widget\|update-widget\|live-updates\|remove-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                              | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
-| Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                                                                   | [Posts and sharing](#posts-and-sharing)                                                                    |
+| Posts                            | `post list\|get\|create\|generate\|translate\|update\|duplicate\|page\|pages\|restore-page\|style\|set-style\|export\|delete\|move\|visibility`, comments, reactions                                       | [Posts and sharing](#posts-and-sharing)                                                                    |
 | Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|archived\|restore\|delete-permanently\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
 | Code Files and File schedules    | `files save-code\|run\|result\|runs\|output`, `schedule file create\|show\|quote\|approve\|pause\|resume\|re-pin\|runs\|latest\|delete`                                                                    | [Code Files and File schedules](#code-files-and-file-schedules)                                            |
-| Personal knowledge               | `skill list\|get\|create\|update\|delete\|submit\|disable\|enable\|pull`, `memory list\|get\|create\|update\|delete`                                                                                       | [Personal Knowledge](#personal-knowledge)                                                                  |
+| Personal knowledge               | `skill list\|get\|create\|update\|delete\|submit\|disable\|enable\|pull`, `memory list\|get\|create\|update\|delete\|move`                                                                                 | [Personal Knowledge](#personal-knowledge)                                                                  |
 | Agent Access                     | `agent-access show\|set`                                                                                                                                                                                   | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
 
 ## Install and update
@@ -190,7 +190,13 @@ this exact-message filter.
 `--metadata-only` omits content and never fetches the final message.
 `send --new` starts the chat in the organization's default project, or in the project
 `--project <project-id-or-slug>` names (`teler project list --json` shows the IDs and slugs; Teler
-refuses a project you cannot see with `PROJECT_NOT_FOUND`). Every `--project` that names a project (all
+refuses a project you cannot see with `PROJECT_NOT_FOUND`). `--private` starts a chat only you can
+read and `--shared` one that everyone who can open its project can read (not in a personal
+project); without either, the project's
+[chat sharing](#projects-inside-projects-and-chat-sharing) decides, and the CLI says so when
+the new chat is shared (`chat.created` has its `scope`, `personal` or `organization`, with
+`--json`). If Teler makes a chat that is not what you asked for, your message is not sent.
+Every `--project` that names a project (all
 but `agent setup --project <dir>`, which takes a folder) takes the project's ID or its slug; a slug is looked up among the organization's projects (`--org`, or the active one), and
 an ID is used as given.
 
@@ -237,6 +243,33 @@ and ends between two reads is still reported; nothing is reported twice. `send -
 A turn that stopped to ask for your approval shows the state `awaiting_approval` instead of
 `completed` (`awaitingApproval: true` in JSON) until you answer it or the approval expires.
 A server without this read answers 404: update it first.
+
+### Your chat inbox
+
+```sh
+teler chat inbox --org <org-id>                         # your open, snoozed and closed chats, and those shared with you
+teler chat inbox --section closed --offset 25           # one section; closed and shared chats come in pages
+teler chat snooze <chat-id> --for 3h                    # or 30m, 2d; it comes back by itself
+teler chat snooze <chat-id> --until 2026-01-05T09:00+01:00
+teler chat wake <chat-id>                               # end the snooze now
+teler chat close <chat-id>                              # done with it for now; nothing is deleted
+teler chat reopen <chat-id>
+```
+
+These are the app's Snooze, Wake now, Close and Reopen, for your own chats. `inbox` says which open
+chats ask you something or wait for your approval, and takes `--project <id|slug>`, which also lists
+the chats of the projects inside it. With `--json` a section is `{ chats, total, hasMore }`; without
+`--section` the answer holds all four, the closed one as `settled`. A snooze ends at most 366 days
+ahead, and a chat that is still running cannot be snoozed or closed.
+
+A new message wakes a snoozed chat and reopens a closed one, and so do `chat rename`, `chat archive`
+and `chat unarchive`: rename first, then close. A chat that is quiet for a week closes by itself.
+Each command prints the state Teler answers: `chat wake` on a closed chat reopens it. With `--json`
+that is `{ chatId, inbox: { needsYou, snoozedUntil, settledAt } }`.
+
+`teler status` and `teler watch` do not look at the inbox: after `chat close`, `status` may still list
+an unseen answer until `teler chat seen <chat-id>`. All of this needs a server that offers the chat
+inbox to the CLI; on an older one the commands fail with `CLI_NOT_ALLOWED`.
 
 ### Access requests
 
@@ -296,6 +329,66 @@ both are done in the Teler app.
 table) has rows instead, which `read` does not return: for one without text it prints
 how to find and read it (`teler data list --query`, then `data describe` or `data
 query`), and in `--json` the item gets that as a `hint`.
+
+### Download a File and its versions
+
+```sh
+teler files download /organization/reports/q3.csv --output ./q3.csv
+teler files versions <file-id>                    # revision ID, version and time, newest first
+teler files download <file-id> --revision <revision-id> --output ./q3-old.py
+```
+
+`download` saves the exact bytes of a File you can read, up to 32 MiB, in the local file you name;
+it never replaces one that exists. An uploaded File comes as it was uploaded; when columns were
+hidden at upload, Teler keeps no original and says so. It follows your Agent Access policy: a File
+Teler would ask you about before reading is refused. With `--json` it answers
+`{ "id", "revisionId", "downloadedTo", "bytes" }`.
+
+Teler keeps versions of the Files it writes, and only the person who created a File sees them and
+downloads an earlier one. To make an earlier version of a code File the current one again, download
+it and save it back with `teler files save-code <local.py> --file <file-id>`.
+
+### Share a personal File
+
+```sh
+teler files shares <path|file-id>                 # user ID, role, email and name
+teler files share <path|file-id> <email|user-id>  # one colleague can read it
+teler files unshare <path|file-id> <user-id>
+```
+
+`share` lets one member of the organization read a personal File of your own, as `teler chat share`
+does for a chat. It never lowers what someone can already do, and Teler does not notify them. Where
+your organization manages who works in each project, they also need a role in a project that has the
+File. Folders, organization Files and roles other than reading are shared in the Teler app, and a
+colleague who can do more than read a File is taken off it there too.
+
+### Projects that use a File, a folder or a connection
+
+```sh
+teler files projects <path|file-id>               # also takes a folder's path
+teler connector projects <connector-id>
+teler files projects <path|file-id> --only sales,<project-id>
+teler files projects <path|file-id> --every-project --yes
+```
+
+These say in which projects chats, Agents and pages can use an item, and how it got there: put
+there itself, or through its folder or connection. It is separate from who can open the item, and
+projects you cannot see are not counted.
+
+- `--only` makes the projects you name the ones the item is put in. When it would leave a project,
+  or stop being used in every project, the command names what changes and needs `--yes`. A project
+  that also has it through its folder or connection keeps it, and so does one you may not take it out
+  of: the result names them, and those the item left, in `--json` as `stillIn` and `noLongerIn`. To
+  add one project and touch nothing else, use `teler project add-file` or `add-connector`.
+- `--every-project --yes` uses it in every project, now and later (for a folder, everything in it).
+  An owner or admin decides that for an item shared with the organization, and its owner for a
+  private one. `--only` takes it back.
+- Where your organization manages who works in each project, only its owners and admins choose in
+  which projects an item is used. Anyone else sees it by naming, with `--project <id|slug>`, a project
+  they work in that has the item.
+
+The commands in these three sections need a server that offers them to the CLI; an older one
+refuses them, and the CLI says so.
 
 ## Teler Agents
 
@@ -400,6 +493,28 @@ Every `memory` command accepts `--org <org-id>` to select the organization.
 Omission uses the login session's active organization. Explicit selection requires
 a server supporting the `organizationId` query on memory endpoints.
 
+A memory applies in every project, or only in one project and the projects inside it:
+
+```sh
+teler memory list                               # those that apply in every project
+teler memory list --project sales               # what applies in one project, and from where
+teler memory list --all-projects                # all of them, each with its project
+teler memory create --project sales --name fiscal-year --label "Fiscal year" \
+  --description "When it starts" --content-file fiscal-year.md --type domain
+teler memory move <memory-id> --project sales   # or --every-project
+```
+
+With `get`, `update` and `delete`, `--project` says where the memory is: the CLI checks it
+there first, and never moves it. An organization that manages who works in each project
+needs it on every `memory` command, and its memories cannot move. In any other, General
+keeps no memories of its own: one saved there applies in every project. A memory about
+you, such as what you do, always applies in every project. A place holds a limited number
+of memories: creating one more there deletes the one that went longest without a change.
+
+This needs a server that keeps memories per project. An older one would ignore the
+project and save the memory for all of them, so the CLI asks first and fails with
+`PROJECT_MEMORIES_UNSUPPORTED` before it changes anything.
+
 The `skill` commands manage Knowledge entries: how to do a kind of task. `skill create`
 creates personal Knowledge entries (`--scope personal`). Organization Knowledge
 entries require a reviewed copy: create a personal entry, then send it for review
@@ -471,7 +586,8 @@ teler run cancel <run-id> --json
 
 `teler project create <name> [--personal] --if-missing` returns the project with the
 same name and scope when one exists instead of creating a duplicate; with `--json` the
-result is `{ "project": {...}, "created": false }` (`true` when it created one).
+result is `{ "project": {...}, "created": false }` (`true` when it created one). With
+`--inside`, only a project inside that same one counts.
 
 A project's upkeep. Editing or archiving a project shared with the organization takes an
 owner or admin; any member who sees a project can list it and put in it what they can see:
@@ -489,6 +605,12 @@ teler project add-connector <id|slug> <connector-id>
 teler project remove-file <id|slug> <file-id>            # the File itself is kept
 teler project remove-connector <id|slug> <connector-id>  # so is the connection
 ```
+
+`project files` and `project connectors` also list what nobody put in the project itself, with the
+reason in the last column: `used in every project`, `from <client>` (the project is inside that
+client) or `in <project>` (a project inside this one has it). `--json` gives it as `reach`. After a
+removal the CLI reads the project again: when something else still holds the item there, it says
+what, and `--json` answers `"inProject": true` with that `reach` (`null` when it could not tell).
 
 Deleting a project for good, and sharing a personal one with the organization, are done
 in the Teler app.
@@ -550,6 +672,44 @@ print(df.head())
 
 `get_connection()` is for reading. `teler.execute(sql)` only runs `INSERT`,
 `UPDATE` or `DELETE` on an organization table. Runs cannot reach the web.
+
+### Projects inside projects, and chat sharing
+
+A project can be inside one other project, its client; that one cannot be inside another.
+Chats in each read the other's Files and connections, and the client's Knowledge and your
+memories there also apply in the project. Two projects inside the same client do not read
+each other, and nobody can open anything they could not open before.
+
+```sh
+teler project list                                      # "inside <client>" beside each one
+teler project create "Day cream" --inside aurora-labs   # with the client's visibility
+teler project put-inside day-cream aurora-labs          # shows what each will read; changes nothing
+teler project put-inside day-cream aurora-labs --yes    # puts it inside
+teler project take-out day-cream
+teler project reads day-cream                           # Files and connections, by where they come from
+```
+
+`put-inside` counts only what you can open. Taking a project out also ends any Ask or Never
+you set for the client in Agent Access, as far as this project goes. Archiving a client
+archives the projects inside it, and restoring it brings them back; the commands name them.
+With `--json`, `project list` keeps each project's `parentProjectId` and `archivedWithParent`,
+and `nesting` says whether the organization can do this: `available`, `plan` (its plan does
+not include it) or `off` (it manages who works in each project). An older server does not send
+`nesting`, and the commands then fail with `PROJECT_NESTING_UNSUPPORTED` without changing
+anything. On a server that does not open them to the CLI, the preview has no counts (`preview`
+is null with `--json`), and `reads` and `chat-sharing` fail with `CLI_NOT_ALLOWED`: use the Teler app.
+
+`project chat-sharing` shows whether new chats in a project start private or shared with
+everyone who can open it:
+
+```sh
+teler project chat-sharing sales
+teler project chat-sharing sales --mine on --yes      # your own new chats; off, or default to follow the project
+teler project chat-sharing sales --default on --yes   # everyone's, as an owner or admin
+```
+
+It covers new chats started in the app too, and leaves existing chats as they are.
+`teler send --new --private` starts one private chat whatever the setting is.
 
 ### Data connections
 
@@ -616,6 +776,8 @@ teler connector access <connector-id> --scope org --yes   # share with the organ
 - `access` shows who may use a connection. Its owner shares it with the organization
   (asks for `--yes`), makes it private (asks for `--yes` when someone loses access),
   or adds and removes one person by user ID (`--eligible` lists who can be added).
+- `connector projects` shows and changes in which projects a connection is used:
+  [Projects that use it](#projects-that-use-a-file-a-folder-or-a-connection).
 - Deleting a connection, a table's column settings, and sources that sign in with a
   provider are in the Teler app.
 
@@ -921,9 +1083,74 @@ non-zero when a language failed and none was translated. Each language costs cre
 language again replaces its earlier translation, hand edits included. `post get <id>
 --include metadata` shows every translation and whether it is out of date. This needs a
 server that translates posts; older servers refuse it.
-Posts also have `update`, `move`, `visibility`, `artifact`, `document`, `comment`,
-`delete-comment`, `mark-comments-seen`, `react`, `unreact`, `hide`, `unhide` and
-`export` (a PDF); `teler schema post.<action>` shows each one's usage.
+Posts also have `move`, `visibility`, `artifact`, `document`, `comment`,
+`delete-comment`, `mark-comments-seen`, `react`, `unreact`, `hide` and `unhide`;
+`teler schema post.<action>` shows each one's usage.
+
+### Change a post's page
+
+A post is a designed page. Read it, change it and send it back:
+
+```sh
+teler post page <post-id> --output page.html --json     # its "revision" goes in the update
+jq -n --rawfile page page.html --arg revision "<revision>" \
+  '{page: $page, expectedRevision: $revision}' > update.json
+teler post update <post-id> --file update.json --json
+teler post pages <post-id>                              # the versions Teler keeps, newest first
+teler post page <post-id> 3 --output version-3.html
+teler post restore-page <post-id> 3 --yes               # version 3 again, as the newest
+teler post duplicate <post-id> --title "Q4 revenue"     # a private copy to try things on
+```
+
+These commands are for the post's author.
+
+- `post page` gives the page as one piece of HTML: its CSS in a `<style>`, each chart as
+  `<figure data-artifact="…">` and, on slides, the speaker notes in `<aside data-notes>`. That is
+  the form `page` takes in `post create` and `post update`. The `page` that `post get` shows is
+  the stored form, with the CSS and the notes apart: sending its `html` back loses them, or is
+  refused.
+- `expectedRevision` keeps you from overwriting a newer change: if the post changed since you
+  read it, the update is refused (`CONFLICT`). New Markdown `content` for a designed page is
+  refused too (`POST_IS_PAGE`), since it would lose the design.
+- When Teler can't use a page it saves nothing (`INVALID_PAGE`), and the CLI prints each issue: what
+  to change and where. `--json` errors have them in `issues`, as `code`, `message` and `path`.
+- `post pages` lists up to 30 versions; older ones are not kept. Restoring one writes it again as
+  the newest, which the post's readers see at once, so it needs `--yes`; the page it replaces stays
+  in the list. `--revision` refuses if the post changed since you read it.
+- A copy has the page, charts, style and translations, and those Files you can still attach. It
+  counts toward your plan's posts of the month. `--idempotency-key` makes a retry safe; without
+  one the CLI makes its own and names it if the answer is lost.
+
+The style is what gives a page its colours and fonts:
+
+```sh
+teler post style <post-id>                              # what it wears, and the style Files you can use
+teler post set-style <post-id> --style-file <doc-id>    # or --organization, or --plain for none
+teler post set-style <post-id> --css-file brand.css --name "Brand 2027"
+```
+
+`--css-file` saves the CSS as a style File of yours and puts it on the post. When the post wears its
+own style, and that is a personal style File of yours, the same name changes that File; in every
+other case Teler makes a new one. A post keeps the CSS as it was when you chose it: after a change
+to the File, choose it again. CSS a post cannot use changes nothing and exits 1, with the issues.
+
+### Save a post as a PDF
+
+```sh
+teler post export <post-id> --output post.pdf --json
+```
+
+Teler makes the PDF of any post you can open, and the CLI saves it as a new file: this form never
+replaces one. It can take over a minute, and Teler makes one at a time: `PDF_RENDERER_BUSY` means to
+try again shortly. `--timezone` sets the zone of the dates (this computer's by default) and
+`--language` the language of the PDF's own words; it prints the post's main text, not a
+translation. Pictures linked from other websites are left out. With `--file <html-request.json>`,
+the PDF is made from the HTML in that file instead, and overwrites an existing `--output` file.
+
+Copies, pages, styles and PDFs need a server that offers them to the CLI; with an older one these
+commands fail with `CLI_NOT_ALLOWED`.
+
+### Share a dashboard
 
 Dashboards are shared with people in the organization, or through public links:
 

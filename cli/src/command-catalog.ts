@@ -10,6 +10,7 @@ import { AGENT_SETUP_COMMANDS } from './command-catalog-agent-setup'
 import { CONNECTOR_COMMANDS } from './command-catalog-connectors'
 import { HOUSEKEEPING_COMMANDS, UPKEEP_COMMANDS } from './command-catalog-housekeeping'
 import { CODE_FILE_COMMANDS } from './command-catalog-code'
+import { FILE_ACCESS_COMMANDS } from './command-catalog-files'
 import { LINK_COMMANDS } from './command-catalog-link'
 import { command, type CliCommand } from './command-entry'
 import { runSelectionInputJsonSchema, runSubmitInputJsonSchemas } from './run-contract'
@@ -77,7 +78,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   command(
     'project.list',
     'project list [--archived] [--org <id>] [--json]',
-    'List the projects visible to you in the organization, or with --archived the archived ones you can restore.',
+    'List the projects visible to you in the organization and the project each one is inside, if any, or with --archived the archived ones you can restore.',
     {
       inputSchema: listProjectsInputJsonSchema,
       flags: { organizationId: '--org', archived: '--archived' },
@@ -85,8 +86,8 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'project.create',
-    'project create <name> [--description <text>] [--personal] [--if-missing] [--org <id>] [--json]',
-    'Create a project shared with the organization, or only yours with --personal. Creating it twice makes two projects: pass --if-missing to return the project with the same name and scope when one exists (the JSON says created: true or false).',
+    'project create <name> [--inside <id|slug>] [--description <text>] [--personal] [--if-missing] [--org <id>] [--json]',
+    'Create a project shared with the organization, or only yours with --personal; --inside creates it inside another project, with the same visibility. Creating it twice makes two projects: pass --if-missing to return the project with the same name and scope (and inside the same project) when one exists (the JSON says created: true or false).',
     {
       inputSchema: createProjectInputJsonSchema,
       flags: {
@@ -95,6 +96,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
         description: '--description',
         scope: '--personal',
         ifMissing: '--if-missing',
+        inside: '--inside',
       },
     }
   ),
@@ -206,8 +208,8 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'send',
-    'send (--chat <chat-id-or-url> | --new [--project <id|slug>]) [--org <id>] [--model-set lite|pro] [--title <title>] [--wait] [--timeout <seconds>] [--json] [--metadata-only] "message"',
-    "Ask Teler's analyst agent in a new or existing chat; with --wait, stream the turn and its final answer as NDJSON."
+    'send (--chat <chat-id-or-url> | --new [--project <id|slug>] [--private|--shared]) [--org <id>] [--model-set lite|pro] [--title <title>] [--wait] [--timeout <seconds>] [--json] [--metadata-only] "message"',
+    "Ask Teler's analyst agent in a new or existing chat; with --wait, stream the turn and its final answer as NDJSON. Only you can read a new chat started with --private, and everyone who can open its project one started with --shared (not in a personal project); without either, project chat-sharing decides."
   ),
   command(
     'steer',
@@ -337,6 +339,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     'files trash [--limit <count>] [--offset <count>] [--org <id>] [--json]',
     'List the Files in the trash and until when each can be restored.'
   ),
+  ...FILE_ACCESS_COMMANDS,
   command(
     'upload',
     'upload <local-file> [--org <id>] [--to <path>] [--scope personal|organization] [--project <id|slug>] [--wait] [--timeout <seconds>] [--json]',

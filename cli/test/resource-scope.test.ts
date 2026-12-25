@@ -62,11 +62,15 @@ describe('explicit resource scope', () => {
     expect(requests).toEqual(
       [
         ['GET', '/api/memory'],
-        ['GET', '/api/memory'],
+        ['GET', '/api/memory', '&places=all'],
         ['POST', '/api/memory'],
         ['PATCH', `/api/memory/${MEMORY}`],
         ['DELETE', `/api/memory/${MEMORY}`],
-      ].map(([method, path]) => ({ method, path, query: `?organizationId=${ORG}` }))
+      ].map(([method, path, more = '']) => ({
+        method,
+        path,
+        query: `?organizationId=${ORG}${more}`,
+      }))
     )
   })
 

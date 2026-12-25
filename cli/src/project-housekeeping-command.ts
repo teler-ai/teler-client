@@ -6,6 +6,7 @@ import { emitJson, resolveOrganizationId } from './command-output'
 import { UsageError } from './errors'
 import { escapeHumanCell } from './human-cell'
 import { lazy, resolveProjectReference } from './project-reference'
+import { afterRemoval, reachColumn, readProjectItem, removeProjectItem } from './project-item-reach'
 import { inOwnWords, type RefusalWords } from './refusal-words'
 import { PROJECT_ID, PROJECT_SLUG } from './skill-project'
 
@@ -27,6 +28,7 @@ const REFUSALS: RefusalWords = {
   ],
   PROJECT_FILE_REMOVE_FORBIDDEN: [
     'Only the person who added this File, or an owner or admin, can take it out of the project.',
+    '`teler project files` says why it is there when nobody put it in this project.',
   ],
   PROJECT_CONNECTOR_NOT_FOUND: [
     'The project or the connection was not found among those you can use.',
@@ -34,6 +36,10 @@ const REFUSALS: RefusalWords = {
   ],
   PROJECT_CONNECTOR_REMOVE_FORBIDDEN: [
     'Only the owner of this connection, or an owner or admin, can take it out of the project.',
+    '`teler project connectors` says why it is there when nobody put it in this project.',
+  ],
+  'FORBIDDEN:ROLE_MISSING': [
+    'Where your organization manages who works in each project, only an owner or admin can do this.',
   ],
 }
 
@@ -43,10 +49,19 @@ const RESTORE_REFUSALS: RefusalWords = {
   PROJECT_NOT_FOUND: [
     'No archived project you can restore has this ID; `teler project list --archived` shows them.',
   ],
+  PROJECT_CLIENT_ARCHIVED: [
+    'The project it is inside is archived too; restore that one first.',
+    '`teler project list --archived` shows which one it is inside.',
+  ],
 }
 
+const namedProject = z.object({ id: z.string(), name: z.string() }).passthrough()
 const projectSchema = z
-  .object({ project: z.object({ id: z.string(), name: z.string() }).passthrough() })
+  .object({
+    project: namedProject,
+    /** The projects inside it that were archived or restored along with it. */
+    inside: z.array(namedProject).optional(),
+  })
   .passthrough()
 const fileSchema = z
   .object({
@@ -90,6 +105,8 @@ async function target(client: TelerApiClient, args: string[], count: number, usa
   )
   return `/api/projects/${projectId ?? reference}`
 }
+
+export { target as projectTarget }
 
 function projectId(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1)
@@ -142,6 +159,9 @@ async function retire(client: TelerApiClient, output: Output, args: string[], ac
       ? `Archived ${id}; its chats and Files are kept. \`teler project restore ${id}\` brings it back.\n`
       : `Restored ${id}.\n`
   )
+  if (!result.inside?.length) return
+  const names = result.inside.map(({ name }) => escapeHumanCell(name)).join(', ')
+  output.write(`${action === 'archive' ? 'Archived' : 'Restored'} with it: ${names}.\n`)
 }
 
 async function files(client: TelerApiClient, output: Output, args: string[]) {
@@ -155,7 +175,7 @@ async function files(client: TelerApiClient, output: Output, args: string[]) {
   if (result.items.length === 0) return output.write('No Files in this project.\n')
   for (const file of result.items) {
     output.write(
-      `${file.id}\t${escapeHumanCell(file.type ?? '')}\t${escapeHumanCell(file.path ?? file.name ?? '')}\n`
+      `${file.id}\t${escapeHumanCell(file.type ?? '')}\t${escapeHumanCell(file.path ?? file.name ?? '')}${reachColumn(file.reach)}\n`
     )
   }
   if ((result.total ?? 0) > result.items.length) {
@@ -174,7 +194,7 @@ async function connectors(client: TelerApiClient, output: Output, args: string[]
   if (result.items.length === 0) return output.write('No connections in this project.\n')
   for (const item of result.items) {
     output.write(
-      `${item.id}\t${escapeHumanCell(item.type ?? '')}\t${escapeHumanCell(item.status ?? '')}\t${escapeHumanCell(item.name)}\n`
+      `${item.id}\t${escapeHumanCell(item.type ?? '')}\t${escapeHumanCell(item.status ?? '')}\t${escapeHumanCell(item.name)}${reachColumn(item.reach)}\n`
     )
   }
   if ((result.total ?? 0) > result.items.length) {
@@ -200,20 +220,20 @@ async function associate(
         : 'Expected a connection ID (conn_…); `teler connector list` shows them'
     )
   }
+  if (verb === 'remove') {
+    const item = { path, projectId: projectId(path), kind, id }
+    await inOwnWords(removeProjectItem(client, item), REFUSALS)
+    // The client, a project inside, its folder or "every project" may still hold it.
+    const now = await readProjectItem(client, item)
+    if (output.json) return emitJson(output, { projectId: item.projectId, id, ...now })
+    return output.write(afterRemoval(item, now))
+  }
   await inOwnWords(
-    client.request(`${path}/${kind}s/${id}`, {
-      method: verb === 'add' ? 'POST' : 'DELETE',
-      ...(verb === 'add' ? { body: '{}' } : {}),
-    }),
+    client.request(`${path}/${kind}s/${id}`, { method: 'POST', body: '{}' }),
     REFUSALS
   )
-  const inProject = verb === 'add'
-  if (output.json) return emitJson(output, { projectId: projectId(path), id, inProject })
-  output.write(
-    inProject
-      ? `${id} is in project ${projectId(path)}.\n`
-      : `${id} is no longer in project ${projectId(path)}; it was not deleted.\n`
-  )
+  if (output.json) return emitJson(output, { projectId: projectId(path), id, inProject: true })
+  output.write(`${id} is in project ${projectId(path)}.\n`)
 }
 
 async function addFolder(client: TelerApiClient, output: Output, args: string[]) {

@@ -7,7 +7,7 @@ export const scheduleIdSchema = z.string().regex(new RegExp(`^sched_${idSuffix}$
 const frequencySchema = z.enum(['daily', 'weekly', 'monthly'])
 const timeUtcSchema = z.string().regex(/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/)
 /** An IANA zone name such as Europe/Madrid; Teler checks that it exists. */
-const timeZoneSchema = z
+export const timeZoneSchema = z
   .string()
   .regex(/^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)*$/)
   .max(64)

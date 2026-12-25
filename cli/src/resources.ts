@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import type { TelerApiClient } from './api'
 import { escapeHumanCell } from './human-cell'
-import { ApiError } from './errors'
 import { resolveCliOrganizationId, type Output } from './chats'
+import { runMemoryCommand } from './memory-command'
 import { resolveProjectReference } from './project-reference'
 import type { ResourceCommand, ResourceKind } from './resource-options'
 import { confirmSaved, getSkill, listSkills, skillPath, skillSchema } from './skill-project'
@@ -10,19 +10,9 @@ import { confirmSaved, getSkill, listSkills, skillPath, skillSchema } from './sk
 const typeIdSuffix = '[0-9a-hjkmnp-tv-z]{26}'
 const idSchemas = {
   skill: z.string().regex(new RegExp(`^skll_${typeIdSuffix}$`)),
-  memory: z.string().regex(new RegExp(`^umem_${typeIdSuffix}$`)),
   agent: z.string().regex(new RegExp(`^agent_${typeIdSuffix}$`)),
 } as const
 
-const memorySchema = z
-  .object({
-    id: idSchemas.memory,
-    name: z.string(),
-    label: z.string(),
-    type: z.enum(['preference', 'domain', 'feedback', 'reference']),
-    active: z.boolean(),
-  })
-  .passthrough()
 const agentSchema = z
   .object({
     id: idSchemas.agent,
@@ -31,9 +21,7 @@ const agentSchema = z
     scope: z.enum(['personal', 'organization']).optional(),
   })
   .passthrough()
-const memoryListSchema = z.object({ memories: z.array(memorySchema) })
 const agentListSchema = z.object({ agents: z.array(agentSchema) })
-const memoryResponseSchema = z.object({ memory: memorySchema })
 
 function emitValue(output: Output, value: unknown): void {
   output.write(`${JSON.stringify(value, null, output.json ? undefined : 2)}\n`)
@@ -41,22 +29,20 @@ function emitValue(output: Output, value: unknown): void {
 
 function emitList(
   output: Output,
-  kind: ResourceKind,
-  value: { id: string; label?: string; name: string; scope?: string; active?: boolean }[]
+  kind: 'skill' | 'agent',
+  value: { id: string; label?: string; name: string; scope?: string }[]
 ): void {
   if (output.json) {
-    const key = kind === 'skill' ? 'skills' : kind === 'memory' ? 'memories' : 'agents'
-    emitValue(output, { [key]: value })
+    emitValue(output, { [`${kind}s`]: value })
     return
   }
   if (value.length === 0) {
-    output.write(`No ${kind === 'memory' ? 'memories' : `${kind}s`} found.\n`)
+    output.write(`No ${kind}s found.\n`)
     return
   }
   for (const item of value) {
-    const state = item.active === undefined ? item.scope : item.active ? 'active' : 'inactive'
     const label = escapeHumanCell(item.label ?? item.name)
-    output.write(`${item.id}\t${label}${state ? `\t${state}` : ''}\n`)
+    output.write(`${item.id}\t${label}${item.scope ? `\t${item.scope}` : ''}\n`)
   }
 }
 
@@ -118,35 +104,6 @@ async function runSkill(client: TelerApiClient, output: Output, command: Resourc
   emitDeleted(output, 'skill', command.id ?? '')
 }
 
-async function runMemory(client: TelerApiClient, output: Output, command: ResourceCommand) {
-  const query = command.organizationId
-    ? `?organizationId=${encodeURIComponent(command.organizationId)}`
-    : ''
-  if (command.action === 'list' || command.action === 'get') {
-    const result = await client.json(`/api/memory${query}`, memoryListSchema)
-    if (command.action === 'list') return emitList(output, 'memory', result.memories)
-    const memory = result.memories.find((entry) => entry.id === command.id)
-    if (!memory) throw new ApiError('Memory not found', 404)
-    return emitValue(output, memory)
-  }
-  if (command.action === 'create') {
-    const created = await client.json(`/api/memory${query}`, memoryResponseSchema, {
-      method: 'POST',
-      body: body(command),
-    })
-    return emitValue(output, created.memory)
-  }
-  if (command.action === 'update') {
-    const updated = await client.json(`/api/memory/${command.id}${query}`, memoryResponseSchema, {
-      method: 'PATCH',
-      body: body(command),
-    })
-    return emitValue(output, updated.memory)
-  }
-  await client.request(`/api/memory/${command.id}${query}`, { method: 'DELETE' })
-  emitDeleted(output, 'memory', command.id ?? '')
-}
-
 async function runAgent(client: TelerApiClient, output: Output, command: ResourceCommand) {
   if (command.action === 'list') {
     const result = await listAgents(client, await organizationId(client, command))
@@ -189,6 +146,6 @@ export async function runResourceCommand(
   command: ResourceCommand
 ): Promise<void> {
   if (command.kind === 'skill') return runSkill(client, output, command)
-  if (command.kind === 'memory') return runMemory(client, output, command)
+  if (command.kind === 'memory') return runMemoryCommand(client, output, command)
   return runAgent(client, output, command)
 }

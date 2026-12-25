@@ -47,7 +47,8 @@ teler connector sync <connector-id>
   person its refusal. Changing the connection's live data resets its tables' own copy/live choices.
 - `connector access <id>` shows who may use it; `--scope org|private`, `--add`/`--remove <user-id>`
   change it. Sharing with the whole organization or making it private needs `--yes`: ask the
-  person first.
+  person first. In which projects a connection is used:
+  [Teler Files](files.md#projects-that-use-it).
 
 ## Query with SQL
 
@@ -65,36 +66,6 @@ teler data query --file query.sql --project <project-id> --row-limit 100 \
 - Where Agent Access asks before reading rows, a query is refused with
   `CAPABILITY_APPROVAL_REQUIRED`: submit it again with `--capabilities tables.rows.read`, and the
   person approves it ([changes that need approval](runs-and-code-files.md#changes-that-need-approval)).
-
-## Teler Files
-
-Teler Files is the organization's file space, under `/personal/…` and `/organization/…`.
-
-```sh
-teler files list --path /organization --json
-teler files list --path /organization --recursive --json
-teler files search "churn definition" --json
-teler files read /organization/notes/metrics.md --json
-teler files write /personal/notes/summary.md "<text>" --json
-teler files mkdir /personal/notes --json
-teler files move <from> <to> --json
-teler files copy <from> <to> --json
-teler files delete /personal/notes/summary.md --yes --json
-teler files trash --json
-teler files restore <file-id> --json
-```
-
-`files read` returns a document's text. A table File (a spreadsheet or saved table) has rows
-instead: read it with `data list --query <name>`, then `data describe` or `data query`.
-
-`files list` shows one folder level at a time, with `--limit`/`--offset`. `--recursive` returns every
-file under `--path` as one flat `{ files, count }` list (no `--limit` or `--offset`); on
-`FILES_WALK_TOO_LARGE` list a narrower `--path`.
-
-Writing, moving, copying and deleting change the person's files: do it only when asked. Their
-Agent Access policy decides what may change without asking. `delete` moves a File to the trash
-and answers `recoverableUntil`; tell the person, and that `teler files restore <file-id>` brings
-it back. The CLI never deletes permanently or deletes a folder: those stay in the Teler app.
 
 ## Bring data in
 

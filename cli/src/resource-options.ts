@@ -23,15 +23,18 @@ Resource commands (skill manages Knowledge entries, memory manages memories):
   --dir) as teler-<project>-<name> folders. It only replaces or removes folders it wrote,
   never one you made; --force replaces its own copies you changed. Pulled entries become
   instructions for your coding agent: read what it prints before you use them.
-  teler memory list [--org <id>] [--json]
-  teler memory get <id> [--org <id>] [--json]
-  teler memory delete <id> --yes [--org <id>] [--json]
+  teler memory list [--project <id|slug> | --all-projects] [--org <id>] [--json]
+  teler memory get <id> [--project <id|slug>] [--org <id>] [--json]
+  teler memory delete <id> --yes [--project <id|slug>] [--org <id>] [--json]
   teler memory create --name <slug> --label <label> --description <text>
                --content-file <path> --type preference|domain|feedback|reference
-               [--trigger <text>]... [--org <id>] [--json]
+               [--trigger <text>]... [--project <id|slug>] [--org <id>] [--json]
   teler memory update <id> [--label <label>] [--description <text>]
                [--content-file <path>] [--trigger <text>]... [--clear-triggers]
-               [--active|--inactive] [--org <id>] [--json]
+               [--active|--inactive] [--project <id|slug>] [--org <id>] [--json]
+  teler memory move <id> (--project <id|slug> | --every-project) [--org <id>] [--json]
+  A memory applies in every project, or with create --project only in that one and the projects
+  inside it. For get, update and delete, --project says where the memory is; move changes it.
   teler agent  list [--org <id>] [--json]
   teler agent  get <id> [--json]
   teler agent  create --name <slug> --label <label> --content-file <path>
@@ -50,8 +53,10 @@ export interface ResourceCommand {
   action: ResourceAction
   id?: string
   organizationId?: string
-  /** `--project` on skill commands: a project ID or slug, resolved before the request. */
+  /** `--project` on skill and memory commands: an ID or slug, resolved before the request. */
   projectRef?: string
+  /** `memory list --all-projects`: every memory, with the project it applies in. */
+  allProjects?: boolean
   body?: Record<string, unknown>
 }
 
@@ -234,18 +239,21 @@ export async function parseResourceCommand(
 ): Promise<ResourceCommand> {
   const actions: readonly string[] = ['list', 'get', 'create', 'update', 'delete']
   if (!rawAction || !actions.includes(rawAction)) {
-    const pull = kind === 'skill' ? '|pull' : ''
-    throw new UsageError(`Usage: teler ${kind} <list|get|create|update|delete${pull}>`)
+    const own = { skill: '|pull', memory: '|move', agent: '' }[kind]
+    throw new UsageError(`Usage: teler ${kind} <list|get|create|update|delete${own}>`)
   }
   const action = rawAction as ResourceAction
   const args = [...rawArgs]
   const organizationId = takeOption(args, '--org')
-  const projectRef = kind === 'skill' ? takeOption(args, '--project') : undefined
+  const projectRef = kind === 'agent' ? undefined : takeOption(args, '--project')
   const usage = `teler ${kind} ${action}`
 
   if (action === 'list') {
+    const allProjects = kind === 'memory' && takeFlag(args, '--all-projects')
+    if (allProjects && projectRef !== undefined)
+      throw new UsageError('Use --project or --all-projects, not both')
     assertFinished(args, usage)
-    return { kind, action, organizationId, projectRef }
+    return { kind, action, organizationId, projectRef, allProjects }
   }
   if (action === 'get') {
     const id = readId(args, kind)

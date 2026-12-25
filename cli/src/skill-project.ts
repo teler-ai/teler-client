@@ -54,6 +54,22 @@ function folderSlug(id: string, slug: string | undefined): string {
   return id.toLowerCase().replace('_', '-')
 }
 
+/** The one project of a list an ID or slug names; refused when several share the slug. */
+export function matchProject<T extends { id: string; slug?: string }>(
+  projects: readonly T[],
+  reference: string
+): T | undefined {
+  const key = PROJECT_ID.test(reference) ? 'id' : 'slug'
+  const matches = projects.filter((project) => project[key] === reference)
+  if (matches.length > 1)
+    throw new CommandError(
+      'PROJECT_AMBIGUOUS',
+      `More than one project has the slug ${reference}.`,
+      'Pass the project ID instead; `teler project list --json` shows it.'
+    )
+  return matches[0]
+}
+
 /**
  * A project by its ID or slug, from the projects the member can see. An ID is used as given
  * unless the slug is needed; a slug must name exactly one project.
@@ -70,16 +86,7 @@ export async function resolveProject(
   if (isId && !needSlug) return { id: reference, slug: folderSlug(reference, undefined) }
   const search = new URLSearchParams({ organizationId })
   const { projects } = await client.json(`/api/projects?${search}`, projectListResponseSchema)
-  const matches = projects.filter((project) =>
-    isId ? project.id === reference : project.slug === reference
-  )
-  if (matches.length > 1)
-    throw new CommandError(
-      'PROJECT_AMBIGUOUS',
-      `More than one project has the slug ${reference}.`,
-      'Pass the project ID instead; `teler project list --json` shows it.'
-    )
-  const [match] = matches
+  const match = matchProject(projects, reference)
   if (!match) {
     if (isId) return { id: reference, slug: folderSlug(reference, undefined) }
     throw new CommandError(

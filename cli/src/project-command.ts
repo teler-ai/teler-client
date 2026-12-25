@@ -12,11 +12,19 @@ import {
   projectListResponseSchema,
 } from './data-contract'
 import { UsageError } from './errors'
-import { escapeHumanCell } from './human-cell'
+import {
+  assertInside,
+  assertNesting,
+  type ListedProject,
+  NESTING_REFUSALS,
+  projectLine,
+  requireProject,
+} from './project-nesting'
+import { inOwnWords } from './refusal-words'
 
 type ProjectScope = 'organization' | 'personal'
 
-async function resolveOrganization(client: TelerApiClient, option: string | undefined) {
+export async function resolveOrganization(client: TelerApiClient, option: string | undefined) {
   return parseControlInput(
     dataOrganizationIdSchema,
     await resolveCliOrganizationId(client, option),
@@ -24,16 +32,16 @@ async function resolveOrganization(client: TelerApiClient, option: string | unde
   )
 }
 
-async function fetchProjects(client: TelerApiClient, organizationId: string, archived = false) {
+export async function fetchProjects(
+  client: TelerApiClient,
+  organizationId: string,
+  archived = false
+) {
   const search = new URLSearchParams({
     organizationId,
     ...(archived ? { status: 'archived' } : {}),
   })
   return await client.json(`/api/projects?${search}`, projectListResponseSchema)
-}
-
-function writeProjectLine(output: Output, project: { id: string; name: string }): void {
-  output.write(`${escapeHumanCell(project.id)}\t${escapeHumanCell(project.name)}\n`)
 }
 
 export async function listProjects(
@@ -65,20 +73,25 @@ export async function listProjects(
   if (result.projects.length === 0) {
     return output.write(archived ? 'No archived projects.\n' : 'No projects found.\n')
   }
-  for (const project of result.projects) writeProjectLine(output, project)
+  for (const project of result.projects) output.write(projectLine(project, result.projects))
 }
 
-/** The visible projects with exactly this name and scope; archived ones are not reused. */
-async function findProjects(
-  client: TelerApiClient,
-  organizationId: string,
-  name: string,
-  scope: ProjectScope
+/**
+ * The visible projects with exactly this name and scope; archived ones are not reused. With a
+ * `parentProjectId`, only those inside that project; without one, those inside no other come first.
+ */
+function findProjects(
+  projects: readonly ListedProject[],
+  wanted: { name: string; scope: ProjectScope; parentProjectId?: string }
 ) {
-  const { projects } = await fetchProjects(client, organizationId)
-  return projects.filter(
-    (project) => !project.isArchived && project.scope === scope && project.name.trim() === name
+  const matches = projects.filter(
+    (project) =>
+      !project.isArchived &&
+      project.scope === wanted.scope &&
+      project.name.trim() === wanted.name &&
+      (!wanted.parentProjectId || project.parentProjectId === wanted.parentProjectId)
   )
+  return matches.sort((a, b) => Number(!!a.parentProjectId) - Number(!!b.parentProjectId))
 }
 
 export async function createProject(
@@ -90,10 +103,11 @@ export async function createProject(
   const description = takeOption(args, '--description')
   const personal = takeFlag(args, '--personal')
   const ifMissing = takeFlag(args, '--if-missing')
+  const inside = takeOption(args, '--inside')
   assertNoFlags(args)
   if (args.length !== 1) {
     throw new UsageError(
-      'Usage: teler project create <name> [--description <text>] [--personal] [--if-missing] [--org <id>]'
+      'Usage: teler project create <name> [--inside <id|slug>] [--description <text>] [--personal] [--if-missing] [--org <id>]'
     )
   }
   const input = parseControlInput(
@@ -104,19 +118,35 @@ export async function createProject(
       description,
       scope: personal ? 'personal' : 'organization',
       ifMissing,
+      inside,
     },
-    'project create options'
+    'project create options',
+    { flags: { inside: '--inside' } }
   )
   const organizationId = await resolveOrganization(client, input.organizationId)
+  const list =
+    input.ifMissing || input.inside ? await fetchProjects(client, organizationId) : undefined
+  const projects = list?.projects ?? []
+  let holder: ListedProject | undefined
+  if (input.inside) {
+    assertNesting(list?.nesting)
+    holder = requireProject(projects, input.inside)
+    if (personal && holder.scope !== 'personal')
+      throw new UsageError(
+        'The project it goes inside is shared with the organization, so this one is too: leave out --personal'
+      )
+  }
+  // The two always have the same visibility.
+  const scope = holder?.scope ?? input.scope
   if (input.ifMissing) {
-    const matches = await findProjects(client, organizationId, input.name, input.scope)
+    const matches = findProjects(projects, { name: input.name, scope, parentProjectId: holder?.id })
     const existing = matches[0]
     if (existing) {
       if (output.json) {
         emitJson(output, { project: existing, created: false })
         return
       }
-      writeProjectLine(output, existing)
+      output.write(projectLine(existing, projects))
       if (matches.length > 1) {
         output.write(`${matches.length} projects have this name; showing the first.\n`)
       }
@@ -126,17 +156,22 @@ export async function createProject(
   const body = {
     organizationId,
     name: input.name,
-    scope: input.scope,
+    scope,
     ...(input.description ? { description: input.description } : {}),
+    ...(holder ? { parentProjectId: holder.id } : {}),
   }
-  const result = await client.json('/api/projects', projectCreateResponseSchema, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  })
+  const result = await inOwnWords(
+    client.json('/api/projects', projectCreateResponseSchema, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+    holder ? NESTING_REFUSALS : {}
+  )
+  if (holder) assertInside(result.project, holder)
 
   if (output.json) {
     emitJson(output, input.ifMissing ? { ...result, created: true } : result)
     return
   }
-  writeProjectLine(output, result.project)
+  output.write(projectLine(result.project, projects))
 }

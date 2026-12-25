@@ -36,6 +36,7 @@ import { runAgentOwnerCommand } from './agent-owner-command'
 import { runAsksCommand } from './asks-command'
 import { runAccessRequestsCommand } from './access-requests-command'
 import { runMembersCommand } from './members-command'
+import { runMemoryMoveCommand } from './memory-command'
 import { runConnectorCommand } from './connector-command'
 import { runUpkeepCommand } from './upkeep-command'
 import type { ReadStdin } from './connector-secret'
@@ -214,6 +215,7 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
     }
     if (await runReadResourceCommand(group, action, args, client, output)) return 0
     if (await runSkillPullCommand(group, action, args, client, output)) return 0
+    if (await runMemoryMoveCommand(group, action, args, client, output)) return 0
     if (group === 'skill' || group === 'memory' || group === 'agent') {
       const command = await parseResourceCommand(group as ResourceKind, action, args)
       await runResourceCommand(client, output, command)
@@ -280,6 +282,8 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
       const organizationId = takeOption(args, '--org')
       const title = takeOption(args, '--title')
       const projectId = takeOption(args, '--project')
+      const onlyMine = takeFlag(args, '--private')
+      const shared = takeFlag(args, '--shared')
       const modelSetRaw = takeOption(args, '--model-set')
       // Teler no longer has a separate deep mode; the flag is accepted for one release.
       if (takeFlag(args, '--deep'))
@@ -293,6 +297,9 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
       if (title && !newChat) throw new UsageError('--title is only valid with --new')
       if (projectId !== undefined && !newChat)
         throw new UsageError('--project is only valid with --new')
+      if ((onlyMine || shared) && !newChat)
+        throw new UsageError('--private and --shared are only valid with --new')
+      if (onlyMine && shared) throw new UsageError('Use --private or --shared, not both')
       if (args.length !== 1 || !args[0]) throw new UsageError('teler send requires one message')
       if (modelSetRaw !== undefined && modelSetRaw !== 'lite' && modelSetRaw !== 'pro') {
         throw new UsageError('--model-set must be lite or pro')
@@ -304,6 +311,7 @@ export async function main(argv: readonly string[], deps: MainDeps = {}): Promis
           organizationId,
           title,
           projectId,
+          scope: onlyMine ? 'personal' : shared ? 'organization' : undefined,
           modelSet: modelSetRaw,
           wait,
           message: args[0],

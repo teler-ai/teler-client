@@ -234,9 +234,7 @@ describe('skill commands with --project', () => {
     }
   })
 
-  it('keeps --project off memories and leaves requests without it unchanged', async () => {
-    const memory = await run(['memory', 'list', '--project', PROJECT], () => ({}))
-    expect(memory.code).toBe(2)
+  it('leaves requests without --project unchanged', async () => {
     const plain = await run(['skill', 'get', SKILL], () => skill(undefined))
     expect(plain.code).toBe(0)
     expect(plain.requests[0]).toMatchObject({ path: `/api/skills/${SKILL}`, query: {} })
