@@ -15,7 +15,7 @@ for typed commands, its input schema.
 | Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                                                            | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash`                                                                                                                               | [Teler Files](#teler-files)                                                                                |
 | Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                                                                  | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
-| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|search\|stop\|rename\|move\|share\|…`                                                                                                 | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
+| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|search\|inbox\|snooze\|close\|stop\|rename\|move\|share\|…`                                                                           | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
 | What runs and waits for you      | `status`, `watch`, `notifications [read\|read-all]`, `agent runs`, `access-requests [show\|give\|decline]`                                                                                                 | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
 | Dashboards                       | `dashboard list\|get\|create\|duplicate\|add-widget\|update-widget\|live-updates\|remove-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                              | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
 | Posts                            | `post list\|get\|create\|generate\|update\|delete\|move\|visibility`, comments, reactions, `post export`                                                                                                   | [Posts and sharing](#posts-and-sharing)                                                                    |
@@ -243,6 +243,33 @@ and ends between two reads is still reported; nothing is reported twice. `send -
 A turn that stopped to ask for your approval shows the state `awaiting_approval` instead of
 `completed` (`awaitingApproval: true` in JSON) until you answer it or the approval expires.
 A server without this read answers 404: update it first.
+
+### Your chat inbox
+
+```sh
+teler chat inbox --org <org-id>                         # your open, snoozed and closed chats, and those shared with you
+teler chat inbox --section closed --offset 25           # one section; closed and shared chats come in pages
+teler chat snooze <chat-id> --for 3h                    # or 30m, 2d; it comes back by itself
+teler chat snooze <chat-id> --until 2026-01-05T09:00+01:00
+teler chat wake <chat-id>                               # end the snooze now
+teler chat close <chat-id>                              # done with it for now; nothing is deleted
+teler chat reopen <chat-id>
+```
+
+These are the app's Snooze, Wake now, Close and Reopen, for your own chats. `inbox` says which open
+chats ask you something or wait for your approval, and takes `--project <id|slug>`, which also lists
+the chats of the projects inside it. With `--json` a section is `{ chats, total, hasMore }`; without
+`--section` the answer holds all four, the closed one as `settled`. A snooze ends at most 366 days
+ahead, and a chat that is still running cannot be snoozed or closed.
+
+A new message wakes a snoozed chat and reopens a closed one, and so do `chat rename`, `chat archive`
+and `chat unarchive`: rename first, then close. A chat that is quiet for a week closes by itself.
+Each command prints the state Teler answers: `chat wake` on a closed chat reopens it. With `--json`
+that is `{ chatId, inbox: { needsYou, snoozedUntil, settledAt } }`.
+
+`teler status` and `teler watch` do not look at the inbox: after `chat close`, `status` may still list
+an unseen answer until `teler chat seen <chat-id>`. All of this needs a server that offers the chat
+inbox to the CLI; on an older one the commands fail with `CLI_NOT_ALLOWED`.
 
 ### Access requests
 

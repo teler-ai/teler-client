@@ -19,6 +19,31 @@ export const HOUSEKEEPING_COMMANDS: readonly CliCommand[] = [
     'Bring an archived chat of yours back into chat lists.'
   ),
   command(
+    'chat.inbox',
+    'chat inbox [--section open|snoozed|closed|shared] [--offset <count>] [--project <id|slug>] [--org <id>] [--json]',
+    'List the chats of an organization by inbox section, as the app does: your open, snoozed and closed ones, and those shared with you, saying which open ones ask you something or wait for your approval. A chat that is quiet for a week closes by itself; archived chats are left out. --project narrows it to a project and the projects inside it. --offset pages --section closed and --section shared. In JSON a section is { chats, total, hasMore }, and without --section the closed one is called settled.'
+  ),
+  command(
+    'chat.snooze',
+    'chat snooze <chat-id-or-url> (--until <time> | --for <duration>) [--json]',
+    'Put one of your own chats away until a time, at most 366 days ahead. --until takes an ISO time with its offset (2026-01-05T09:00+01:00) and --for minutes, hours or days (30m, 3h, 2d). A new message wakes the chat earlier.'
+  ),
+  command(
+    'chat.wake',
+    'chat wake <chat-id-or-url> [--json]',
+    'End the snooze of one of your own chats now, as Wake now does in the app. On a closed chat it reopens it.'
+  ),
+  command(
+    'chat.close',
+    'chat close <chat-id-or-url> [--json]',
+    'Take one of your own chats out of your open ones, as Close does in the app: nothing is deleted, and a new message or chat reopen brings it back. teler status may still list its unseen answer until chat seen.'
+  ),
+  command(
+    'chat.reopen',
+    'chat reopen <chat-id-or-url> [--json]',
+    'Bring one of your own closed chats back to your open ones, also one that closed by itself after a quiet week.'
+  ),
+  command(
     'chat.move',
     'chat move <chat-id-or-url> --project <id|slug> [--org <id>] [--json]',
     'Move one of your own chats to another project of its organization. A slug is looked up in --org, or in your active organization.'

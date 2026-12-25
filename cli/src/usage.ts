@@ -99,6 +99,10 @@ Usage:
   teler chat show <chat-id-or-url> [--json]
   teler chat artifacts <chat-id-or-url> [--json]
   teler chat archive|unarchive <chat-id-or-url> [--json]
+  teler chat inbox [--section open|snoozed|closed|shared] [--offset <count>] [--project <id|slug>] [--org <id>] [--json]
+  teler chat snooze <chat-id-or-url> (--until <time> | --for <duration>) [--json]
+  teler chat wake|close|reopen <chat-id-or-url> [--json]
+  chat snooze puts a chat away until a time, chat close until a new message; neither deletes anything.
   teler chat stop <chat-id-or-url> [<task-id>] [--json]
   teler chat rename <chat-id-or-url> <title> [--json]
   teler chat move <chat-id-or-url> --project <id|slug> [--org <id>] [--json]
