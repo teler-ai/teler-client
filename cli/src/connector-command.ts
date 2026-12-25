@@ -10,7 +10,7 @@ import {
   testConnection,
   CONNECTOR_CREATE_USAGE,
 } from './connector-create'
-import { explainDirectRefusal, readsDirectly } from './connector-data-mode'
+import { explainDirectRefusal, explainNothingToSync, readsDirectly } from './connector-data-mode'
 import {
   checkFrequency,
   explainSettingRefusal,
@@ -19,8 +19,18 @@ import {
   slowSyncWarning,
   takeLiveData,
 } from './connector-live-data'
+import { changeReading } from './connector-reading-command'
 import type { ReadStdin } from './connector-secret'
 import { changeSelection, discoveredSchema } from './connector-selection'
+import {
+  clearedLine,
+  clearedReadings,
+  connectionSchema,
+  inReadingWords,
+  keepsLiveTable,
+  readsLive,
+  tableSchema,
+} from './connector-table-reading'
 import { parseControlInput } from './control-args'
 import { ApiError, CommandError, UsageError } from './errors'
 import { escapeHumanCell } from './human-cell'
@@ -31,27 +41,15 @@ const USAGE = `Usage: teler connector list [--org <id>] [--project <id|slug>] [-
        teler connector show|test|discover|redetect|tables <connector-id> [--json]
        teler connector create --type <type> --name <name> ... (see \`teler connector create\`)
        teler connector schemas <connector-id> [--set <schema,...>] [--json]
-       teler connector select <connector-id> <table>... [--json]
+       teler connector select <connector-id> <table>... [--reading copy|live|direct] [--json]
        teler connector deselect <connector-id> <table>... --yes [--json]
+       teler connector reading <connector-id> <table> <copy|live|direct> [--yes] [--json]
        teler connector sync <connector-id> [--table <name>] [--json]
        teler connector update <connector-id> [--name <name>] [--frequency ${FREQUENCIES.join('|')}] [--live-data | --no-live-data] [--pause | --resume] [--json]
        teler connector access <connector-id> [...] (see \`teler connector access\`)
        teler ${CONNECTOR_PROJECTS_USAGE}`
 
 const connectorIdSchema = z.string().regex(/^conn_[0-9a-hjkmnp-tv-z]{26}$/)
-const tableSchema = z
-  .object({
-    id: z.string(),
-    streamName: z.string(),
-    rowCount: z.number().nullable().optional(),
-    lastSyncAt: z.string().nullable().optional(),
-    syncMode: z.string().optional(),
-    sourceRef: z.string().nullable().optional(),
-    /** Read from the source itself: there is no copy, row count or sync time. */
-    direct: z.boolean().optional(),
-    readable: z.boolean().optional(),
-  })
-  .passthrough()
 
 function json(method: string, body?: unknown): RequestInit {
   return {
@@ -90,13 +88,18 @@ function connectorLine(connector: z.infer<typeof connectorSchema>): string {
   return `${connector.id}\t${escapeHumanCell(connector.type)}\t${escapeHumanCell(connector.status)}\t${state}${liveDataNote(connector)}\t${shared}\t${escapeHumanCell(connector.name)}\n`
 }
 
-function tableLine(table: z.infer<typeof tableSchema>): string {
+/** One table's line. Without its `connection`, the table's `reading` says how it is read now. */
+function tableLine(
+  table: z.infer<typeof tableSchema>,
+  connection?: z.infer<typeof connectorSchema>
+): string {
   if (table.direct) {
     const leftOut = table.readable === false ? ', every column left out' : ''
     return `${escapeHumanCell(table.streamName)}\tread directly${leftOut}\n`
   }
   const rows = table.rowCount === null || table.rowCount === undefined ? '-' : table.rowCount
-  return `${escapeHumanCell(table.streamName)}\t${rows} rows\t${table.lastSyncAt ? `synced ${table.lastSyncAt}` : 'not synced yet'}${table.sourceRef ? `\t${escapeHumanCell(table.sourceRef)}` : ''}\n`
+  const live = readsLive(table, connection) ? ', live data' : ''
+  return `${escapeHumanCell(table.streamName)}\t${rows} rows\t${table.lastSyncAt ? `synced ${table.lastSyncAt}` : 'not synced yet'}${live}${table.sourceRef ? `\t${escapeHumanCell(table.sourceRef)}` : ''}\n`
 }
 
 async function list(client: TelerApiClient, output: Output, args: string[]) {
@@ -124,15 +127,12 @@ async function list(client: TelerApiClient, output: Output, args: string[]) {
 }
 
 async function show(client: TelerApiClient, output: Output, base: string) {
-  const connector = await client.json(
-    base,
-    connectorSchema.extend({ tables: z.array(tableSchema).optional() })
-  )
+  const connector = await client.json(base, connectionSchema)
   if (output.json) return emitJson(output, connector)
   output.write(connectorLine(connector))
   if (connector.lastSyncError)
     output.write(`Last sync failed: ${escapeHumanCell(connector.lastSyncError)}\n`)
-  for (const table of connector.tables ?? []) output.write(tableLine(table))
+  for (const table of connector.tables ?? []) output.write(tableLine(table, connector))
 }
 
 async function schemas(client: TelerApiClient, output: Output, base: string, args: string[]) {
@@ -199,6 +199,11 @@ async function update(client: TelerApiClient, output: Output, base: string, args
     ...(pause || resume ? { syncPaused: pause } : {}),
   }
   if (Object.keys(patch).length === 0) throw new UsageError(USAGE)
+  // A rename leaves the pace alone, so it says nothing about it.
+  const paced = Boolean(liveData || frequency || pause || resume) && !output.json
+  // Its answer says nothing about the tables, and a new live data setting replaces their own.
+  const before =
+    paced || liveData !== undefined ? await client.json(base, connectionSchema) : undefined
   const saved = await client
     .json(base, connectorSchema, json('PATCH', patch))
     .catch(explainSettingRefusal)
@@ -211,10 +216,15 @@ async function update(client: TelerApiClient, output: Output, base: string, args
       `This Teler server does not offer live data yet.${others}`
     )
   }
-  if (output.json) return emitJson(output, saved)
-  output.write(connectorLine(saved))
-  // A rename leaves the pace alone, so it says nothing about it.
-  if (liveData || frequency || pause || resume) output.write(slowSyncWarning(saved))
+  const cleared = clearedReadings(before, saved)
+  if (output.json) {
+    return emitJson(output, cleared.length > 0 ? { ...saved, clearedReadings: cleared } : saved)
+  }
+  output.write(connectorLine(saved) + clearedLine(cleared))
+  if (paced) {
+    const live = saved.liveReads || keepsLiveTable(before, saved)
+    output.write(slowSyncWarning({ ...saved, liveReads: live }))
+  }
 }
 
 /**
@@ -254,6 +264,7 @@ export async function runConnectorCommand(
     'schemas',
     'select',
     'deselect',
+    'reading',
     'sync',
     'update',
     'access',
@@ -280,8 +291,12 @@ export async function runConnectorCommand(
   if (action === 'select' || action === 'deselect') {
     await unlessSyncing(
       connectorId,
-      changeSelection(client, output, connectorId, args, action === 'deselect')
+      inReadingWords(changeSelection(client, output, connectorId, args, action === 'deselect'))
     )
+    return true
+  }
+  if (action === 'reading') {
+    await unlessSyncing(connectorId, changeReading(client, output, connectorId, args))
     return true
   }
   if (action === 'sync') {
@@ -290,11 +305,13 @@ export async function runConnectorCommand(
     if (args.length > 0) throw new UsageError(USAGE)
     const started = await unlessSyncing(
       connectorId,
-      client.json(
-        table ? `${base}/streams/${encodeURIComponent(table)}/sync` : `${base}/sync`,
-        z.object({ jobId: z.string() }).passthrough(),
-        json('POST')
-      )
+      client
+        .json(
+          table ? `${base}/streams/${encodeURIComponent(table)}/sync` : `${base}/sync`,
+          z.object({ jobId: z.string() }).passthrough(),
+          json('POST')
+        )
+        .catch((error: unknown) => explainNothingToSync(error, table))
     )
     if (output.json) emitJson(output, started)
     else

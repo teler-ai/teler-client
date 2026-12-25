@@ -17,6 +17,14 @@ export class CommandError extends Error {
   }
 }
 
+/** What a refusal says beside its code, in a fixed shape: a command words it, nothing prints it. */
+export interface RefusalDetails {
+  /** Why a source could not be read, as a plain lowercase name. */
+  errorCode?: string
+  /** How many Agents start when a table updates. */
+  agents?: number
+}
+
 export class ApiError extends Error {
   readonly exitCode = 1
 
@@ -38,7 +46,8 @@ export class ApiError extends Error {
     /** The source tables a refusal names, as Teler sent them: escape them to print them. */
     readonly tables?: readonly string[],
     /** What to fix in the page or style that was refused. */
-    readonly issues?: readonly RefusalIssue[]
+    readonly issues?: readonly RefusalIssue[],
+    readonly details?: RefusalDetails
   ) {
     super(message)
   }

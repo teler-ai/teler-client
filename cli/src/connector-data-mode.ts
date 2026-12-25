@@ -55,13 +55,6 @@ export function assertCreatedDirect(created: Connection): void {
 const DIRECT_REFUSALS: Readonly<
   Record<string, readonly [message: string | ((tables: string) => string), hint?: string]>
 > = {
-  DIRECT_NOT_ALLOWED: [
-    'Only a PostgreSQL connection can be read directly, and not together with live data.',
-  ],
-  DATA_MODE_FIXED: [
-    'How Teler reads a database is chosen when it is connected and cannot change.',
-    'To read it the other way, create another connection.',
-  ],
   CONNECTOR_READS_DIRECTLY: [
     'Teler reads this connection directly, so it has nothing to sync or schedule.',
   ],
@@ -73,6 +66,19 @@ const DIRECT_REFUSALS: Readonly<
     (tables) => `Reading the first rows of ${tables} took too long. Nothing was changed.`,
     'Try again with fewer tables at a time, or leave it out.',
   ],
+}
+
+/** A sync that found nothing to copy: `table` when it was for one, else every one is direct. */
+export function explainNothingToSync(error: unknown, table?: string): never {
+  if (error instanceof ApiError && error.code === 'CONNECTOR_READS_DIRECTLY') {
+    throw new CommandError(
+      error.code,
+      table === undefined
+        ? 'Every table of this connection is read directly, so there is nothing to sync.'
+        : `Teler reads ${escapeHumanCell(table)} directly, so it has nothing to sync.`
+    )
+  }
+  throw error
 }
 
 /** A refusal about reading directly, explained; any other error is rethrown. */

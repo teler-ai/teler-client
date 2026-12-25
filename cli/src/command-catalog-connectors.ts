@@ -16,7 +16,7 @@ export const CONNECTOR_COMMANDS: readonly CliCommand[] = [
   command(
     'connector.create',
     'connector create --type <postgres|mysql|sql_server|holded> --name <name> [--host <host> --database <name> --username <user> --password-file <path|-> [--port <n>] [--no-ssl] [--ssl-insecure] | --connection-string-file <path|-> | --api-key-file <path|->] [--data-mode copy|direct] [--frequency manual|every_10_minutes|hourly|daily|weekly] [--live-data] [--share-with-org] [--project <id|slug>] [--org <id>] [--check-only] [--json]',
-    'Create a database or Holded connection. The secret is read from a file only you can read, or from standard input with -, never from the command line. It starts as only yours; --check-only tests the credentials and saves nothing. Databases can sync every 10 minutes. --live-data (PostgreSQL) makes questions, dashboards and schedules also read the rows the source added since the last sync, with a small read-only query each time. --data-mode direct (PostgreSQL) keeps no synced copy: they run on the database itself, so it takes no --frequency or --live-data, needs no sync, and cannot change later. Sources that sign in with a provider are set up in the Teler app.'
+    'Create a database or Holded connection. The secret is read from a file only you can read, or from standard input with -, never from the command line. It starts as only yours; --check-only tests the credentials and saves nothing. Databases can sync every 10 minutes. --live-data (PostgreSQL) makes questions, dashboards and schedules also read the rows the source added since the last sync, with a small read-only query each time. --data-mode direct (PostgreSQL) keeps no synced copy: they run on the database itself, so it takes no --frequency or --live-data, needs no sync, and cannot change later; `connector reading` chooses it for one table of a synced connection. Sources that sign in with a provider are set up in the Teler app.'
   ),
   command(
     'connector.test',
@@ -35,13 +35,18 @@ export const CONNECTOR_COMMANDS: readonly CliCommand[] = [
   ),
   command(
     'connector.select',
-    'connector select <connector-id> <table>... [--json]',
-    'Add tables to the ones a connection syncs, by the names `connector discover` gives, with the sync mode Teler detects. Tables already chosen keep their settings. On a connection that is read directly, Teler checks a sample of each new table for personal data and leaves those columns out.'
+    'connector select <connector-id> <table>... [--reading copy|live|direct] [--json]',
+    'Add tables to the ones a connection syncs, by the names `connector discover` gives, with the sync mode Teler detects. Tables already chosen keep their settings. --reading (PostgreSQL) says how Teler reads the added ones: from a synced copy, from the copy with live data (only a table that syncs its new rows), or directly; without it they follow the connection. Teler checks a sample of each new table that is read directly for personal data and leaves those columns out.'
   ),
   command(
     'connector.deselect',
     'connector deselect <connector-id> <table>... --yes [--json]',
     'Take tables out of a connection. Teler deletes the rows it synced for them (or, read directly, forgets their column choices), so this needs --yes.'
+  ),
+  command(
+    'connector.reading',
+    'connector reading <connector-id> <table> <copy|live|direct> [--yes] [--json]',
+    "Change how Teler reads one table of a synced PostgreSQL connection: from its synced copy, from the copy with live data, or directly, with no copy. Moving to direct deletes the copy, and code Files that use the table can no longer run; moving back copies it again, and nobody can ask about it until that first sync ends. Both need --yes. The answer's stream.reading is how it is read now."
   ),
   command(
     'connector.redetect',
@@ -51,17 +56,17 @@ export const CONNECTOR_COMMANDS: readonly CliCommand[] = [
   command(
     'connector.tables',
     'connector tables <connector-id> [--json]',
-    "List a connection's chosen tables with their row counts and last sync, or `read directly`."
+    "List a connection's chosen tables with their row counts, last sync and live data, or `read directly`. With --json, reading is how each is read now; in `connector show` it is the table's own choice, null when it follows the connection."
   ),
   command(
     'connector.sync',
     'connector sync <connector-id> [--table <name>] [--json]',
-    'Start a sync of a connection now, or of one of its tables. A connection that is read directly has nothing to sync.'
+    'Start a sync of a connection now, or of one of its tables. What is read directly has nothing to sync.'
   ),
   command(
     'connector.update',
     'connector update <connector-id> [--name <name>] [--frequency manual|every_10_minutes|hourly|daily|weekly] [--live-data | --no-live-data] [--pause | --resume] [--json]',
-    'Rename a connection, change how often it syncs, turn live data on or off (PostgreSQL), or pause and resume its syncs.'
+    'Rename a connection, change how often it syncs, turn live data on or off (PostgreSQL), or pause and resume its syncs. A new live data setting is for all its synced tables: the ones with their own choice lose it and are named (clearedReadings with --json).'
   ),
   command(
     'connector.access',
