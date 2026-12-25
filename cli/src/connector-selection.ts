@@ -140,8 +140,11 @@ async function assertReadAsAsked(
   reading: Reading
 ): Promise<void> {
   const unavailable = 'This Teler server cannot choose how one table is read yet, so it ignored'
-  const connection = await client.json(`/api/connector/${connectorId}`, connectorSchema)
-  if (readsDirectly(connection)) {
+  // The tables are saved by now: a failure to look at the connection must not hide that.
+  const connection = await client
+    .json(`/api/connector/${connectorId}`, connectorSchema)
+    .catch(() => undefined)
+  if (connection && readsDirectly(connection)) {
     if (reading === 'direct') return
     throw new CommandError(
       READING_UNAVAILABLE,
@@ -150,7 +153,7 @@ async function assertReadAsAsked(
   }
   throw new CommandError(
     READING_UNAVAILABLE,
-    `${unavailable} --reading and saved the tables to be copied. This command copied nothing.`,
+    `${unavailable} --reading and saved the tables to be copied${connection ? '' : ', unless their whole connection is read directly'}. This command copied nothing.`,
     `A scheduled sync could copy them: \`teler connector update ${connectorId} --pause\` stops that.`
   )
 }

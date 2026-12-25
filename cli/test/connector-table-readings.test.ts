@@ -165,12 +165,8 @@ describe('teler connector select --reading', () => {
   })
 
   it('trusts an older server only where the whole connection is read directly', async () => {
-    const older = () =>
-      teler({
-        tables: [],
-        shown: { ...connection, dataMode: 'direct' },
-        saved: { success: true, selectedStreams: 1 },
-      }).fetch
+    const older = (shown: object = { ...connection, dataMode: 'direct' }) =>
+      teler({ tables: [], shown, saved: { success: true, selectedStreams: 1 } }).fetch
     const asked = await cli(select('public.visits', '--reading', 'direct'), older())
     expect([asked.exitCode, asked.stdout]).toEqual([0, '1 table(s) selected.\n'])
 
@@ -183,6 +179,15 @@ describe('teler connector select --reading', () => {
     expect(error.message).toContain('are read directly, as their whole connection is.')
     // Such a connection has no syncs to pause.
     expect(error.hint).toBeUndefined()
+
+    // The tables are saved: not being able to look at the connection must not hide that.
+    const failing = older(refusal(502, 'BAD_GATEWAY'))
+    const unknown = await cli(select('public.visits', '--reading', 'direct'), failing)
+    expect([unknown.exitCode, unknown.stdout]).toEqual([1, ''])
+    expect(unknown.stderr).toContain(
+      'to be copied, unless their whole connection is read directly.'
+    )
+    expect(unknown.stderr).toContain('--pause')
   })
 })
 
