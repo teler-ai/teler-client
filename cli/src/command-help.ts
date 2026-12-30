@@ -1,0 +1,45 @@
+import { CLI_COMMANDS } from './command-catalog'
+import type { CliCommand } from './command-entry'
+import { UsageError } from './errors'
+
+const asksHelp = (argument: string) => argument === '--help' || argument === '-h'
+
+/**
+ * The words a request for help names (`teler help post create`, `teler post create <x> --help`),
+ * empty for all of it; undefined when the arguments ask for none.
+ */
+export function helpWords(args: readonly string[]): string[] | undefined {
+  const isHelp = args[0] === 'help'
+  if (args.length > 0 && !isHelp && !args.some(asksHelp)) return undefined
+  const named = (isHelp ? args.slice(1) : [...args]).filter((argument) => !asksHelp(argument))
+  const end = named.findIndex((argument) => argument.startsWith('-'))
+  return end < 0 ? named : named.slice(0, end)
+}
+
+/** The command those words start with, or every command of the group they name. */
+function commandsNamed(words: readonly string[]): readonly CliCommand[] {
+  for (let count = words.length; count > 0; count--) {
+    const name = words.slice(0, count).join('.')
+    const found = CLI_COMMANDS.filter(
+      (entry) => entry.name === name || entry.name.startsWith(`${name}.`)
+    )
+    if (found.length > 0) return found
+  }
+  throw new UsageError('Unknown command. Run `teler --help`.')
+}
+
+/** Help for a part of the CLI, from the same list as `teler schema`. */
+export function commandHelp(words: readonly string[], json: boolean): string {
+  const commands = commandsNamed(words)
+  if (json) {
+    const listed = commands.map(({ name, description, usage }) => ({ name, description, usage }))
+    return `${JSON.stringify({ commands: listed })}\n`
+  }
+  return commands
+    .map(
+      ({ name, usage, description, fileSchema }) =>
+        `${usage}\n  ${description}\n` +
+        (fileSchema ? `  \`teler schema ${name}\` shows the JSON of its file.\n` : '')
+    )
+    .join('')
+}

@@ -1,6 +1,13 @@
 import { command, type CliCommand } from './command-entry'
 import { POST_COMMANDS } from './command-catalog-posts'
 import {
+  POST_PAGE_RULES,
+  postCreateFileJsonSchema,
+  postMoveFileJsonSchema,
+  postUpdateFileJsonSchema,
+  postVisibilityFileJsonSchema,
+} from './post-file-schema'
+import {
   createDashboardInputJsonSchema,
   updateDashboardRefreshInputJsonSchema,
 } from './dashboard-contract'
@@ -22,7 +29,8 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
       ? command(
           'post.update',
           'post update <id> --file <json-file> [--org <id>] [--json]',
-          'Change a post from a JSON file.'
+          'Change a post from a JSON file.',
+          { fileSchema: postUpdateFileJsonSchema, pageRules: POST_PAGE_RULES }
         )
       : command(
           'dashboard.update',
@@ -41,18 +49,21 @@ export const RESOURCE_COMMANDS: readonly CliCommand[] = [
     command(
       `${kind}.move`,
       `${kind} move <id> --file <json-file> [--org <id>] [--json]`,
-      `Move a ${kind} to another project, named in a JSON file.`
+      `Move a ${kind} to another project, named in a JSON file.`,
+      kind === 'post' ? { fileSchema: postMoveFileJsonSchema } : {}
     ),
     command(
       `${kind}.visibility`,
       `${kind} visibility <id> --file <json-file> [--org <id>] [--json]`,
-      `Change who can see a ${kind}.`
+      `Change who can see a ${kind}.`,
+      kind === 'post' ? { fileSchema: postVisibilityFileJsonSchema } : {}
     ),
   ]),
   command(
     'post.create',
-    'post create --file <json-file> [--org <id>] [--json]',
-    'Create a post from a JSON file.'
+    'post create --file <json-file> [--project <id|slug>] [--org <id>] [--json]',
+    'Create a post from a JSON file. A post belongs to a chat: name it as chatId in the file, or name a project with --project and the CLI makes a private chat for the post, named after it.',
+    { fileSchema: postCreateFileJsonSchema, pageRules: POST_PAGE_RULES }
   ),
   command(
     'post.generate',

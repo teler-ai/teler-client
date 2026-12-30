@@ -41,6 +41,11 @@ const DATA_PAGE = {
 export const CLI_COMMANDS: readonly CliCommand[] = [
   command('version', '--version [--json]', 'Print the CLI version.'),
   command(
+    'help',
+    'help [command] [--json]',
+    'Show the usage of every command, or of one group or command: teler help post, or teler post create --help.'
+  ),
+  command(
     'update',
     'update [--check] [--json]',
     'Check for, or download, verify and install, the newest stable CLI release.'
@@ -185,6 +190,11 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
     'chat list [--limit <count>] [--json]',
     'List your most recent chats (20 by default, at most 100).'
   ),
+  command(
+    'chat.create',
+    'chat create --project <id|slug> --title <text> [--org <id>] [--json]',
+    'Make an empty chat that only you can read, for charts and posts you write yourself. It sends no message and costs no credits.'
+  ),
   command('chat.show', 'chat show <chat-id-or-url> [--json]', 'Show one chat and its messages.'),
   command(
     'chat.artifacts',
@@ -199,12 +209,12 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   command(
     'chat.archive',
     'chat archive <chat-id-or-url> [--json]',
-    'Archive one of your own chats: it leaves chat lists and keeps its messages; chat show still opens it.'
+    'Archive one of your own chats: it leaves chat lists and keeps its messages, posts and charts; chat show still opens it.'
   ),
   command(
     'chat.delete',
     'chat delete <chat-id-or-url> --yes [--json]',
-    'Permanently delete one of your own chats and its messages; this cannot be undone (chat archive keeps it).'
+    'Permanently delete one of your own chats with its messages, its posts and its charts on dashboards; this cannot be undone (chat archive keeps them all).'
   ),
   command(
     'send',

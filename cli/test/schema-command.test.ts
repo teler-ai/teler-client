@@ -134,7 +134,7 @@ describe('CLI schema command', () => {
       command: {
         name: 'chat.delete',
         description:
-          'Permanently delete one of your own chats and its messages; this cannot be undone (chat archive keeps it).',
+          'Permanently delete one of your own chats with its messages, its posts and its charts on dashboards; this cannot be undone (chat archive keeps them all).',
         usage: 'teler chat delete <chat-id-or-url> --yes [--json]',
       },
     })
@@ -163,5 +163,36 @@ describe('CLI schema command', () => {
       'Usage: teler schema [command] [--json]'
     )
     expect(await runSchemaCommand('data', 'list', [], output().target)).toBe(false)
+  })
+
+  it('gives the JSON of a post file, and the rules of its page', async () => {
+    const schemaOf = async (name: string) => {
+      const sink = output()
+      await runSchemaCommand('schema', name, [], sink.target)
+      return JSON.parse(sink.text()) as {
+        fileSchema: { properties: Record<string, unknown>; required?: string[] }
+        pageRules?: string[]
+      }
+    }
+    const create = await schemaOf('post.create')
+    expect(Object.keys(create.fileSchema.properties)).toEqual(
+      expect.arrayContaining(['chatId', 'title', 'page', 'content', 'artifactIds', 'visibility'])
+    )
+    const update = await schemaOf('post.update')
+    expect(update.fileSchema.properties).toHaveProperty('expectedRevision')
+    for (const { pageRules } of [create, update, await schemaOf('post.check')]) {
+      expect(pageRules?.join(' ')).toContain('data-artifact')
+      expect(pageRules?.join(' ')).toContain('var(--primary)')
+    }
+    const move = await schemaOf('post.move')
+    expect(move.fileSchema.required).toEqual(['projectId'])
+    expect(move.pageRules).toBeUndefined()
+    expect(Object.keys((await schemaOf('post.visibility')).fileSchema.properties)).toContain(
+      'visibility'
+    )
+    const text = output(false)
+    await runSchemaCommand('schema', 'post.create', [], text.target)
+    expect(text.text()).toContain('JSON of --file:\n{')
+    expect(text.text()).toContain('Rules of a page:\n- ')
   })
 })

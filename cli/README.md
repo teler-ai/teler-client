@@ -9,16 +9,16 @@ for typed commands, its input schema.
 
 | Area                             | Commands                                                                                                                                                                                                   | Section                                                                                                    |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Sign-in, updates, discovery      | `auth login\|status\|logout`, `org list`, `members`, `update`, `--version`, `schema`                                                                                                                       | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
+| Sign-in, updates, discovery      | `auth login\|status\|logout`, `org list`, `members`, `update`, `--version`, `help`, `schema`                                                                                                               | [Sign-in and organizations](#sign-in-and-organizations)                                                    |
 | Coding agents                    | `agent setup`                                                                                                                                                                                              | [Coding agents](#coding-agents)                                                                            |
 | Data and SQL                     | `project list\|create\|edit\|archive\|…`, `data list\|describe\|query`, `connector list\|show\|create\|…`                                                                                                  | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Python runs and charts           | `run python\|get\|wait\|cancel`, `artifact create\|get\|source`                                                                                                                                            | [Data analysis from an agent](#data-analysis-from-an-agent)                                                |
 | Teler Files                      | `files list\|read\|search\|write\|mkdir\|move\|copy\|delete\|restore\|trash\|download\|versions\|shares\|share\|unshare\|projects`                                                                         | [Teler Files](#teler-files)                                                                                |
 | Uploads and folder sync          | `upload`, `upload list\|status`, `sync`, `sync list\|status\|pause\|resume\|retry\|confirm-deletes\|remove\|stop\|daemon`                                                                                  | [Chat results and uploads](#chat-results-and-uploads), [Folder sync](#folder-sync)                         |
-| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|show\|search\|inbox\|snooze\|close\|stop\|rename\|move\|share\|…`                                                                           | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
+| Teler's analyst and chats        | `send`, `steer`, `task watch`, `approval respond`, `chat list\|create\|show\|search\|inbox\|snooze\|close\|stop\|rename\|move\|share\|…`                                                                   | [Chat results and uploads](#chat-results-and-uploads), [Approvals and steering](#approvals-and-steering)   |
 | What runs and waits for you      | `status`, `watch`, `notifications [read\|read-all]`, `agent runs`, `access-requests [show\|give\|decline]`                                                                                                 | [What runs and what waits for you](#what-runs-and-what-waits-for-you)                                      |
 | Dashboards                       | `dashboard list\|get\|create\|duplicate\|add-widget\|update-widget\|live-updates\|remove-widget\|update\|refresh\|approve-refresh\|archive\|delete\|move`, templates, sharing                              | [Dashboards and Agent schedules](#dashboards-and-agent-schedules), [Posts and sharing](#posts-and-sharing) |
-| Posts                            | `post list\|get\|create\|generate\|translate\|update\|duplicate\|page\|pages\|restore-page\|style\|set-style\|export\|delete\|move\|visibility`, comments, reactions                                       | [Posts and sharing](#posts-and-sharing)                                                                    |
+| Posts                            | `post list\|get\|create\|generate\|translate\|update\|duplicate\|page\|pages\|check\|restore-page\|style\|set-style\|export\|delete\|move\|visibility`, comments, reactions                                | [Posts and sharing](#posts-and-sharing)                                                                    |
 | Teler Agents and their schedules | `agent list\|get\|create\|update\|delete\|archived\|restore\|delete-permanently\|run\|spend-cap\|allow-and-rerun\|apply-skipped`, `schedule create\|approve\|list\|update\|pause\|resume\|history\|delete` | [Teler Agents](#teler-agents), [Dashboards and Agent schedules](#dashboards-and-agent-schedules)           |
 | Code Files and File schedules    | `files save-code\|run\|result\|runs\|output`, `schedule file create\|show\|quote\|approve\|pause\|resume\|re-pin\|runs\|latest\|delete`                                                                    | [Code Files and File schedules](#code-files-and-file-schedules)                                            |
 | Personal knowledge               | `skill list\|get\|create\|update\|delete\|submit\|disable\|enable\|pull`, `memory list\|get\|create\|update\|delete\|move`                                                                                 | [Personal Knowledge](#personal-knowledge)                                                                  |
@@ -639,9 +639,10 @@ keeps tables from uploaded Files and `--source-type connector` those a connector
 without `--all` it filters the page it read, and the next page is still named. Use `--chat <id>` to reuse your own
 chat in the same project; otherwise each run creates a private analysis chat.
 Delete chats you no longer need with `teler chat delete <chat-id> --yes`; deletion
-is permanent and cannot be undone. `teler chat archive <chat-id>` instead takes a chat
-out of chat lists and keeps it: `chat show` still opens it and `teler chat unarchive
-<chat-id>` brings it back.
+is permanent and cannot be undone, and the chat's posts and its charts on dashboards go
+with it. Without `--yes` it deletes nothing and says how many of its posts you can see.
+`teler chat archive <chat-id>` instead takes a chat out of chat lists and keeps them all:
+`chat show` still opens it and `teler chat unarchive <chat-id>` brings it back.
 
 The rest of a chat's upkeep is there too. `search` finds chats in one organization
 that are yours or shared with you, except archived ones. Only the chat's owner can
@@ -1065,7 +1066,8 @@ widget, and history routes. Pause, archive and delete provide ordinary cleanup.
 ```sh
 teler post list --json                                  # page with --cursor <nextCursor>
 teler post get <post-id> --json
-teler post create --file post.json --json
+teler post create --file post.json --json                         # the file names its chat
+teler post create --file post.json --project <id|slug> --json   # in a new private chat
 teler dashboard create-post <dashboard-id> --json
 teler post comments <post-id> --json
 teler post delete <post-id> --yes --json
@@ -1073,6 +1075,24 @@ teler post delete <post-id> --yes --json
 
 `post.json` holds the chat the post comes from, its Markdown and the charts and
 files it shows (`artifactIds`): `{"chatId":"<chat-id>","title":"Q3 revenue","content":"…","artifactIds":["<artifact-id>"]}`.
+With `page` instead of `content` it is a page you designed. `teler schema post.create` gives
+the JSON Schema of the file and the rules of a page: its elements, colours, sizes, charts and limits.
+
+A post always belongs to a chat, and shows charts of that chat. The short way to write one
+yourself, without asking Teler's analyst:
+
+```sh
+teler chat create --project <id|slug> --title "Q3 revenue" --json    # a private, empty chat
+teler artifact create --chat <chat-id> --project <id|slug> --file chart.json \
+  --max-credits <amount> --idempotency-key <key> --wait --json       # once for each chart
+teler post create --file post.json --json                            # with that chat as chatId
+```
+
+Making the chat costs no credits. For a post without charts, leave `chatId` out and give
+`post create` the project: it makes the private chat itself, named after the post, and the answer
+names it in `createdChat`. If the post is then refused, the error says which empty chat is left and
+how to remove it. Deleting the chat later deletes its posts too.
+
 `post generate <id> --file <json-file>` has Teler's agent draft a post's content.
 `post translate <id> --languages fr,de` has Teler translate your own post's saved text
 into other languages: `en`, `ca`, `es`, `fr`, `it`, `de` or `pt`, up to six at a time.
@@ -1112,6 +1132,9 @@ These commands are for the post's author.
 - `expectedRevision` keeps you from overwriting a newer change: if the post changed since you
   read it, the update is refused (`CONFLICT`). New Markdown `content` for a designed page is
   refused too (`POST_IS_PAGE`), since it would lose the design.
+- `teler post check <post-id> --page page.html` says whether your post can take a page, and lists
+  what to change if not, without saving anything. It needs a server that offers it to the CLI. A new
+  post has no ID to check against, but a page that `post create` refuses is not saved either.
 - When Teler can't use a page it saves nothing (`INVALID_PAGE`), and the CLI prints each issue: what
   to change and where. `--json` errors have them in `issues`, as `code`, `message` and `path`.
 - `post pages` lists up to 30 versions; older ones are not kept. Restoring one writes it again as

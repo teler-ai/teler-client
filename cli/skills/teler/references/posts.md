@@ -7,9 +7,16 @@ A post is a written report or a deck with its charts, shared in the organization
 - Easiest: ask Teler's analyst in the chat that has the results, for example
   `teler send --chat <chat-id> --wait --json "Write a post about this analysis."`, or turn a
   dashboard into a post with `teler dashboard create-post <dashboard-id> --json`.
-- Your own text: `teler post create --file post.json --json` with
+- Your own text or page: `teler post create --file post.json --json` with
   `{"chatId":"<chat-id>","title":"…","content":"<Markdown>","artifactIds":["<artifact-id>"]}`.
-  Send `page` (HTML) instead of `content` for a page you designed yourself.
+  Send `page` (HTML) instead of `content` for a page you designed yourself. Read
+  `teler schema post.create --json` first: its `pageRules` say what a page may hold.
+- A post belongs to a chat and shows only that chat's charts. To start from nothing:
+  `teler chat create --project <id|slug> --title "…" --json` (private, no credits), then
+  `teler artifact create --chat <chat-id> …` for each chart, then `post create` with that `chatId`.
+- Without charts, `teler post create --file post.json --project <id|slug> --json` and no `chatId`
+  makes the private chat itself (`createdChat` in the answer). If the post is refused, the error
+  names the empty chat that is left: reuse it as `chatId`, or delete it.
 - `teler post duplicate <post-id> --title "…" --json` makes a private copy of the person's own
   post. It counts toward the plan's posts of the month; `filesNotCopied` says what is missing.
 - Read them with `post list|get` and `post comments <post-id>`; `post delete <post-id> --yes`
@@ -30,6 +37,8 @@ teler post update <post-id> --file update.json --json
 - Start from `post page`, not from the `page` in `post get`: that is the stored form, and sending
   its `html` back loses the CSS and the speaker notes, or is refused.
 - Keep each chart's `data-artifact` and, on slides, `<aside data-notes>`.
+- `teler post check <post-id> --page page.html --json` tells whether the post can take the page and
+  saves nothing. With `CLI_NOT_ALLOWED`, just update: a refused page is not saved either.
 - `INVALID_PAGE`: nothing was saved. The error's `issues` (`code`, `message`, `path`) say what to
   change; fix all of them and send the page again.
 - `CONFLICT`: someone changed the post since. Read the page again and redo the change on it; never

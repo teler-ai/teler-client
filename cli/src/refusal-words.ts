@@ -6,6 +6,24 @@ import { ApiError } from './errors'
  */
 export type RefusalWords = Readonly<Record<string, readonly [message: string, hint?: string]>>
 
+/** The same refusal in the CLI's own words: its status, code, request ID and issues are kept. */
+export function reworded(error: ApiError, message: string, hint = error.hint): ApiError {
+  return new ApiError(
+    message,
+    error.status,
+    error.code,
+    error.retryAfterMs,
+    error.capabilities,
+    hint,
+    error.reason,
+    error.reasons,
+    error.requestId,
+    error.tables,
+    error.issues,
+    error.details
+  )
+}
+
 /**
  * Awaits a request and, when Teler refuses it with a code this command knows, says why in the
  * CLI's own words. The status, the code and the request ID are kept; other errors pass through.
@@ -19,19 +37,7 @@ export async function inOwnWords<T>(request: Promise<T>, words: RefusalWords): P
         ? (words[`${error.code}:${error.reason}`] ?? words[error.code])
         : undefined
     if (!(error instanceof ApiError) || !known) throw error
-    throw new ApiError(
-      known[0],
-      error.status,
-      error.code,
-      error.retryAfterMs,
-      error.capabilities,
-      known[1] ?? error.hint,
-      error.reason,
-      error.reasons,
-      error.requestId,
-      error.tables,
-      error.issues
-    )
+    throw reworded(error, known[0], known[1])
   }
 }
 

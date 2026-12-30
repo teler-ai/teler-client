@@ -10,6 +10,8 @@ import { takeFlag } from './command-args'
 import type { TelerApiClient } from './api'
 import type { Output } from './chats'
 import { CommandError, UsageError } from './errors'
+import { runPostCheckCommand } from './post-check-command'
+import { createPost } from './post-create'
 import { POST_WRITE_REFUSALS } from './post-refusals'
 import { inOwnWords } from './refusal-words'
 import {
@@ -93,6 +95,7 @@ export async function runResourceCommand(
   if (group === 'post') {
     const context = { client, output, organizationId }
     if (await runPostPageCommand(action, args, context)) return true
+    if (await runPostCheckCommand(action, args, context)) return true
     if (await runPostStyleCommand(action, args, context)) return true
     if (await runPostExportCommand(action, args, context)) return true
   }
@@ -135,6 +138,8 @@ export async function runResourceCommand(
     const file = takeOption(args, '--file')
     const yes = takeFlag(args, '--yes')
     const idempotencyKey = takeOption(args, '--idempotency-key')
+    const creatingPost = group === 'post' && action === 'create'
+    const project = creatingPost ? takeOption(args, '--project') : undefined
     if (args.some((arg) => arg.startsWith('-'))) throw new UsageError('Unknown option')
     const creating = action === 'create'
     if (args.length !== (creating ? 0 : 1))
@@ -160,6 +165,14 @@ export async function runResourceCommand(
       } catch {
         throw new UsageError('Unable to read a JSON object from --file')
       }
+    }
+    if (creatingPost && body) {
+      const post = JSON.parse(body) as Record<string, unknown>
+      emitResource(
+        output,
+        await createPost(client, { post, organizationId, project, idempotencyKey })
+      )
+      return true
     }
     const suffix =
       action === 'move'
@@ -188,7 +201,7 @@ export async function runResourceCommand(
       body,
       headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
     })
-    const written = group === 'post' && (creating || action === 'update')
+    const written = group === 'post' && action === 'update'
     const response = await (written ? inOwnWords(sent, POST_WRITE_REFUSALS) : sent)
     if (
       action === 'generate' &&

@@ -1,4 +1,5 @@
 import { version } from '../package.json'
+import { commandHelp, helpWords } from './command-help'
 import { FILE_DOWNLOAD_USAGE, FILE_VERSIONS_USAGE } from './file-download-command'
 import { FILE_SHARE_USAGE, FILE_SHARES_USAGE, FILE_UNSHARE_USAGE } from './file-share-command'
 import { CONNECTOR_PROJECTS_USAGE, FILE_PROJECTS_USAGE } from './item-projects-command'
@@ -16,6 +17,8 @@ on the next command; TELER_NO_SKILL_SYNC=1 turns that off.
 
 Usage:
   teler --version
+  teler help [command] [--json]
+  help post, or post --help, shows only that part.
   teler update [--check] [--json]
   teler schema [command] [--json]
   teler project list [--archived] [--org <id>] [--json]
@@ -101,6 +104,7 @@ Usage:
   teler access-requests decline <request-id> [--reason not-needed|sensitive|ask-for-summary|not-now] [--org <id>] [--json]
   The CLI gives a chat and declines any request; tables and Files are given in the Teler app.
   teler chat list [--limit <count>] [--json]
+  teler chat create --project <id|slug> --title <text> [--org <id>] [--json]
   teler chat seen <chat-id-or-url> [--json]
   teler chat show <chat-id-or-url> [--json]
   teler chat artifacts <chat-id-or-url> [--json]
@@ -117,7 +121,9 @@ Usage:
   teler chat unshare <chat-id-or-url> <user-id> [--json]
   teler chat search <text> [--project <id|slug>] [--limit <count>] [--offset <count>] [--org <id>] [--json]
   teler chat delete <chat-id-or-url> --yes [--json]
-  chat delete is permanent and cannot be undone; chat archive hides a chat and keeps it.
+  chat create makes an empty chat only you can read, for charts and posts you write; it costs no credits.
+  chat delete is permanent and cannot be undone: the chat's posts and its charts on dashboards go with it.
+  chat archive hides a chat and keeps them all.
   teler sync <folder> --to <remote-path> [--org <id>] [--project <id|slug>] [--mirror|--no-mirror] [--once] [--dry-run] [--json]
   teler sync list|status|pause|resume|retry|confirm-deletes|remove|stop|daemon [id] [--json]
   teler sync retry <id> [--failed] [--conflicts] [--json]
@@ -170,7 +176,8 @@ Usage:
   teler post get <post-id> [--include metadata|data|both] [--org <id>] [--json]
   teler dashboard list [--org <id>] [--project <id|slug>] [--limit <count>] [--cursor <cursor>] [--json]
   teler dashboard get <dashboard-id> [--include metadata|data|both] [--widget-ids <csv>] [--org <id>] [--json]
-  teler post|dashboard create --file <json-file> [--org <id>] [--json]
+  teler post create --file <json-file> [--project <id|slug>] [--org <id>] [--json]
+  teler dashboard create --file <json-file> [--org <id>] [--json]
   teler post|dashboard update <id> --file <json-file> [--org <id>] [--json]
   teler post|dashboard delete <id> --yes [--org <id>] [--json]
   teler post|dashboard move <id> --file <json-file> [--org <id>] [--json]
@@ -181,10 +188,14 @@ Usage:
   teler post pages <post-id> [--org <id>] [--json]
   teler post page <post-id> [<version>] [--output <file.html>] [--org <id>] [--json]
   teler post restore-page <post-id> <version> --yes [--revision <revision>] [--org <id>] [--json]
+  teler post check <post-id> --page <file.html> [--org <id>] [--json]
   teler post style <post-id> [--org <id>] [--json]
   teler post set-style <post-id> (--organization | --plain | --style-file <doc-id> | --css-file <file> --name <name>)
              [--org <id>] [--json]
   teler post export <post-id> --output <file.pdf> [--language <language>] [--timezone <zone>] [--org <id>] [--json]
+  Your own post with charts: chat create, artifact create --chat <chat-id>, then post create with that chatId.
+  Without charts, post create --project makes its private chat by itself. teler schema post.create shows the
+  JSON of the file and the rules of a page; post check tells what is wrong with a page and saves nothing.
   post page prints the HTML that \`page\` in post create and post update takes; post get shows its stored form, which is not the one to send back.
   teler artifact source <artifact-id> [--org <id>] [--json]
   teler artifact get <artifact-id> --chat <chat-id-or-url> [--slug <slug>] [--download --output <file>] [--json]
@@ -272,14 +283,15 @@ Usage:
   teler task watch <chat-id-or-url> <task-id> [--timeout <seconds>] [--json] [--metadata-only]
 ${RESOURCE_USAGE}`
 
-/** Writes `--help` or `--version` output; false for any other command. */
+/** Writes the output of `--help`, for all or a part of the CLI, or of `--version`; false for any other command. */
 export function writeInfo(
   args: readonly string[],
   json: boolean,
   write: (text: string) => void
 ): boolean {
   const [first] = args
-  if (first === undefined || first === '--help' || first === '-h' || first === 'help') write(USAGE)
+  const words = helpWords(args)
+  if (words !== undefined) write(words.length > 0 ? commandHelp(words, json) : USAGE)
   else if (first === '--version' || first === 'version')
     write(json ? `${JSON.stringify({ version })}\n` : `teler ${version}\n`)
   else return false

@@ -13,6 +13,8 @@ function details(entry: CliCommand) {
     command: { name: entry.name, description: entry.description, usage: entry.usage },
     ...(entry.flags ? { flags: entry.flags } : {}),
     ...(entry.inputSchema ? { inputSchema: entry.inputSchema } : {}),
+    ...(entry.fileSchema ? { fileSchema: entry.fileSchema } : {}),
+    ...(entry.pageRules ? { pageRules: entry.pageRules } : {}),
   }
 }
 
@@ -50,6 +52,10 @@ export function runSchemaCommand(
     if (result.flags) output.write(`Flags:\n${JSON.stringify(result.flags, null, 2)}\n`)
     if (result.inputSchema)
       output.write(`Input JSON Schema:\n${JSON.stringify(result.inputSchema, null, 2)}\n`)
+    if (result.fileSchema)
+      output.write(`JSON of --file:\n${JSON.stringify(result.fileSchema, null, 2)}\n`)
+    if (result.pageRules)
+      output.write(`Rules of a page:\n${result.pageRules.map((rule) => `- ${rule}\n`).join('')}`)
   }
   return true
 }

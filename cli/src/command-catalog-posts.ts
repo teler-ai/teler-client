@@ -1,4 +1,5 @@
 import { command, type CliCommand } from './command-entry'
+import { POST_PAGE_RULES } from './post-file-schema'
 
 /** A post's copy, page, style and PDF, as its author works with them, for `teler schema`. */
 export const POST_COMMANDS: readonly CliCommand[] = [
@@ -16,6 +17,12 @@ export const POST_COMMANDS: readonly CliCommand[] = [
     'post.page',
     'post page <post-id> [<version>] [--output <file.html>] [--org <id>] [--json]',
     "Read your post's page (or an earlier version of it) as the HTML that `page` in post create and post update takes, with the revision an update sends as expectedRevision. --output saves it as a new file."
+  ),
+  command(
+    'post.check',
+    'post check <post-id> --page <file.html> [--org <id>] [--json]',
+    'Check whether your post can take a page, and list what to change if not. It saves nothing. For a new post, post create checks the page the same way and makes nothing when it refuses it.',
+    { pageRules: POST_PAGE_RULES }
   ),
   command(
     'post.restore-page',

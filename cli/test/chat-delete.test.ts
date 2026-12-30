@@ -27,14 +27,29 @@ async function remove(args: string[], respond: () => Response) {
 }
 
 describe('teler chat delete', () => {
-  it('needs --yes before it sends anything', async () => {
-    const result = await remove([chatId, '--json'], () => new Response(null, { status: 204 }))
+  it('says what goes with the chat, and deletes nothing without --yes', async () => {
+    const posts = `https://app.teler.example/api/post/chat/${chatId}`
+    for (const [answer, counted] of [
+      [{ items: [{ id: 'post_1' }, { id: 'post_2' }] }, ' (you can see 2)'],
+      [{ items: [] }, ''],
+      [{ unexpected: true }, ''],
+    ] as const) {
+      const result = await remove([chatId, '--json'], () => Response.json(answer))
+      expect(result.exitCode).toBe(2)
+      expect(result.requests).toEqual([{ url: posts, method: 'GET' }])
+      expect(JSON.parse(result.stderr).error).toMatchObject({
+        code: 'INVALID_INPUT',
+        message: `Deleting a chat is permanent and cannot be undone. Its posts${counted} and its charts on dashboards go with it. Pass --yes to confirm, or use \`teler chat archive\` to keep them all.`,
+      })
+    }
+  })
+
+  it('says it also when the posts cannot be counted', async () => {
+    const result = await remove([chatId], () =>
+      Response.json({ error: 'Forbidden' }, { status: 403 })
+    )
     expect(result.exitCode).toBe(2)
-    expect(result.requests).toEqual([])
-    expect(JSON.parse(result.stderr).error).toMatchObject({
-      code: 'INVALID_INPUT',
-      message: expect.stringContaining('--yes'),
-    })
+    expect(result.stderr).toContain('Its posts and its charts on dashboards go with it.')
   })
 
   it('permanently deletes one chat, named by ID or URL', async () => {
