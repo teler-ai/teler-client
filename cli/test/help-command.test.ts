@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { CLI_COMMANDS } from '../src/command-catalog'
 import { main } from '../src/index'
 import { USAGE } from '../src/usage'
+import { helpWords } from '../src/command-help'
 
 async function help(...args: string[]) {
   let stdout = ''
@@ -62,11 +63,24 @@ describe('help for one part of the CLI', () => {
     expect(unknown.stderr).toContain('Unknown command. Run `teler --help`.')
   })
 
+  it('leaves -h alone as the value of an option', () => {
+    for (const args of [
+      ['send', '--new', '--title', '-h', 'Hi'],
+      ['post', 'list', '--query', '-h'],
+    ])
+      expect(helpWords(args)).toBeUndefined()
+    expect(helpWords(['send', '--new', '--title', '-h', '--help'])).toEqual(['send'])
+  })
+
   it('gives the commands as JSON, and still the whole usage without a name', async () => {
     const { commands } = JSON.parse((await help('help', 'chat', 'delete', '--json')).stdout) as {
       commands: { name: string }[]
     }
     expect(commands.map(({ name }) => name)).toEqual(['chat.delete'])
+    const all = JSON.parse((await help('help', '--json')).stdout) as {
+      commands: { name: string }[]
+    }
+    expect(all.commands.map(({ name }) => name)).toEqual(CLI_COMMANDS.map(({ name }) => name))
     for (const args of [[], ['help'], ['--help'], ['-h']])
       expect((await help(...args)).stdout).toBe(USAGE)
   })

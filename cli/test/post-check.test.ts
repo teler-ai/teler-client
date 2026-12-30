@@ -25,7 +25,7 @@ const check = async (answer: () => unknown, ...more: string[]) => {
 }
 
 describe('post check', () => {
-  it('says that a page can be saved and how much text it has', async () => {
+  it('says that Teler takes a page and how much text it has', async () => {
     const answer = () => ({
       page: { kind: 'report', version: 0, html: '<p>Hi</p>' },
       content: 'x'.repeat(1234),
@@ -40,7 +40,7 @@ describe('post check', () => {
       },
     ])
     expect(plain.stdout).toBe(
-      `${postId} can take this page: 1,234 characters of text. Nothing was saved.\n`
+      `The page is fine for ${postId}: 1,234 characters of text. Nothing was saved.\n`
     )
     const json = await check(answer, '--json')
     expect(JSON.parse(json.stdout)).toEqual({ postId, ok: true, kind: 'report', textLength: 1234 })
@@ -87,14 +87,17 @@ describe('post check', () => {
   it('needs a post and a page file it can read before it sends anything', async () => {
     const { fetch, sent } = server(() => ({}))
     const file = await pageFile('<p>Hi</p>')
-    for (const args of [
-      ['post', 'check', postId],
-      ['post', 'check', '--page', file],
-      ['post', 'check', 'nope', '--page', file],
-      ['post', 'check', postId, '--page', `${file}.missing`],
-      ['post', 'check', postId, '--page', await pageFile(' ')],
-    ])
-      expect((await cli(args, fetch)).exitCode).toBe(2)
+    for (const [words, ...args] of [
+      ['Usage: teler post check', postId],
+      ['Usage: teler post check', '--page', file],
+      ['Invalid post ID', 'nope', '--page', file],
+      ['Unable to read the page', postId, '--page', `${file}.missing`],
+      ['The file of --page is empty', postId, '--page', await pageFile(' ')],
+    ]) {
+      const result = await cli(['post', 'check', ...args], fetch)
+      expect(result.exitCode).toBe(2)
+      expect(result.stderr).toContain(words ?? '')
+    }
     expect(sent).toEqual([])
   })
 })

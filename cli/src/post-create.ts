@@ -1,14 +1,16 @@
+import { z } from 'zod'
 import type { TelerApiClient } from './api'
 import { resolveCliOrganizationId } from './chats'
-import { ApiError, UsageError } from './errors'
+import { ApiError, CommandError, UsageError } from './errors'
 import { createPrivateChat } from './new-chat'
 import { POST_WRITE_REFUSALS } from './post-refusals'
 import { assertProjectReference, resolveProjectReference } from './project-reference'
-import { resourcePath } from './read-resources'
+import { resourceIdSchema, resourcePath } from './read-resources'
 import { inOwnWords, reworded } from './refusal-words'
 
 /** What Teler takes as a chat's title. */
 const MAX_CHAT_TITLE = 200
+const createdPostSchema = z.looseObject({ id: resourceIdSchema('post') })
 
 export interface PostToCreate {
   /** The JSON of `--file`, sent as it is but for the chat the CLI makes. */
@@ -43,15 +45,26 @@ function assertHasChat({ post, project, idempotencyKey }: PostToCreate): void {
     )
 }
 
-/** The refusal of a post, saying what became of the chat made for it. */
-function withNewChat(error: unknown, chatId: string): unknown {
+/**
+ * Whether Teler surely made no post: it refused the request. After a redirect, no answer, a server
+ * error or an answer the CLI cannot read, the post may be there.
+ */
+const isRefusal = ({ status }: ApiError) => status >= 400 && status < 500 && status !== 408
+
+/** Why a post was not made, or may not have been, saying what became of the chat made for it. */
+function withNewChat(error: unknown, chatId: string, organizationId: string): unknown {
   if (!(error instanceof ApiError)) return error
-  // No answer, or a server error: the post may be there, and deleting its chat would delete it.
-  const rest =
-    error.status >= 500
-      ? `The post may have been made, in the new chat ${chatId}: look with \`teler post list\` before you try again.`
-      : `The empty chat made for this post is left: put ${chatId} in the file as \`chatId\` to try again without --project, or remove it with \`teler chat delete ${chatId} --yes\`.`
-  return reworded(error, `${error.message.replace(/\.?$/, '.')} ${rest}`)
+  if (isRefusal(error))
+    return reworded(
+      error,
+      `${error.message.replace(/\.?$/, '.')} The empty chat made for this post is left: put ${chatId} in the file as \`chatId\` to try again without --project, or remove it with \`teler chat delete ${chatId} --yes\`.`
+    )
+  // Not the refusal's own hint: a retry would make a second post, and deleting the chat the first.
+  return new CommandError(
+    'POST_UNCERTAIN',
+    `Teler gave no clear answer (${error.code ?? error.status}), so the post may have been made, in the new chat ${chatId}.`,
+    `Look with \`teler post list --org ${organizationId}\` first. If the post is not there, put ${chatId} in the file as \`chatId\` to try again without --project.`
+  )
 }
 
 /**
@@ -63,16 +76,15 @@ export async function createPost(client: TelerApiClient, options: PostToCreate):
   const { post, project, idempotencyKey } = options
   const organizationId = await resolveCliOrganizationId(client, options.organizationId)
   const path = await resourcePath(client, 'post', organizationId)
-  const send = async (body: Record<string, unknown>): Promise<unknown> => {
-    const response = await inOwnWords(
-      client.request(path, {
+  const send = async (body: Record<string, unknown>) => {
+    return await inOwnWords(
+      client.json(path, createdPostSchema, {
         method: 'POST',
         body: JSON.stringify(body),
         headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       }),
       POST_WRITE_REFUSALS
     )
-    return await response.json()
   }
   if (project === undefined) return await send(post)
 
@@ -88,8 +100,8 @@ export async function createPost(client: TelerApiClient, options: PostToCreate):
   )
   const createdChat = { chatId, ...(title ? { title } : {}), scope: 'personal' }
   try {
-    return { ...((await send({ ...post, chatId })) as object), createdChat }
+    return { ...(await send({ ...post, chatId })), createdChat }
   } catch (error) {
-    throw withNewChat(error, chatId)
+    throw withNewChat(error, chatId, organizationId)
   }
 }

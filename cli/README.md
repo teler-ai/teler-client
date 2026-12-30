@@ -640,7 +640,8 @@ without `--all` it filters the page it read, and the next page is still named. U
 chat in the same project; otherwise each run creates a private analysis chat.
 Delete chats you no longer need with `teler chat delete <chat-id> --yes`; deletion
 is permanent and cannot be undone, and the chat's posts and its charts on dashboards go
-with it. Without `--yes` it deletes nothing and says how many of its posts you can see.
+with it. Without `--yes` it deletes nothing, and says how many of its posts you can see when
+there are any and Teler can tell.
 `teler chat archive <chat-id>` instead takes a chat out of chat lists and keeps them all:
 `chat show` still opens it and `teler chat unarchive <chat-id>` brings it back.
 
@@ -1091,7 +1092,7 @@ teler post create --file post.json --json                            # with that
 Making the chat costs no credits. For a post without charts, leave `chatId` out and give
 `post create` the project: it makes the private chat itself, named after the post, and the answer
 names it in `createdChat`. If the post is then refused, the error says which empty chat is left and
-how to remove it. Deleting the chat later deletes its posts too.
+how to remove it. If the answer is lost (`POST_UNCERTAIN`), it says where to look for the post first. Deleting the chat later deletes its posts too.
 
 `post generate <id> --file <json-file>` has Teler's agent draft a post's content.
 `post translate <id> --languages fr,de` has Teler translate your own post's saved text
@@ -1132,8 +1133,9 @@ These commands are for the post's author.
 - `expectedRevision` keeps you from overwriting a newer change: if the post changed since you
   read it, the update is refused (`CONFLICT`). New Markdown `content` for a designed page is
   refused too (`POST_IS_PAGE`), since it would lose the design.
-- `teler post check <post-id> --page page.html` says whether your post can take a page, and lists
-  what to change if not, without saving anything. It needs a server that offers it to the CLI. A new
+- `teler post check <post-id> --page page.html` checks a page for your post and lists what to change
+  if Teler refuses it, without saving anything. The update can still be refused for something else,
+  such as a post that changed since or more than 50 charts with those it already has. It needs a server that offers it to the CLI. A new
   post has no ID to check against, but a page that `post create` refuses is not saved either.
 - When Teler can't use a page it saves nothing (`INVALID_PAGE`), and the CLI prints each issue: what
   to change and where. `--json` errors have them in `issues`, as `code`, `message` and `path`.

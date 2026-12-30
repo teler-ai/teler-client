@@ -21,7 +21,7 @@ export const POST_COMMANDS: readonly CliCommand[] = [
   command(
     'post.check',
     'post check <post-id> --page <file.html> [--org <id>] [--json]',
-    'Check whether your post can take a page, and list what to change if not. It saves nothing. For a new post, post create checks the page the same way and makes nothing when it refuses it.',
+    'Check a page for your post, and list what to change if Teler refuses it. It saves nothing. An update can still be refused for something else, such as a post that changed since or more than 50 charts with those it already has. For a new post, post create checks the page the same way and makes no post when it refuses it.',
     { pageRules: POST_PAGE_RULES }
   ),
   command(

@@ -48,17 +48,21 @@ describe('teler chat create', () => {
 
   it('needs a project and a title before it sends anything', async () => {
     const { fetch, sent } = server(() => ({ id: chatId, scope: 'personal' }))
-    for (const args of [
-      ['chat', 'create'],
-      ['chat', 'create', '--title', 'Q3'],
-      ['chat', 'create', '--project', projectId],
-      ['chat', 'create', '--project', projectId, '--title', ' '],
-      ['chat', 'create', '--project', projectId, '--title', 'x'.repeat(201)],
-      ['chat', 'create', '--project', 'Not A Slug', '--title', 'Q3'],
-      [...create, 'extra'],
-      [...create, '--shared'],
-    ])
-      expect((await cli(args, fetch)).exitCode).toBe(2)
+    const usage = 'Usage: teler chat create'
+    for (const [words, ...args] of [
+      [usage],
+      [usage, '--title', 'Q3'],
+      [usage, '--project', projectId],
+      ['--title', '--project', projectId, '--title', ' '],
+      ['--title', '--project', projectId, '--title', 'x'.repeat(201)],
+      ['slug', '--project', 'Not A Slug', '--title', 'Q3'],
+      [usage, ...create.slice(2), 'extra'],
+      ['Unknown option', ...create.slice(2), '--shared'],
+    ]) {
+      const result = await cli(['chat', 'create', ...args], fetch)
+      expect(result.exitCode).toBe(2)
+      expect(result.stderr).toContain(words ?? '')
+    }
     expect(sent).toEqual([])
   })
 

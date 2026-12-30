@@ -2,7 +2,10 @@ import { CLI_COMMANDS } from './command-catalog'
 import type { CliCommand } from './command-entry'
 import { UsageError } from './errors'
 
-const asksHelp = (argument: string) => argument === '--help' || argument === '-h'
+/** `-h` can also be the value of an option before it (`--title -h`), and no value starts with `--`. */
+const asksHelp = (argument: string, index: number, all: readonly string[]) =>
+  argument === '--help' ||
+  (argument === '-h' && !all.slice(0, index).some((earlier) => earlier.startsWith('--')))
 
 /**
  * The words a request for help names (`teler help post create`, `teler post create <x> --help`),
@@ -11,13 +14,16 @@ const asksHelp = (argument: string) => argument === '--help' || argument === '-h
 export function helpWords(args: readonly string[]): string[] | undefined {
   const isHelp = args[0] === 'help'
   if (args.length > 0 && !isHelp && !args.some(asksHelp)) return undefined
-  const named = (isHelp ? args.slice(1) : [...args]).filter((argument) => !asksHelp(argument))
+  const named = (isHelp ? args.slice(1) : [...args]).filter(
+    (argument) => argument !== '--help' && argument !== '-h'
+  )
   const end = named.findIndex((argument) => argument.startsWith('-'))
   return end < 0 ? named : named.slice(0, end)
 }
 
-/** The command those words start with, or every command of the group they name. */
+/** The command those words start with, or every command of the group they name; all without words. */
 function commandsNamed(words: readonly string[]): readonly CliCommand[] {
+  if (words.length === 0) return CLI_COMMANDS
   for (let count = words.length; count > 0; count--) {
     const name = words.slice(0, count).join('.')
     const found = CLI_COMMANDS.filter(

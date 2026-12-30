@@ -16,7 +16,8 @@ A post is a written report or a deck with its charts, shared in the organization
   `teler artifact create --chat <chat-id> …` for each chart, then `post create` with that `chatId`.
 - Without charts, `teler post create --file post.json --project <id|slug> --json` and no `chatId`
   makes the private chat itself (`createdChat` in the answer). If the post is refused, the error
-  names the empty chat that is left: reuse it as `chatId`, or delete it.
+  names the empty chat that is left: reuse it as `chatId`, or delete it. With `POST_UNCERTAIN` the
+  post may exist: look with the `teler post list` of the hint before you try again.
 - `teler post duplicate <post-id> --title "…" --json` makes a private copy of the person's own
   post. It counts toward the plan's posts of the month; `filesNotCopied` says what is missing.
 - Read them with `post list|get` and `post comments <post-id>`; `post delete <post-id> --yes`
@@ -36,8 +37,9 @@ teler post update <post-id> --file update.json --json
 
 - Start from `post page`, not from the `page` in `post get`: that is the stored form, and sending
   its `html` back loses the CSS and the speaker notes, or is refused.
-- Keep each chart's `data-artifact` and, on slides, `<aside data-notes>`.
-- `teler post check <post-id> --page page.html --json` tells whether the post can take the page and
+- Keep each chart's `data-artifact` and, on slides, `<aside data-notes>`. A chart that a new page no
+  longer shows leaves the post.
+- `teler post check <post-id> --page page.html --json` tells whether Teler takes the page, and
   saves nothing. With `CLI_NOT_ALLOWED`, just update: a refused page is not saved either.
 - `INVALID_PAGE`: nothing was saved. The error's `issues` (`code`, `message`, `path`) say what to
   change; fix all of them and send the page again.

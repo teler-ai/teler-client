@@ -36,7 +36,7 @@ async function readPage(path: string): Promise<string> {
   return page
 }
 
-/** `teler post check`: whether a post of the person's own could take this page, saving nothing. */
+/** `teler post check`: whether Teler takes this page for a post of the person's own, saving nothing. */
 export async function runPostCheckCommand(
   action: string | undefined,
   args: string[],
@@ -58,7 +58,7 @@ export async function runPostCheckCommand(
   if (output.json) emitJson(output, { postId, ok: true, kind, textLength })
   else
     output.write(
-      `${escapeHumanCell(postId)} can take this page: ${textLength.toLocaleString('en')} characters of text. Nothing was saved.\n`
+      `The page is fine for ${escapeHumanCell(postId)}: ${textLength.toLocaleString('en')} characters of text. Nothing was saved.\n`
     )
   return true
 }

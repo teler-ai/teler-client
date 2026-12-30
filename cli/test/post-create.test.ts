@@ -102,18 +102,28 @@ describe('post create in a project, without a chat', () => {
     })
   })
 
-  it('does not call the chat empty when the answer about the post was lost', async () => {
-    const lost = await create(
-      { content: 'Up.' },
-      teler(() => Response.json({}, { status: 502 })).fetch,
-      '--project',
-      projectId
-    )
-    const { message } = error(lost.stderr)
-    expect(message).toContain(
-      `The post may have been made, in the new chat ${chatId}: look with \`teler post list\` before you try again.`
-    )
-    expect(message).not.toContain('chat delete')
+  it('does not call the chat empty when the post may be in it', async () => {
+    for (const answer of [
+      () => Response.json({}, { status: 502 }),
+      () => Response.json({}, { status: 408 }),
+      () => new Response(null, { status: 303, headers: { Location: '/elsewhere' } }),
+      () => new Response('{"id":"post_', { status: 201 }),
+      () => Response.json({}, { status: 201 }),
+      () => {
+        throw new Error('no connection')
+      },
+    ]) {
+      const { fetch, sent } = teler(answer)
+      const lost = await create({ content: 'Up.' }, fetch, '--project', projectId)
+      expect(sent).toHaveLength(2)
+      expect([lost.exitCode, lost.stdout]).toEqual([1, ''])
+      const { message, hint, ...rest } = error(lost.stderr)
+      expect(rest).toEqual({ code: 'POST_UNCERTAIN', retryable: false })
+      expect(message).toContain(`may have been made, in the new chat ${chatId}`)
+      // It may be in another organization than the one in use.
+      expect(hint).toContain(`teler post list --org ${orgId}`)
+      expect(lost.stderr).not.toMatch(/chat delete|idempotency-key/)
+    }
   })
 
   it('writes no post when the chat is not private', async () => {

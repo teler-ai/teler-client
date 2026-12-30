@@ -291,7 +291,7 @@ export function writeInfo(
 ): boolean {
   const [first] = args
   const words = helpWords(args)
-  if (words !== undefined) write(words.length > 0 ? commandHelp(words, json) : USAGE)
+  if (words !== undefined) write(words.length > 0 || json ? commandHelp(words, json) : USAGE)
   else if (first === '--version' || first === 'version')
     write(json ? `${JSON.stringify({ version })}\n` : `teler ${version}\n`)
   else return false

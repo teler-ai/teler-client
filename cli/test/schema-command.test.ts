@@ -170,7 +170,12 @@ describe('CLI schema command', () => {
       const sink = output()
       await runSchemaCommand('schema', name, [], sink.target)
       return JSON.parse(sink.text()) as {
-        fileSchema: { properties: Record<string, unknown>; required?: string[] }
+        fileSchema: {
+          properties: Record<string, unknown>
+          required?: string[]
+          oneOf?: unknown
+          anyOf?: { required: string[] }[]
+        }
         pageRules?: string[]
       }
     }
@@ -184,6 +189,29 @@ describe('CLI schema command', () => {
       expect(pageRules?.join(' ')).toContain('data-artifact')
       expect(pageRules?.join(' ')).toContain('var(--primary)')
     }
+    // What Teler asks beside the fields: one of page and content, and a revision with a page.
+    expect(create.fileSchema.oneOf).toEqual([{ required: ['page'] }, { required: ['content'] }])
+    expect(update.fileSchema).toMatchObject({
+      additionalProperties: false,
+      not: { required: ['page', 'content'] },
+      dependentRequired: { page: ['expectedRevision'] },
+    })
+    const changes = (schema: { anyOf?: { required: string[] }[] }) =>
+      (schema.anyOf ?? []).flatMap(({ required }) => required)
+    const { shownCharts, ...fields } = update.fileSchema.properties
+    expect(shownCharts).toBeDefined()
+    expect(changes(update.fileSchema).sort()).toEqual(
+      Object.keys(fields)
+        .filter((field) => field !== 'expectedRevision' && field !== 'personalDataConfirmed')
+        .sort()
+    )
+    const visibility = await schemaOf('post.visibility')
+    expect(visibility.fileSchema).toMatchObject({ additionalProperties: false })
+    expect(visibility.fileSchema.required).toBeUndefined()
+    expect(changes(visibility.fileSchema)).toEqual(
+      expect.arrayContaining(['visibility', 'allowCopies', 'publicOptions'])
+    )
+    expect(changes(visibility.fileSchema)).not.toContain('personalDataConfirmed')
     const move = await schemaOf('post.move')
     expect(move.fileSchema.required).toEqual(['projectId'])
     expect(move.pageRules).toBeUndefined()
