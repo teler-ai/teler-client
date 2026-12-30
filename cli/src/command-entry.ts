@@ -6,6 +6,10 @@ export interface CliCommand {
   /** The command-line flag or argument each input-schema field comes from. */
   flags?: Readonly<Record<string, string>>
   inputSchema?: object
+  /** The JSON of its `--file`, for a command that reads one. */
+  fileSchema?: object
+  /** What the HTML page of a post has to keep to. */
+  pageRules?: readonly string[]
 }
 
 export function command(

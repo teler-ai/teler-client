@@ -117,7 +117,7 @@ describe('refusals of `post create` and `post update`', () => {
     ['POST_QUOTA_EXCEEDED', 402, 'this month', 'next month'],
     ['IDEMPOTENCY_KEY_CONFLICT', 409, 'different request', 'new key'],
   ])('says what %s means and what to do', async (code, status, message, hint) => {
-    const file = await jsonFile({ title: 'Q3' })
+    const file = await jsonFile({ chatId: `chat_${suffix}`, title: 'Q3' })
     for (const args of [
       ['post', 'create'],
       ['post', 'update', postId],

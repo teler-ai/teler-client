@@ -26,7 +26,11 @@ only with the versioned HTTP API selected by `TELER_URL`; production
 Every command is in `src/command-catalog*.ts`, which `teler schema` prints; its test
 fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
 
-- Sign-in and discovery: `auth login|status|logout`, `schema`, `--version`, `update`.
+- Sign-in and discovery: `auth login|status|logout`, `schema`, `help`, `--version`, `update`.
+  `help <command>` and `<command> --help` (`src/command-help.ts`) print that part of the catalog,
+  before any sign-in or request. A command that reads a JSON file can carry its `fileSchema`, and
+  one that takes a post's page the `pageRules` (`src/post-file-schema.ts`); both only describe what
+  Teler checks, and the CLI sends the file as it is.
 - Teler Link: `link pair|start|status|unpair`, `link account list|add|remove`,
   `link service install|uninstall|status` (`src/link/`). It has its own pairing (a one-time code
   from Agent controls › Teler Link buys a secret kept in the credential store under
@@ -97,13 +101,16 @@ fails when the usage text (`src/usage.ts`) and the catalog differ. By area:
   already did stays recorded (the rate limit, a trash's count toward the hourly hold), and a
   `sync --once` run that loses the lease fails with `SYNC_WORKER_TOOK_OVER`.
 - Chats: `send`, `steer`, `task watch`, `approval respond`,
-  `chat list|show|artifacts|seen|archive|unarchive|delete` and, for a chat's owner,
+  `chat list|create|show|artifacts|seen|archive|unarchive|delete` and, for a chat's owner,
   `chat stop|rename|move|shares|share|unshare|search` (`src/chat-housekeeping-command.ts`;
   `stop` finds the running reply in the attention route) and `chat inbox|snooze|wake|close|reopen`
   (`src/chat-inbox-command.ts`, the app's words: the API calls closed `settled`). They print the
   state the server answers, never the one asked for: waking a closed chat reopens it, and a message
   meanwhile undoes a snooze or a close. A route older servers do not open to the CLI is awaited
   through `openedToCli` (`src/older-server.ts`), which fails with `CLI_NOT_ALLOWED`.
+  `chat create` (`src/new-chat.ts`) makes an empty private chat and checks its `scope` before it
+  reports success. `chat delete` without `--yes` reads how many posts of the chat the person can see
+  and says that they go too; a failed count is left out.
 - Projects: `project list|create`, and their upkeep `project edit|archive|restore|files|
 connectors|add-file|remove-file|add-folder|add-connector|remove-connector`
   (`src/project-housekeeping-command.ts`). An item can be in a project through its folder, a client,
@@ -134,9 +141,11 @@ enable` (`--everyone` needs `--yes`; the personal and the organization-wide swit
   in the app.
 - Dashboards and posts: `dashboard …` and `post …` (list, get, create, update,
   delete, move, visibility, sharing, public links, templates, comments);
+  `post create --project` (`src/post-create.ts`) first makes the post's private chat, and a refusal
+  then names the chat that is left, as empty only when the post surely was not made;
   `src/resource-actions.ts` holds the actions beyond the basic ones. A post's copy, page versions,
-  style and PDF have their own files (`src/post-page-command.ts`, `post-style-command.ts`,
-  `post-export-command.ts`), which word refusals through `postRequest` (`src/post-request.ts`).
+  the check of a page, style and PDF have their own files (`src/post-page-command.ts`,
+  `post-check-command.ts`, `post-style-command.ts`, `post-export-command.ts`), which word refusals through `postRequest` (`src/post-request.ts`).
   `post page` prints only the written form Teler returns, never the stored one of `post get`, and
   reads the revision before the page, so a change in between fails an update. The issues of a
   refused page or style are printed as Teler words them (`src/refusal-issues.ts`: only for those

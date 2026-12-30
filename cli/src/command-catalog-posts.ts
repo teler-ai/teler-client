@@ -1,4 +1,5 @@
 import { command, type CliCommand } from './command-entry'
+import { POST_PAGE_RULES } from './post-file-schema'
 
 /** A post's copy, page, style and PDF, as its author works with them, for `teler schema`. */
 export const POST_COMMANDS: readonly CliCommand[] = [
@@ -16,6 +17,12 @@ export const POST_COMMANDS: readonly CliCommand[] = [
     'post.page',
     'post page <post-id> [<version>] [--output <file.html>] [--org <id>] [--json]',
     "Read your post's page (or an earlier version of it) as the HTML that `page` in post create and post update takes, with the revision an update sends as expectedRevision. --output saves it as a new file."
+  ),
+  command(
+    'post.check',
+    'post check <post-id> --page <file.html> [--org <id>] [--json]',
+    'Check a page for your post, and list what to change if Teler refuses it. It saves nothing. An update can still be refused for something else, such as a post that changed since or more than 50 charts with those it already has. For a new post, post create checks the page the same way and makes no post when it refuses it.',
+    { pageRules: POST_PAGE_RULES }
   ),
   command(
     'post.restore-page',
