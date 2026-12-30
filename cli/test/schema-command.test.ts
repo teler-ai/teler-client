@@ -174,7 +174,7 @@ describe('CLI schema command', () => {
           properties: Record<string, unknown>
           required?: string[]
           oneOf?: unknown
-          anyOf?: { required: string[] }[]
+          anyOf?: { required?: string[]; properties?: object }[]
         }
         pageRules?: string[]
       }
@@ -191,13 +191,18 @@ describe('CLI schema command', () => {
     }
     // What Teler asks beside the fields: one of page and content, and a revision with a page.
     expect(create.fileSchema.oneOf).toEqual([{ required: ['page'] }, { required: ['content'] }])
+    // Charts are of a chat, so a file that names some names their chat.
+    expect(create.fileSchema.anyOf).toEqual([
+      { required: ['chatId'] },
+      { properties: { artifactIds: { maxItems: 0 } } },
+    ])
     expect(update.fileSchema).toMatchObject({
       additionalProperties: false,
       not: { required: ['page', 'content'] },
       dependentRequired: { page: ['expectedRevision'] },
     })
-    const changes = (schema: { anyOf?: { required: string[] }[] }) =>
-      (schema.anyOf ?? []).flatMap(({ required }) => required)
+    const changes = (schema: { anyOf?: { required?: string[] }[] }) =>
+      (schema.anyOf ?? []).flatMap(({ required }) => required ?? [])
     const { shownCharts, ...fields } = update.fileSchema.properties
     expect(shownCharts).toBeDefined()
     expect(changes(update.fileSchema).sort()).toEqual(
@@ -208,6 +213,7 @@ describe('CLI schema command', () => {
     const visibility = await schemaOf('post.visibility')
     expect(visibility.fileSchema).toMatchObject({ additionalProperties: false })
     expect(visibility.fileSchema.required).toBeUndefined()
+    expect(visibility.fileSchema.properties).toHaveProperty('expectedRevision')
     expect(changes(visibility.fileSchema)).toEqual(
       expect.arrayContaining(['visibility', 'allowCopies', 'publicOptions'])
     )

@@ -108,6 +108,12 @@ const SHARING_CHANGES = [
   ...Object.keys(sharing).filter((field) => field !== 'personalDataConfirmed'),
 ]
 
+const expectedRevision = z.iso
+  .datetime()
+  .describe(
+    'The revision `teler post page` shows, required with page: a post that changed since is not changed.'
+  )
+
 const createSchema = z
   .object({
     chatId: id('chat')
@@ -125,17 +131,17 @@ const createSchema = z
     visibility: visibility.default('private'),
     ...sharing,
   })
-  .describe('Exactly one of page and content.')
-  .meta({ oneOf: anyOneOf(['page', 'content']) })
+  .describe(
+    'Exactly one of page and content. The charts of artifactIds need the chatId of their chat.'
+  )
+  .meta({
+    oneOf: anyOneOf(['page', 'content']),
+    anyOf: [{ required: ['chatId'] }, { properties: { artifactIds: { maxItems: 0 } } }],
+  })
 
 const updateSchema = z
   .strictObject({
-    expectedRevision: z.iso
-      .datetime()
-      .optional()
-      .describe(
-        'Required with page: the revision `teler post page` shows. An update of a post that changed since is refused.'
-      ),
+    expectedRevision: expectedRevision.optional(),
     title: title.nullable().optional(),
     page: page.optional(),
     content: content.optional(),
@@ -150,7 +156,7 @@ const updateSchema = z
     ...sharing,
   })
   .describe(
-    'At least one field to change, and not both page and content. What is left out stays as it is, but for three things: a change of visibility sets shareArtifactCode, a post that stops being public loses its link, and a chart that a new page no longer shows leaves the post (and stops being its featured chart) unless artifactIds names it.'
+    'At least one field to change, and not both page and content. What is left out stays, except where the change affects it: a change of visibility also sets shareArtifactCode, a post that stops being public loses its link and its choice of models, a chart that a new page no longer shows leaves the post unless artifactIds names it, and a chart that leaves the post is no longer its featured one.'
   )
   .meta({
     anyOf: anyOneOf([
@@ -162,9 +168,13 @@ const updateSchema = z
   })
 
 const visibilitySchema = z
-  .strictObject({ visibility: visibility.optional(), ...sharing })
+  .strictObject({
+    expectedRevision: expectedRevision.optional(),
+    visibility: visibility.optional(),
+    ...sharing,
+  })
   .describe(
-    'At least one field to change. A change of visibility sets shareArtifactCode when it is left out, and a post that stops being public loses its link.'
+    'At least one field to change. A change of visibility sets shareArtifactCode when it is left out, and a post that stops being public loses its link and its choice of models.'
   )
   .meta({ anyOf: anyOneOf(SHARING_CHANGES) })
 const moveSchema = z.object({ projectId: id('prj').describe('Its ID; a slug does not work here.') })

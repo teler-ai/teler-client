@@ -48,6 +48,13 @@ describe('help for one part of the CLI', () => {
       expect((await help(...args)).stdout).toBe(`${entry?.usage}\n  ${entry?.description}\n`)
     expect(usageLines((await help('agent', 'tests', '--help')).stdout)).toHaveLength(4)
     expect(usageLines((await help('send', '--help')).stdout)).toHaveLength(1)
+    // A word the usage may leave out names that one command.
+    for (const words of [
+      ['members', 'list'],
+      ['access-requests', 'list'],
+      ['link', 'start'],
+    ])
+      expect(usageLines((await help(...words, '--help')).stdout)).toHaveLength(1)
   })
 
   it('points to the JSON of a command that reads one from a file', async () => {

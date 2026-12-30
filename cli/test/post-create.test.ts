@@ -126,6 +126,22 @@ describe('post create in a project, without a chat', () => {
     }
   })
 
+  it('says when to try again with the chat after too many requests', async () => {
+    const busy = (headers?: Record<string, string>) => () =>
+      Response.json({ code: 'RATE_LIMITED' }, { status: 429, headers })
+    for (const [answer, wait] of [
+      [busy(), 'Wait a minute'],
+      [busy({ 'Retry-After': '20' }), 'Wait 20 seconds'],
+    ] as const) {
+      const result = await create({ content: 'Up.' }, teler(answer).fetch, '--project', projectId)
+      expect(error(result.stderr)).toMatchObject({
+        code: 'RATE_LIMITED',
+        hint: `${wait}, then put ${chatId} in the file as \`chatId\` and try again without --project.`,
+      })
+      expect(result.stderr).not.toContain('idempotency-key')
+    }
+  })
+
   it('writes no post when the chat is not private', async () => {
     const { fetch, sent } = teler(() => ({ id: postId }), 'organization')
     const result = await create({ content: 'Up.' }, fetch, '--project', projectId)

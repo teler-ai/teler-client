@@ -26,6 +26,10 @@ function commandsNamed(words: readonly string[]): readonly CliCommand[] {
   if (words.length === 0) return CLI_COMMANDS
   for (let count = words.length; count > 0; count--) {
     const name = words.slice(0, count).join('.')
+    // `members list` is `members [list]`: a word its usage may leave out.
+    const alias = `teler ${words.slice(0, count - 1).join(' ')} [${words[count - 1]}]`
+    const same = CLI_COMMANDS.filter(({ usage }) => `${usage} `.startsWith(`${alias} `))
+    if (same.length > 0) return same
     const found = CLI_COMMANDS.filter(
       (entry) => entry.name === name || entry.name.startsWith(`${name}.`)
     )

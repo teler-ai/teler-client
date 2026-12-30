@@ -54,6 +54,13 @@ const isRefusal = ({ status }: ApiError) => status >= 400 && status < 500 && sta
 /** Why a post was not made, or may not have been, saying what became of the chat made for it. */
 function withNewChat(error: unknown, chatId: string, organizationId: string): unknown {
   if (!(error instanceof ApiError)) return error
+  // Not the general advice to repeat it with the same key, which --project does not take.
+  if (error.status === 429)
+    return new CommandError(
+      error.code ?? 'RATE_LIMITED',
+      `Teler takes no more requests just now, so the post was not made. The empty chat ${chatId} made for it is left.`,
+      `Wait ${error.retryAfterMs ? `${Math.ceil(error.retryAfterMs / 1000)} seconds` : 'a minute'}, then put ${chatId} in the file as \`chatId\` and try again without --project.`
+    )
   if (isRefusal(error))
     return reworded(
       error,
